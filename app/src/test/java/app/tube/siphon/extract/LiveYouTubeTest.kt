@@ -70,6 +70,10 @@ class LiveYouTubeTest {
         // The feed sorts and groups by upload time, so every entry needs one.
         assertTrue("RSS entries without an upload time", uploads.all { it.uploadedAt != null })
         assertTrue("RSS entries without a video id", uploads.all { videoIdOf(it.url) != null })
+        // The feed fills in lengths from the Videos tab, fetched by channel id.
+        val tab = source.channelVideos(channel.id)
+        assertTrue("Videos tab by id is empty", tab.isNotEmpty())
+        assertTrue("Videos tab has no lengths", tab.any { it.durationSeconds > 0 })
     }
 
     @Test fun videoStreamsDownload() = runBlocking {

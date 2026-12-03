@@ -40,3 +40,15 @@ fun mergeFeed(channelId: String, existing: List<FeedVideo>, fresh: List<Video>, 
 
 /** The upload time before which feed videos are dropped, [FEED_KEEP_DAYS] before [now]. */
 fun feedCutoff(now: Long): Long = now - FEED_KEEP_DAYS * 24L * 60 * 60 * 1000
+
+/**
+ * Fills in feed videos' lengths from a list that has them (a channel's Videos tab), matching by
+ * video id. Returns only the rows that changed. Videos the list doesn't have keep -1.
+ */
+fun fillDurations(rows: List<FeedVideo>, withLengths: List<Video>): List<FeedVideo> {
+    val lengths = withLengths.mapNotNull { v -> videoIdOf(v.url)?.let { it to v.durationSeconds } }.filter { it.second >= 0 }.toMap()
+    return rows.mapNotNull { row ->
+        val length = lengths[row.videoId]
+        if (row.durationSeconds < 0 && length != null) row.copy(durationSeconds = length) else null
+    }
+}

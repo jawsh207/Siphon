@@ -66,4 +66,16 @@ class StreamChoiceTest {
         val streams = Streams(null, null, muxed = listOf(muxed(360)), videoOnly = listOf(video(1080, "avc1"), video(1080, "vp9"), video(720, "avc1")), audio = emptyList())
         assertEquals(listOf(1080, 720, 360), availableHeights(streams))
     }
+
+    @Test fun chosenTrackWins() {
+        val tracks = listOf(audio(160, AudioKind.Dubbed, "de"), audio(128, AudioKind.Original, "en"), audio(64, AudioKind.Dubbed, "de"))
+        assertEquals("a160Dubbedde", chooseAudio(tracks, "de|Dubbed")!!.url)
+        // A track that isn't there falls back to the original.
+        assertEquals("a128Originalen", chooseAudio(tracks, "fr|Dubbed")!!.url)
+    }
+
+    @Test fun tracksListedOriginalFirst() {
+        val tracks = listOf(audio(160, AudioKind.Dubbed, "de"), audio(64, AudioKind.Dubbed, "de"), audio(128, AudioKind.Original, "en"), audio(96, AudioKind.Dubbed, "es"))
+        assertEquals(listOf("en|Original", "de|Dubbed", "es|Dubbed"), audioTracks(tracks).map(::audioTrackKey))
+    }
 }

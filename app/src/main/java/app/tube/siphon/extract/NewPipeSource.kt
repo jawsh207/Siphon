@@ -14,6 +14,8 @@ import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.StreamingService
 import org.schabi.newpipe.extractor.channel.ChannelInfo
 import org.schabi.newpipe.extractor.channel.tabs.ChannelTabInfo
+import org.schabi.newpipe.extractor.channel.tabs.ChannelTabs
+import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.extractor.comments.CommentsInfo
 import org.schabi.newpipe.extractor.exceptions.AgeRestrictedContentException
 import org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException
@@ -79,6 +81,11 @@ class NewPipeSource private constructor(private val youtube: StreamingService) :
 
     override suspend fun latestUploads(channelUrl: String) = call {
         FeedInfo.getInfo(youtube, channelUrl).relatedItems.map { it.toVideo() }
+    }
+
+    override suspend fun channelVideos(channelId: String) = call {
+        val handler = youtube.channelTabLHFactory.fromQuery("channel/$channelId", listOf(ChannelTabs.VIDEOS), "")
+        ChannelTabInfo.getInfo(youtube, handler).relatedItems.filterIsInstance<StreamInfoItem>().map { it.toVideo() }
     }
 
     override suspend fun video(url: String) = call {

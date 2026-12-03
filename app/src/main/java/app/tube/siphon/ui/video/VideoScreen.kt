@@ -11,7 +11,6 @@ import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.text.format.DateUtils
 import android.util.Rational
-import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -38,14 +37,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Headphones
-import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.ThumbDown
 import androidx.compose.material.icons.rounded.ThumbUp
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -61,7 +57,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -74,7 +69,6 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -83,25 +77,28 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.datasource.HttpDataSource
-import androidx.media3.ui.PlayerView
 import app.tube.siphon.LocalInPictureInPicture
 import app.tube.siphon.MainActivity
 import app.tube.siphon.R
 import app.tube.siphon.SiphonApplication
 import app.tube.siphon.data.Subscriptions
-import app.tube.siphon.data.WatchEntry
-import app.tube.siphon.data.isFinished
 import app.tube.siphon.data.resumePositionMs
 import app.tube.siphon.data.timestampSeconds
 import app.tube.siphon.extract.Comment
 import app.tube.siphon.extract.ListItem
 import app.tube.siphon.extract.VideoDetails
 import app.tube.siphon.extract.availableHeights
+import app.tube.siphon.extract.AudioKind
+import app.tube.siphon.extract.StreamOption
+import app.tube.siphon.extract.audioTrackKey
+import app.tube.siphon.extract.audioTracks
 import app.tube.siphon.extract.channelIdOf
 import app.tube.siphon.extract.choosePlayback
 import app.tube.siphon.extract.videoIdOf
 import app.tube.siphon.player.LocalPlayer
 import app.tube.siphon.player.mediaItemFor
+import app.tube.siphon.player.nowPlaying
+import app.tube.siphon.player.rememberPlaybackState
 import app.tube.siphon.ui.LocalMessenger
 import app.tube.siphon.ui.components.Avatar
 import app.tube.siphon.ui.components.ErrorState
@@ -114,7 +111,6 @@ import java.text.NumberFormat
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
@@ -137,10 +133,11 @@ private sealed interface Panel {
  * their replies open in place of the details, still under the video.
  *
  * Playback runs in [app.tube.siphon.player.PlaybackService], so it continues with the screen off
- * and in the background. Leaving the app while a video plays shrinks it to a picture-in-picture
- * window; closing that window pauses it. Turning the phone sideways (or the full-screen button)
- * shows the video alone. Playback resumes where it was left, and the position is saved to the
- * history every few seconds; leaving the page stops it.
+ * and in the background, and keeps going when this page closes: Back (or the arrow on the video)
+ * shrinks it to the mini player. Leaving the app while a video plays here shrinks it to a
+ * picture-in-picture window; closing that window pauses it. Turning the phone sideways (or the
+ * full-screen button) shows the video alone. Quality, speed and audio track are in the player's
+ * settings. Saving to the history and recovering stuck playback happen app-wide (PlaybackCare).
  */
 @Composable
 fun VideoScreen(
@@ -155,27 +152,35 @@ fun VideoScreen(
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
     val player = LocalPlayer.current
-    val messenger = LocalMessenger.current
+    val playback = rememberPlaybackState(player)
     val uriHandler = LocalUriHandler.current
     val inPip = LocalInPictureInPicture.current
+    val locale = currentLocale()
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val state = remember(url) { VideoState(url, app.source, app.votes, scope) }
     LaunchedEffect(state) { state.load() }
     val details = state.details
+    // Coming back to the video that's playing keeps its sound-only and audio track choices.
+    val playingThis = player?.currentMediaItem?.takeIf { it.mediaId == url }?.nowPlaying()
     var panel by remember { mutableStateOf<Panel>(Panel.Details) }
     var maxHeight by remember { mutableStateOf(app.playerPrefs.maxHeight) }
-    var audioOnly by rememberSaveable { mutableStateOf(false) }
+    var audioOnly by rememberSaveable { mutableStateOf(playingThis?.audioOnly ?: false) }
+    var audioTrack by rememberSaveable { mutableStateOf(playingThis?.audioTrack) }
     var playError by remember { mutableStateOf<String?>(null) }
-    var isPlaying by remember { mutableStateOf(false) }
     var pipAllowed by remember { mutableStateOf(true) }
-    // The player as it is now, for code that runs later (saving on leaving, closing the window).
-    val currentPlayer by rememberUpdatedState(player)
 
     BackHandler(enabled = panel != Panel.Details) {
         panel = if (panel is Panel.Replies) Panel.Comments else Panel.Details
     }
     // Sideways shows the video alone; Back returns to upright first.
     BackHandler(enabled = landscape) { activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT }
+    val toggleFullScreen = {
+        activity?.requestedOrientation = if (landscape) {
+            ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT
+        } else {
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        }
+    }
 
     // The notification needs Android 13's permission; asked once, the first time a video plays.
     val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
@@ -188,10 +193,11 @@ fun VideoScreen(
         }
     }
 
-    // Starts (or switches quality of) playback once both the details and the player are ready.
+    // Starts (or restarts, after a quality or track change) playback once the details and the
+    // player are ready.
     fun play(details: VideoDetails, startAtMs: Long?) {
         val p = player ?: return
-        val plan = choosePlayback(details.streams, details.video.isLive, maxHeight, audioOnly)
+        val plan = choosePlayback(details.streams, details.video.isLive, maxHeight, audioOnly, audioTrack)
         if (plan == null) {
             playError = context.getString(R.string.play_no_streams)
             return
@@ -202,7 +208,7 @@ fun VideoScreen(
                 details.startPositionSeconds > 0 -> details.startPositionSeconds * 1000
                 else -> resumePositionMs(app.database.history().get(details.video.id))
             }
-            p.setMediaItem(mediaItemFor(details, plan), start)
+            p.setMediaItem(mediaItemFor(details, plan, audioTrack), start)
             p.prepare()
             p.play()
         }
@@ -210,81 +216,50 @@ fun VideoScreen(
     LaunchedEffect(details, player) {
         val d = details ?: return@LaunchedEffect
         val p = player ?: return@LaunchedEffect
-        // Already playing this video (coming back from another app, say): leave it be.
+        // Already playing this video (opened again from the mini player, say): leave it be.
         if (p.currentMediaItem?.mediaId == d.video.url && p.playbackState != Player.STATE_IDLE) return@LaunchedEffect
         play(d, null)
     }
 
-    // Player events: whether it's playing (for picture-in-picture), and failures.
+    // Failures, with the server's status (403, 404…), which says more than the error's category.
     val failed = stringResource(R.string.play_failed)
     DisposableEffect(player) {
         val p = player ?: return@DisposableEffect onDispose {}
         val listener = object : Player.Listener {
-            override fun onIsPlayingChanged(playing: Boolean) {
-                isPlaying = playing
-            }
-
             override fun onPlayerError(error: PlaybackException) {
-                // The server's status (403, 404…) says much more than the error's category.
+                if (p.currentMediaItem?.mediaId != url) return
                 val http = generateSequence(error as Throwable) { it.cause }
                     .filterIsInstance<HttpDataSource.InvalidResponseCodeException>().firstOrNull()
                 playError = "$failed (${http?.let { "HTTP ${it.responseCode}" } ?: error.errorCodeName})"
             }
+
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (isPlaying) playError = null
+            }
         }
         p.addListener(listener)
-        isPlaying = p.isPlaying
         onDispose { p.removeListener(listener) }
     }
 
-    // History: recorded when playback starts, and where it is every few seconds and on leaving.
-    fun saveProgress() {
-        val d = state.details ?: return
-        val p = currentPlayer ?: return
-        if (p.currentMediaItem?.mediaId != d.video.url) return
-        val position = p.currentPosition
-        val duration = if (p.duration > 0) p.duration else d.video.durationSeconds * 1000
-        val entry = WatchEntry(
-            videoId = d.video.id,
-            url = d.video.url,
-            title = d.video.title,
-            channelName = d.video.channelName,
-            channelUrl = d.video.channelUrl,
-            thumbnailUrl = d.video.thumbnailUrl,
-            durationSeconds = if (duration > 0) duration / 1000 else d.video.durationSeconds,
-            positionMs = position,
-            finished = isFinished(position, duration),
-            lastWatchedAt = System.currentTimeMillis(),
-        )
-        app.appScope.launch { app.database.history().upsert(entry) }
-    }
-    LaunchedEffect(details, player, isPlaying) {
-        while (isPlaying) {
-            saveProgress()
-            delay(5_000)
-        }
-    }
     DisposableEffect(Unit) {
         val main = activity as? MainActivity
-        main?.onPictureInPictureClosed = { currentPlayer?.pause() }
+        main?.onPictureInPictureClosed = { player?.pause() }
         onDispose {
-            saveProgress()
-            currentPlayer?.stop()
-            currentPlayer?.clearMediaItems()
             main?.onPictureInPictureClosed = null
             activity?.setPictureInPictureParams(PictureInPictureParams.Builder().setAutoEnterEnabled(false).build())
             activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         }
     }
 
-    // Leaving the app while a video plays turns it into a picture-in-picture window.
+    // Leaving the app while a video plays here turns it into a picture-in-picture window.
     LifecycleResumeEffect(Unit) {
         pipAllowed = true
         onPauseOrDispose {}
     }
-    LaunchedEffect(isPlaying, pipAllowed, audioOnly) {
+    LaunchedEffect(playback.isPlaying, pipAllowed, audioOnly) {
         activity?.setPictureInPictureParams(
             PictureInPictureParams.Builder()
-                .setAutoEnterEnabled(isPlaying && pipAllowed && !audioOnly)
+                .setAutoEnterEnabled(playback.isPlaying && pipAllowed && !audioOnly)
                 .setAspectRatio(Rational(16, 9))
                 .build(),
         )
@@ -316,6 +291,33 @@ fun VideoScreen(
         }
     }
 
+    val kindWords = mapOf(
+        AudioKind.Original to stringResource(R.string.audio_original),
+        AudioKind.Dubbed to stringResource(R.string.audio_dubbed),
+        AudioKind.Descriptive to stringResource(R.string.audio_described),
+    )
+    val settings = remember(details, maxHeight, audioOnly, audioTrack, locale) {
+        val streams = details?.streams
+        PlayerSettings(
+            heights = streams?.let(::availableHeights).orEmpty(),
+            height = if (audioOnly) 0 else streams?.let { s -> availableHeights(s).firstOrNull { it <= maxHeight } } ?: maxHeight,
+            onHeight = { height ->
+                audioOnly = height == 0
+                if (height > 0) {
+                    maxHeight = height
+                    app.playerPrefs.maxHeight = height
+                }
+                details?.let { play(it, player?.currentPosition) }
+            },
+            audioTracks = streams?.let { audioTracks(it.audio) }.orEmpty().map { AudioChoice(audioTrackKey(it), audioTrackLabel(it, locale, kindWords)) },
+            audioTrack = audioTrack,
+            onAudioTrack = { key ->
+                audioTrack = key
+                details?.let { play(it, player?.currentPosition) }
+            },
+        )
+    }
+
     val fullScreen = landscape || inPip
     // A Surface, so text on the page takes the theme's colours.
     Surface(color = if (fullScreen) Color.Black else MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
@@ -325,28 +327,14 @@ fun VideoScreen(
                 contentAlignment = Alignment.Center,
             ) {
                 if (player != null) {
-                    AndroidView(
-                        factory = { ctx ->
-                            PlayerView(ctx).apply {
-                                layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-                                setShowNextButton(false)
-                                setShowPreviousButton(false)
-                                setShowSubtitleButton(true)
-                                keepScreenOn = true
-                                setFullscreenButtonClickListener { goFullScreen ->
-                                    activity?.requestedOrientation = if (goFullScreen) {
-                                        ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-                                    } else {
-                                        ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT
-                                    }
-                                }
-                            }
-                        },
-                        update = { view ->
-                            view.player = player
-                            view.useController = !inPip
-                            view.setFullscreenButtonState(landscape)
-                        },
+                    VideoPlayer(
+                        player = player,
+                        state = playback,
+                        settings = settings,
+                        fullScreen = landscape,
+                        inPip = inPip,
+                        onToggleFullScreen = toggleFullScreen,
+                        onMinimize = onBack,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
@@ -358,11 +346,6 @@ fun VideoScreen(
                     }
                 } else if (player == null || (details == null && state.error == null)) {
                     LoadingIndicator()
-                }
-                if (!fullScreen) {
-                    IconButton(onClick = onBack, modifier = Modifier.align(Alignment.TopStart)) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back), tint = Color.White)
-                    }
                 }
             }
             // Playing again after fresh stream addresses arrive from Try again.
@@ -381,16 +364,6 @@ fun VideoScreen(
                                 details = details,
                                 state = state,
                                 subscriptions = app.subscriptions,
-                                heights = remember(details) { availableHeights(details.streams) },
-                                maxHeight = if (audioOnly) 0 else maxHeight,
-                                onQuality = { height ->
-                                    audioOnly = height == 0
-                                    if (height > 0) {
-                                        maxHeight = height
-                                        app.playerPrefs.maxHeight = height
-                                    }
-                                    play(details, player?.currentPosition)
-                                },
                                 onBackground = {
                                     // Keep playing with the app out of sight, without picture-in-picture.
                                     pipAllowed = false
@@ -438,15 +411,22 @@ fun VideoScreen(
     }
 }
 
+/**
+ * What to call an audio track: its language in the phone's language, and whether it's the
+ * original, a dub or a described version ([kinds] gives those words).
+ */
+private fun audioTrackLabel(option: StreamOption, locale: java.util.Locale, kinds: Map<AudioKind, String>): String {
+    val language = option.audioLanguage?.let { java.util.Locale.forLanguageTag(it).getDisplayName(locale) }?.ifBlank { null }
+    val kind = option.audioKind?.let(kinds::get)
+    return listOfNotNull(language, kind?.let { "($it)" }).joinToString(" ").ifBlank { option.label }
+}
+
 /** The scrolling details under the video. */
 @Composable
 private fun Details(
     details: VideoDetails,
     state: VideoState,
     subscriptions: Subscriptions,
-    heights: List<Int>,
-    maxHeight: Int,
-    onQuality: (Int) -> Unit,
     onBackground: () -> Unit,
     onShare: () -> Unit,
     onOpenChannel: (String) -> Unit,
@@ -494,7 +474,6 @@ private fun Details(
                     label = { Text(if (dislikes >= 0) compactCount(dislikes, locale) else "–") },
                     leadingIcon = { Icon(Icons.Rounded.ThumbDown, stringResource(R.string.dislikes), Modifier.size(18.dp)) },
                 )
-                QualityChip(heights, maxHeight, onQuality)
                 AssistChip(
                     onClick = onBackground,
                     label = { Text(stringResource(R.string.play_in_background)) },
@@ -545,40 +524,6 @@ private fun Details(
         if (related.isNotEmpty()) {
             item(key = "upnext") { SectionHeader(stringResource(R.string.up_next)) }
             items(related, key = { "related:${it.url}" }) { item -> ListItemRow(item, onClick = { onOpenItem(item) }) }
-        }
-    }
-}
-
-/** The quality menu: each height the video has, and sound only. */
-@Composable
-private fun QualityChip(heights: List<Int>, selected: Int, onSelect: (Int) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    val audioOnlyLabel = stringResource(R.string.audio_only)
-    Box {
-        AssistChip(
-            onClick = { open = true },
-            label = { Text(if (selected == 0) audioOnlyLabel else "${heights.firstOrNull { it <= selected } ?: selected}p") },
-            leadingIcon = { Icon(Icons.Rounded.HighQuality, stringResource(R.string.quality), Modifier.size(18.dp)) },
-        )
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            heights.forEach { height ->
-                DropdownMenuItem(
-                    text = { Text("${height}p") },
-                    trailingIcon = { if (height == selected) Icon(Icons.Rounded.Check, null) },
-                    onClick = {
-                        open = false
-                        onSelect(height)
-                    },
-                )
-            }
-            DropdownMenuItem(
-                text = { Text(audioOnlyLabel) },
-                trailingIcon = { if (selected == 0) Icon(Icons.Rounded.Check, null) },
-                onClick = {
-                    open = false
-                    onSelect(0)
-                },
-            )
         }
     }
 }

@@ -1,0 +1,133 @@
+package app.tube.siphon.player
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.media3.common.C
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.datasource.HttpDataSource
+import app.tube.siphon.SiphonApplication
+import app.tube.siphon.data.WatchEntry
+import app.tube.siphon.data.isFinished
+import app.tube.siphon.extract.SourceException
+import app.tube.siphon.extract.choosePlayback
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
+
+/** Playback that's waited for data this long without moving is treated as stuck. */
+private const val STALL_MS = 15_000L
+
+/** After a reload, the same video isn't reloaded again for this long, so a real outage doesn't loop. */
+private const val RELOAD_GAP_MS = 120_000L
+
+/**
+ * Looks after whatever is playing, wherever the user is in the app (on the video page, with the
+ * mini player, or with the app in the background):
+ *
+ * - **History:** saves where the video is every few seconds while it plays, and whenever it
+ *   pauses or changes, so it resumes from there.
+ * - **Stuck playback:** if it waits for data for [STALL_MS] while meant to be playing, or YouTube
+ *   refuses a request (stream addresses expire after some hours), it fetches fresh addresses for
+ *   the same video and carries on from the same point, with the same quality and audio choices.
+ *   It does this at most once every two minutes per video; after that the error stands.
+ * - **Out of sight:** while the app isn't on screen (and not in picture-in-picture), the video
+ *   track is switched off so only sound is fetched and played, as NewPipe does; without a screen
+ *   to draw on, the picture would only cost data and battery, and could hold playback up. It's
+ *   switched back on when the app returns.
+ */
+@Composable
+fun PlaybackCare(player: Player?, app: SiphonApplication) {
+    if (player == null) return
+    val lastReload = remember { HashMap<String, Long>() }
+
+    fun save() {
+        val now = player.currentMediaItem?.nowPlaying() ?: return
+        val position = player.currentPosition
+        val duration = if (player.duration > 0) player.duration else now.durationSeconds * 1000
+        val entry = WatchEntry(
+            videoId = now.videoId,
+            url = now.url,
+            title = now.title,
+            channelName = now.channelName,
+            channelUrl = now.channelUrl,
+            thumbnailUrl = now.thumbnailUrl,
+            durationSeconds = if (duration > 0) duration / 1000 else now.durationSeconds,
+            positionMs = position,
+            finished = isFinished(position, duration),
+            lastWatchedAt = System.currentTimeMillis(),
+        )
+        app.appScope.launch { app.database.history().upsert(entry) }
+    }
+
+    fun reload() {
+        val now = player.currentMediaItem?.nowPlaying() ?: return
+        val time = System.currentTimeMillis()
+        if (time - (lastReload[now.url] ?: 0) < RELOAD_GAP_MS) return
+        lastReload[now.url] = time
+        val position = player.currentPosition
+        app.appScope.launch {
+            val details = try {
+                app.source.video(now.url)
+            } catch (_: SourceException) {
+                return@launch
+            }
+            val plan = choosePlayback(details.streams, details.video.isLive, app.playerPrefs.maxHeight, now.audioOnly, now.audioTrack) ?: return@launch
+            withContext(Dispatchers.Main) {
+                // Only if the same video is still the one loaded.
+                if (player.currentMediaItem?.mediaId != now.url) return@withContext
+                player.setMediaItem(mediaItemFor(details, plan, now.audioTrack), position)
+                player.prepare()
+                player.play()
+            }
+        }
+    }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true).build()
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) {
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, false).build()
+    }
+
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (!isPlaying) save()
+            }
+
+            override fun onPlayerError(error: PlaybackException) {
+                val http = generateSequence(error as Throwable) { it.cause }
+                    .filterIsInstance<HttpDataSource.InvalidResponseCodeException>().firstOrNull()
+                if (http != null && http.responseCode in setOf(403, 404, 410)) reload()
+            }
+        }
+        player.addListener(listener)
+        onDispose { player.removeListener(listener) }
+    }
+
+    LaunchedEffect(player) {
+        var bufferingSince = 0L
+        var tick = 0
+        while (true) {
+            delay(1_000)
+            val stuck = player.playWhenReady && player.playbackState == Player.STATE_BUFFERING
+            if (!stuck) {
+                bufferingSince = 0
+            } else if (bufferingSince == 0L) {
+                bufferingSince = System.currentTimeMillis()
+            } else if (System.currentTimeMillis() - bufferingSince > STALL_MS) {
+                bufferingSince = 0
+                reload()
+            }
+            if (player.isPlaying && ++tick % 5 == 0) save()
+        }
+    }
+}

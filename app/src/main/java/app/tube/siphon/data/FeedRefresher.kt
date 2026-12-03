@@ -140,7 +140,20 @@ class FeedRefresher(
         val existing = feed.forChannel(sub.channelId)
         val rows = mergeFeed(sub.channelId, existing, fresh, now)
         val known = existing.mapTo(HashSet()) { it.videoId }
-        feed.upsert(rows)
+        // RSS gives no lengths; one more request (the Videos tab) fills them in, only when
+        // there's a video without one that isn't a Short (Shorts aren't on that tab).
+        val withLengths = if (rows.any { it.durationSeconds < 0 && !it.isShort && !it.isLive }) {
+            val tab = try {
+                source.channelVideos(sub.channelId)
+            } catch (_: SourceException) {
+                emptyList()
+            }
+            fillDurations(rows, tab)
+        } else {
+            emptyList()
+        }
+        val changed = withLengths.associateBy { it.videoId }
+        feed.upsert(rows.map { changed[it.videoId] ?: it })
         subscriptions.markChecked(sub.channelId, now)
         Outcome.Fetched(rows.count { it.videoId !in known })
     } catch (e: SourceException) {

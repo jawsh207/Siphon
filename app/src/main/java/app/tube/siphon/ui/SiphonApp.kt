@@ -59,6 +59,10 @@ import app.tube.siphon.extract.ListItem
 import app.tube.siphon.extract.Video
 import app.tube.siphon.player.LocalPlayer
 import app.tube.siphon.player.rememberPlayer
+import app.tube.siphon.player.rememberPlaybackState
+import app.tube.siphon.player.PlaybackCare
+import app.tube.siphon.ui.video.MiniPlayer
+import androidx.compose.foundation.layout.Column
 import app.tube.siphon.ui.video.VideoScreen
 import androidx.compose.runtime.CompositionLocalProvider
 
@@ -70,7 +74,8 @@ enum class Tab(@StringRes val label: Int, val icon: ImageVector, val selectedIco
 }
 
 /**
- * The app's frame: a back stack of screens, Home at the bottom. Each screen's scroll position and
+ * The app's frame: a back stack of screens, Home at the bottom. A video keeps playing when its
+ * page closes, in the mini player shown above the tabs and at the bottom of other screens. Each screen's scroll position and
  * typed text are kept while another screen covers it, and dropped when it's closed. Messages
  * (with Undo where it applies) show at the bottom of whichever screen is open.
  */
@@ -99,8 +104,14 @@ fun SiphonApp() {
             else -> messenger.show(notYet)
         }
     }
-    // One connection to the playback service for the whole app.
+    // One connection to the playback service for the whole app, and the care it gets anywhere
+    // (history, recovering stuck playback).
     val player = rememberPlayer()
+    val playback = rememberPlaybackState(player)
+    PlaybackCare(player, app)
+    val miniPlayer: @Composable () -> Unit = {
+        MiniPlayer(player, playback, onOpen = { open(Screen.Video(it)) })
+    }
 
     CompositionLocalProvider(LocalMessenger provides messenger, LocalPlayer provides player) {
         Box(Modifier.fillMaxSize()) {
@@ -108,6 +119,7 @@ fun SiphonApp() {
                 when (val screen = stack.last()) {
                     Screen.Home -> Home(
                         app = app,
+                        miniPlayer = miniPlayer,
                         onSearch = { open(Screen.Search) },
                         onOpenChannel = { open(Screen.Channel(it)) },
                         onOpenVideo = { open(Screen.Video(it.url)) },
@@ -135,6 +147,12 @@ fun SiphonApp() {
                     )
                 }
             }
+            // The mini player floats at the bottom of other screens; Home has it above its tabs,
+            // and the video page doesn't need it.
+            val top = stack.last()
+            if (top is Screen.Search || top is Screen.Channel) {
+                Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding()) { miniPlayer() }
+            }
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp))
         }
     }
@@ -147,7 +165,7 @@ fun SiphonApp() {
  * Library is a placeholder for now.
  */
 @Composable
-private fun Home(app: SiphonApplication, onSearch: () -> Unit, onOpenChannel: (String) -> Unit, onOpenVideo: (FeedVideo) -> Unit) {
+private fun Home(app: SiphonApplication, miniPlayer: @Composable () -> Unit, onSearch: () -> Unit, onOpenChannel: (String) -> Unit, onOpenVideo: (FeedVideo) -> Unit) {
     var tab by rememberSaveable { mutableStateOf(Tab.Feed) }
     val subscriptions = app.subscriptions
     val files = rememberSubscriptionFiles(subscriptions)
@@ -175,14 +193,17 @@ private fun Home(app: SiphonApplication, onSearch: () -> Unit, onOpenChannel: (S
             }
         },
         bottomBar = {
-            BottomBar {
-                Tab.entries.forEach { entry ->
-                    ShortNavigationBarItem(
-                        selected = tab == entry,
-                        onClick = { tab = entry },
-                        icon = { Icon(if (tab == entry) entry.selectedIcon else entry.icon, contentDescription = null) },
-                        label = { Text(stringResource(entry.label)) },
-                    )
+            Column {
+                miniPlayer()
+                BottomBar {
+                    Tab.entries.forEach { entry ->
+                        ShortNavigationBarItem(
+                            selected = tab == entry,
+                            onClick = { tab = entry },
+                            icon = { Icon(if (tab == entry) entry.selectedIcon else entry.icon, contentDescription = null) },
+                            label = { Text(stringResource(entry.label)) },
+                        )
+                    }
                 }
             }
         },

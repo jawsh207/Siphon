@@ -32,7 +32,8 @@ its scroll position and typed text.
 | Library tab | Placeholder: will hold history and playlists | `ui/SiphonApp.kt` |
 | Search | Typing with suggestions, then results with filters | `ui/search/SearchScreen.kt`, `ui/search/SearchState.kt` |
 | Channel | A channel's header, Subscribe button and tabs | `ui/channel/ChannelScreen.kt`, `ui/channel/ChannelState.kt` |
-| Video | The player, pinned at the top, with details, comments and Up next under it | `ui/video/VideoScreen.kt`, `ui/video/VideoState.kt`, `ui/video/Comments.kt` |
+| Video | The player, pinned at the top, with details, comments and Up next under it | `ui/video/VideoScreen.kt`, `ui/video/VideoState.kt`, `ui/video/Comments.kt`, `ui/video/PlayerControls.kt` |
+| Mini player | The playing video as a bar over the tabs and other screens | `ui/video/MiniPlayer.kt` |
 
 Messages at the bottom of the screen (such as "Unsubscribed" with Undo) come from
 `ui/Messages.kt`.
@@ -114,8 +115,9 @@ with a progress bar. If the phone is offline the feed says so and shows what was
 channels couldn't be checked it says how many. Videos older than 90 days are dropped at each
 full refresh.
 
-The RSS feed doesn't include video lengths or say which uploads are Shorts, so lengths are
-missing in the feed for now, and Shorts are recognised by their /shorts/ address. When the last
+The RSS feed doesn't include video lengths or say which uploads are Shorts. Lengths are filled
+in from the channel's Videos tab (one more request per channel, only when it has a video still
+without one); Shorts aren't on that tab and are recognised by their /shorts/ address. When the last
 refresh happened, what's been seen and the Shorts choice are kept in the app's preferences
 (`data/FeedPrefs.kt`).
 
@@ -125,10 +127,10 @@ Videos open from search, the feed, channel pages and Up next. The video stays pi
 of the screen; everything else scrolls under it:
 
 - the title, views and age;
-- a row of buttons: **likes**, **dislikes**, **quality**, **Background** and **Share**. YouTube
-  stopped publishing dislikes in 2021, so dislikes (and likes, when the uploader hides them) come
-  from Return YouTube Dislike, a community service that estimates them (`extract/VoteSource.kt`;
-  only the video's id is sent to it). The description card says so when its numbers are shown;
+- a row of buttons: **likes**, **dislikes**, **Background** and **Share**. YouTube stopped
+  publishing dislikes in 2021, so dislikes (and likes, when the uploader hides them) come from
+  Return YouTube Dislike, a community service that estimates them (`extract/VoteSource.kt`; only
+  the video's id is sent to it). The description card says so when its numbers are shown;
 - the channel, with its picture and subscribers (tap to open its page) and Subscribe;
 - the description, with exact views and date, which expands when tapped. Links in it (and in
   comments) work: a time in this video jumps there (`data/Timestamps.kt`), another video or a
@@ -141,24 +143,40 @@ as you scroll. Each shows its author (highlighted for the channel owner), when, 
 a heart if the creator liked it, a pin if pinned, and its replies, which open in the same place
 with a back arrow (`ui/video/Comments.kt`).
 
-**Quality:** the menu lists every height the video has, and **Audio only**. The default is
-the tallest up to 1080p, or the last one chosen (`player/PlayerPrefs.kt`). Which streams to play
-is decided in `extract/StreamChoice.kt`: YouTube serves most videos as separate picture and sound
-files, so the player plays one of each together. The picture is the tallest that fits, then the
-higher frame rate, then the format phones decode best (H.264, then VP9, then AV1). The sound is
-the video's own track rather than a dub when YouTube offers several, at the highest quality.
-Live streams play YouTube's live playlist.
+**Controls** (`ui/video/PlayerControls.kt`) are the app's own. Tap the video to show or hide
+them; they hide by themselves after a few seconds of playing. A double tap on the left or right
+half jumps back or ahead 10 seconds. They hold: the arrow that shrinks the video to the mini
+player, back 10 / play-pause / ahead 10 (a spinner while waiting for data), the time, a seek bar,
+**settings** and full screen. Settings opens a sheet with **Quality** (every height the video
+has, and Audio only), **Speed** (0.25× to 2×) and, for videos dubbed into other languages,
+**Audio track**.
+
+Which streams play is decided in `extract/StreamChoice.kt`: YouTube serves most videos as
+separate picture and sound files, so the player plays one of each together. The picture is the
+tallest up to the chosen quality (1080p unless changed; `player/PlayerPrefs.kt`), then the higher
+frame rate, then the format phones decode best (H.264, then VP9, then AV1). The sound is the
+chosen track, or else the video's own rather than a dub, at the highest quality. Live streams
+play YouTube's live playlist.
+
+**Mini player** (`ui/video/MiniPlayer.kt`): Back, or the arrow on the video, closes the page but
+keeps the video playing in a bar above the tabs (and at the bottom of search and channel pages),
+with the moving picture, title, play/pause, close and a progress line. Tapping it opens the page
+again; close stops playback.
 
 **Playing in the background:** playback runs in a media service (`player/PlaybackService.kt`),
 so it carries on with the screen off, with controls in the notification, on the lock screen and
-on headphones. Leaving the app while a video plays turns it into a small picture-in-picture
-window; closing that window pauses it. **Background** keeps it playing as sound with the app
-out of sight instead. Turning the phone sideways (or the full-screen button) shows the video
-alone. Leaving the page stops the video.
+on headphones. Leaving the app while the video page is open turns the video into a small
+picture-in-picture window; closing that window pauses it. **Background** keeps it playing as
+sound with the app out of sight instead. While the app is out of sight (and not in
+picture-in-picture) only the sound is fetched, as in NewPipe; the picture comes back when the app
+does. Turning the phone sideways (or the full-screen button) shows the video alone.
 
-**History:** playback resumes where the video was left, unless it was finished or barely
-started (`data/WatchProgress.kt`). The position is saved every few seconds while playing and on
-leaving.
+**Looked after app-wide** (`player/PlaybackCare.kt`): where the video is gets saved to the
+history every few seconds while it plays and whenever it pauses, so it resumes from there unless
+it was finished or barely started (`data/WatchProgress.kt`). If playback waits for data for 15
+seconds while meant to be playing, or YouTube refuses a request (its stream addresses expire
+after some hours), fresh addresses are fetched and playback carries on from the same point with
+the same choices, at most once every two minutes per video.
 
 YouTube's video servers only answer requests shaped like YouTube's own apps': sent as POST with
 a small body, numbered, asking for one small piece of the file at a time with the piece named in

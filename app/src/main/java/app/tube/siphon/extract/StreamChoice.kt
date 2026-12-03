@@ -30,15 +30,28 @@ private fun codecRank(codec: String?): Int {
     }
 }
 
+/** Which audio track a stream belongs to: its language and kind, as one key ("en|Original"). */
+fun audioTrackKey(option: StreamOption): String = "${option.audioLanguage.orEmpty()}|${option.audioKind?.name.orEmpty()}"
+
 /**
- * The video's own sound: the original track when YouTube marks one (videos with dubs list
- * several), otherwise any track not marked as a dub or described version; the highest bitrate
- * among those.
+ * The audio tracks a video has, one per language and kind (each in several bitrates), with the
+ * video's own first. Empty or one entry means there's nothing to choose.
  */
-fun chooseAudio(audio: List<StreamOption>): StreamOption? {
+fun audioTracks(audio: List<StreamOption>): List<StreamOption> =
+    audio.groupBy(::audioTrackKey).values.map { it.first() }
+        .sortedWith(compareBy({ it.audioKind != AudioKind.Original }, { it.audioLanguage.orEmpty() }))
+
+/**
+ * The sound to play: the track with [trackKey] (see [audioTrackKey]) when given and present;
+ * otherwise the video's own sound, the original track when YouTube marks one (videos with dubs
+ * list several), else any track not marked as a dub or described version. The highest bitrate
+ * of that track.
+ */
+fun chooseAudio(audio: List<StreamOption>, trackKey: String? = null): StreamOption? {
+    val chosen = trackKey?.let { key -> audio.filter { audioTrackKey(it) == key } }.orEmpty()
     val original = audio.filter { it.audioKind == AudioKind.Original }
     val unmarked = audio.filter { it.audioKind == null }
-    val pool = original.ifEmpty { unmarked }.ifEmpty { audio }
+    val pool = chosen.ifEmpty { original }.ifEmpty { unmarked }.ifEmpty { audio }
     return pool.maxByOrNull { it.bitrate }
 }
 
@@ -54,13 +67,14 @@ fun chooseVideo(videos: List<StreamOption>, maxHeight: Int): StreamOption? {
 }
 
 /**
- * Decides how to play a video at [maxHeight] (or sound only when [audioOnly]): a live stream
- * plays its HLS playlist; otherwise separate video and audio streams when both exist, else a
- * combined stream, else sound alone. Null when there's nothing playable.
+ * Decides how to play a video at [maxHeight] (or sound only when [audioOnly]), in the audio track
+ * [audioTrack] if given: a live stream plays its HLS playlist; otherwise separate video and audio
+ * streams when both exist, else a combined stream, else sound alone. Null when there's nothing
+ * playable.
  */
-fun choosePlayback(streams: Streams, isLive: Boolean, maxHeight: Int, audioOnly: Boolean = false): PlaybackPlan? {
+fun choosePlayback(streams: Streams, isLive: Boolean, maxHeight: Int, audioOnly: Boolean = false, audioTrack: String? = null): PlaybackPlan? {
     if (isLive && streams.hlsUrl != null) return PlaybackPlan.Hls(streams.hlsUrl)
-    val audio = chooseAudio(streams.audio)
+    val audio = chooseAudio(streams.audio, audioTrack)
     if (audioOnly && audio != null) return PlaybackPlan.AudioOnly(audio)
     val video = chooseVideo(streams.videoOnly, maxHeight)
     val muxed = chooseVideo(streams.muxed, maxHeight)

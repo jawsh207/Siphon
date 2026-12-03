@@ -18,16 +18,25 @@ private const val FIRST = "siphon.first"
 private const val SECOND = "siphon.second"
 private const val FIRST_MANIFEST = "siphon.firstManifest"
 private const val SECOND_MANIFEST = "siphon.secondManifest"
+private const val VIDEO_ID = "siphon.videoId"
+private const val CHANNEL_URL = "siphon.channelUrl"
+private const val DURATION = "siphon.duration"
+private const val AUDIO_TRACK = "siphon.audioTrack"
 
 /** The kinds of [PlaybackPlan], as stored in a MediaItem. */
 internal enum class StreamKind { Split, Muxed, Hls, AudioOnly }
 
 /**
- * A MediaItem for [details] played by [plan]: identified by the video's address, with its title,
- * channel and thumbnail for the notification and lock screen.
+ * A MediaItem for [details] played by [plan] (with the audio track [audioTrack] if one was
+ * chosen): identified by the video's address, with its title, channel and thumbnail for the
+ * notification and lock screen, and what the history and the mini player need.
  */
-fun mediaItemFor(details: VideoDetails, plan: PlaybackPlan): MediaItem {
+fun mediaItemFor(details: VideoDetails, plan: PlaybackPlan, audioTrack: String? = null): MediaItem {
     val extras = Bundle()
+    extras.putString(VIDEO_ID, details.video.id)
+    extras.putString(CHANNEL_URL, details.video.channelUrl)
+    extras.putLong(DURATION, details.video.durationSeconds)
+    extras.putString(AUDIO_TRACK, audioTrack)
     when (plan) {
         is PlaybackPlan.Split -> {
             extras.putString(KIND, StreamKind.Split.name)
@@ -82,4 +91,34 @@ internal fun MediaItem.streamRequest(): StreamRequest? {
     val kind = extras.getString(KIND)?.let { name -> StreamKind.entries.firstOrNull { it.name == name } } ?: return null
     val first = extras.getString(FIRST) ?: return null
     return StreamRequest(kind, first, extras.getString(SECOND), extras.getString(FIRST_MANIFEST), extras.getString(SECOND_MANIFEST))
+}
+
+/** What's playing, as the history and the mini player need it. */
+data class NowPlaying(
+    val url: String,
+    val videoId: String,
+    val title: String,
+    val channelName: String,
+    val channelUrl: String?,
+    val thumbnailUrl: String?,
+    val durationSeconds: Long,
+    val audioOnly: Boolean,
+    val audioTrack: String?,
+)
+
+/** Reads what [mediaItemFor] stored about the video, or null for an item that didn't come from it. */
+fun MediaItem.nowPlaying(): NowPlaying? {
+    val extras = requestMetadata.extras ?: return null
+    val videoId = extras.getString(VIDEO_ID) ?: return null
+    return NowPlaying(
+        url = mediaId,
+        videoId = videoId,
+        title = mediaMetadata.title?.toString().orEmpty(),
+        channelName = mediaMetadata.artist?.toString().orEmpty(),
+        channelUrl = extras.getString(CHANNEL_URL),
+        thumbnailUrl = mediaMetadata.artworkUri?.toString(),
+        durationSeconds = extras.getLong(DURATION, -1),
+        audioOnly = extras.getString(KIND) == StreamKind.AudioOnly.name,
+        audioTrack = extras.getString(AUDIO_TRACK),
+    )
 }

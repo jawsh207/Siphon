@@ -29,6 +29,13 @@ interface VideoSource {
      */
     suspend fun latestUploads(channelUrl: String): List<Video>
 
+    /**
+     * The newest videos on a channel's Videos tab (about 30, Shorts and live streams not
+     * included), by the channel's "UC…" id, in one request. Unlike [latestUploads], these come
+     * with their lengths, so the feed uses this to fill them in.
+     */
+    suspend fun channelVideos(channelId: String): List<Video>
+
     /** A video's details and ways to play it. */
     suspend fun video(url: String): VideoDetails
 

@@ -1,0 +1,274 @@
+package app.tube.siphon.ui.video
+
+import android.view.ViewGroup
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Forward10
+import androidx.compose.material.icons.rounded.Fullscreen
+import androidx.compose.material.icons.rounded.FullscreenExit
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Replay10
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.Player
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
+import app.tube.siphon.R
+import app.tube.siphon.data.formatDuration
+import app.tube.siphon.player.PlaybackState
+import kotlinx.coroutines.delay
+
+/** The speeds offered in the settings sheet. */
+private val SPEEDS = listOf(0.25f, 0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
+
+/** An audio track the user can pick: its key (see audioTrackKey) and what to call it. */
+data class AudioChoice(val key: String, val label: String)
+
+/**
+ * What the settings sheet offers and what's chosen: the video's heights ([height] 0 means audio
+ * only), its audio tracks (shown only when there's more than one), and what happens on picking.
+ */
+class PlayerSettings(
+    val heights: List<Int>,
+    val height: Int,
+    val onHeight: (Int) -> Unit,
+    val audioTracks: List<AudioChoice>,
+    val audioTrack: String?,
+    val onAudioTrack: (String) -> Unit,
+)
+
+/**
+ * Just the video picture, without controls: the screen surface the player draws on, fitted to
+ * the space with black bars as needed. Releases the surface when it leaves the screen, so the
+ * mini player and the video page can each take it in turn.
+ */
+@Composable
+fun VideoSurface(player: Player, modifier: Modifier = Modifier) {
+    AndroidView(
+        factory = { ctx ->
+            PlayerView(ctx).apply {
+                layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                useController = false
+                resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                setShutterBackgroundColor(android.graphics.Color.BLACK)
+                keepScreenOn = true
+            }
+        },
+        update = { it.player = player },
+        onRelease = { it.player = null },
+        modifier = modifier,
+    )
+}
+
+/**
+ * The video with the app's own controls over it. A tap shows or hides them (they hide by
+ * themselves after a few seconds of playing); a double tap on the left or right half jumps back
+ * or ahead 10 seconds. Shown: a button to shrink the video to the mini player (or leave full
+ * screen), back 10 / play-pause / ahead 10 (a spinner while waiting for data), the time, a seek
+ * bar with what's loaded, settings (quality, speed, audio track) and full screen. In
+ * picture-in-picture only the picture shows.
+ */
+@Composable
+fun VideoPlayer(
+    player: Player,
+    state: PlaybackState,
+    settings: PlayerSettings,
+    fullScreen: Boolean,
+    inPip: Boolean,
+    onToggleFullScreen: () -> Unit,
+    onMinimize: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var visible by remember { mutableStateOf(true) }
+    var touched by remember { mutableIntStateOf(0) }
+    var showSettings by remember { mutableStateOf(false) }
+    // Hide the controls a few seconds after the last touch, while playing.
+    LaunchedEffect(visible, touched, state.isPlaying) {
+        if (visible && state.isPlaying) {
+            delay(3_500)
+            visible = false
+        }
+    }
+
+    Box(
+        modifier.background(Color.Black).pointerInput(player) {
+            detectTapGestures(
+                onTap = {
+                    visible = !visible
+                    touched++
+                },
+                onDoubleTap = { offset ->
+                    val step = if (offset.x < size.width / 2) -10_000L else 10_000L
+                    player.seekTo((player.currentPosition + step).coerceAtLeast(0))
+                    touched++
+                },
+            )
+        },
+    ) {
+        VideoSurface(player, Modifier.fillMaxSize())
+        if (inPip) return@Box
+        AnimatedVisibility(visible || !state.playWhenReady, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f))) {
+                IconButton(onClick = if (fullScreen) onToggleFullScreen else onMinimize, modifier = Modifier.align(Alignment.TopStart)) {
+                    Icon(Icons.Rounded.KeyboardArrowDown, stringResource(if (fullScreen) R.string.exit_full_screen else R.string.minimize), tint = Color.White)
+                }
+                Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                    IconButton(onClick = { player.seekTo((player.currentPosition - 10_000).coerceAtLeast(0)); touched++ }) {
+                        Icon(Icons.Rounded.Replay10, stringResource(R.string.back_10), tint = Color.White, modifier = Modifier.size(32.dp))
+                    }
+                    Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
+                        if (state.isBuffering && state.playWhenReady) {
+                            LoadingIndicator(color = Color.White)
+                        } else {
+                            FilledIconButton(
+                                onClick = {
+                                    if (state.playWhenReady) player.pause() else player.play()
+                                    touched++
+                                },
+                                colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color.White.copy(alpha = 0.2f), contentColor = Color.White),
+                                modifier = Modifier.size(64.dp),
+                            ) {
+                                Icon(
+                                    if (state.playWhenReady) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                    stringResource(if (state.playWhenReady) R.string.pause else R.string.play),
+                                    modifier = Modifier.size(36.dp),
+                                )
+                            }
+                        }
+                    }
+                    IconButton(onClick = { player.seekTo(player.currentPosition + 10_000); touched++ }) {
+                        Icon(Icons.Rounded.Forward10, stringResource(R.string.ahead_10), tint = Color.White, modifier = Modifier.size(32.dp))
+                    }
+                }
+                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 12.dp)) {
+                    SeekBar(player, state) { touched++ }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "${formatDuration(state.positionMs / 1000)} / ${formatDuration(state.durationMs / 1000)}",
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelMedium,
+                            modifier = Modifier.weight(1f),
+                        )
+                        IconButton(onClick = { showSettings = true }) {
+                            Icon(Icons.Rounded.Settings, stringResource(R.string.player_settings), tint = Color.White)
+                        }
+                        IconButton(onClick = onToggleFullScreen) {
+                            Icon(
+                                if (fullScreen) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen,
+                                stringResource(if (fullScreen) R.string.exit_full_screen else R.string.full_screen),
+                                tint = Color.White,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showSettings) {
+        SettingsSheet(player, state, settings, onDismiss = { showSettings = false })
+    }
+}
+
+/** The seek bar: follows playback, and while dragged shows where it will jump to. */
+@Composable
+private fun SeekBar(player: Player, state: PlaybackState, onTouch: () -> Unit) {
+    var dragging by remember { mutableStateOf(false) }
+    var dragValue by remember { mutableFloatStateOf(0f) }
+    val duration = state.durationMs.coerceAtLeast(1)
+    val value = if (dragging) dragValue else state.positionMs.toFloat() / duration
+    Slider(
+        value = value.coerceIn(0f, 1f),
+        onValueChange = {
+            dragging = true
+            dragValue = it
+            onTouch()
+        },
+        onValueChangeFinished = {
+            player.seekTo((dragValue * duration).toLong())
+            dragging = false
+        },
+        enabled = state.durationMs > 0,
+        colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color.White, inactiveTrackColor = Color.White.copy(alpha = 0.3f)),
+    )
+}
+
+/** Quality, speed and (when the video has several) audio track, as rows of chips in a sheet. */
+@Composable
+private fun SettingsSheet(player: Player, state: PlaybackState, settings: PlayerSettings, onDismiss: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 24.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SheetSection(stringResource(R.string.quality)) {
+                settings.heights.forEach { height ->
+                    FilterChip(selected = settings.height == height, onClick = { settings.onHeight(height) }, label = { Text("${height}p") })
+                }
+                FilterChip(selected = settings.height == 0, onClick = { settings.onHeight(0) }, label = { Text(stringResource(R.string.audio_only)) })
+            }
+            SheetSection(stringResource(R.string.speed)) {
+                SPEEDS.forEach { speed ->
+                    FilterChip(
+                        selected = state.speed == speed,
+                        onClick = { player.setPlaybackSpeed(speed) },
+                        label = { Text(if (speed == 1f) stringResource(R.string.speed_normal) else "${speed}×") },
+                    )
+                }
+            }
+            if (settings.audioTracks.size > 1) {
+                SheetSection(stringResource(R.string.audio_track)) {
+                    settings.audioTracks.forEach { track ->
+                        val selected = settings.audioTrack == track.key || (settings.audioTrack == null && track == settings.audioTracks.first())
+                        FilterChip(selected = selected, onClick = { settings.onAudioTrack(track.key) }, label = { Text(track.label) })
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** A titled group of chips in the settings sheet, wrapping onto more lines as needed. */
+@Composable
+private fun SheetSection(title: String, chips: @Composable () -> Unit) {
+    Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp))
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { chips() }
+}

@@ -64,4 +64,12 @@ class FeedMergeTest {
         val existing = mergeFeed(channel, emptyList(), listOf(video("aaaaaaaaaaa", short = true)), now)
         assertTrue(mergeFeed(channel, existing, listOf(video("aaaaaaaaaaa", short = false)), now).single().isShort)
     }
+
+    @Test fun lengthsFilledFromTheVideosTab() {
+        val rows = mergeFeed(channel, emptyList(), listOf(video("aaaaaaaaaaa"), video("bbbbbbbbbbb"), video("ccccccccccc", duration = 99)), now)
+        val tab = listOf(video("aaaaaaaaaaa", duration = 300), video("ccccccccccc", duration = 120), video("zzzzzzzzzzz", duration = 50))
+        val filled = fillDurations(rows, tab)
+        // Only the one that had no length and is on the tab changes.
+        assertEquals(listOf("aaaaaaaaaaa" to 300L), filled.map { it.videoId to it.durationSeconds })
+    }
 }

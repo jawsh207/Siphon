@@ -23,15 +23,16 @@ Early. Done so far:
   NewPipe's file format, so subscriptions move between the two apps either way.
 - **Feed:** uploads from every subscribed channel in the last 90 days, newest first, grouped
   into Today, Yesterday, This week, This month and Older, with New on videos found since you
-  last looked. Pull down to refresh; it also refreshes when opened (if it's been half an hour)
+  last looked, and video lengths. Pull down to refresh; it also refreshes when opened (if it's been half an hour)
   and in the background about every 3 hours. Shorts can be hidden.
 - **Video page:** the video stays pinned at the top while the title, views, likes and dislikes
   (dislikes estimated by Return YouTube Dislike), date, channel with Subscribe, description,
   comments and Up next scroll under it. Comments and replies open in place of the details.
   Timestamps in descriptions and comments jump the video; YouTube links open in the app.
-- **Player:** quality menu (and audio only), resume where you left off, background play with
-  notification and lock-screen controls, picture-in-picture when leaving the app, full screen
-  sideways.
+- **Player:** the app's own controls (double-tap to skip 10 seconds) with a settings sheet for
+  quality (and audio only), speed and audio track; resume where you left off; a mini player
+  that keeps the video going while you browse; background play with notification and
+  lock-screen controls; picture-in-picture when leaving the app; full screen sideways.
 - The database: subscriptions, feed, watch history with resume positions, playlists and past
   searches.
 - Builds, releases and keeping up with YouTube's changes, all in GitHub Actions (below).

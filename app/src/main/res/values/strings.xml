@@ -124,6 +124,22 @@
     <string name="play_failed">Couldn\'t play this video</string>
     <string name="play_no_streams">YouTube gave no way to play this video</string>
 
+    <!-- Player controls -->
+    <string name="minimize">Minimize</string>
+    <string name="full_screen">Full screen</string>
+    <string name="exit_full_screen">Exit full screen</string>
+    <string name="back_10">Back 10 seconds</string>
+    <string name="ahead_10">Ahead 10 seconds</string>
+    <string name="play">Play</string>
+    <string name="pause">Pause</string>
+    <string name="player_settings">Settings</string>
+    <string name="speed">Speed</string>
+    <string name="speed_normal">Normal</string>
+    <string name="audio_track">Audio track</string>
+    <string name="audio_original">original</string>
+    <string name="audio_dubbed">dubbed</string>
+    <string name="audio_described">described</string>
+
     <!-- Errors -->
     <string name="try_again">Try again</string>
     <string name="error_offline_title">No connection</string>
