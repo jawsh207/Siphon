@@ -53,6 +53,18 @@ class LiveYouTubeTest {
         assertTrue("no channels found", results.items.filterIsInstance<ChannelSummary>().isNotEmpty())
     }
 
+    @Test fun publicLists() = runBlocking {
+        // Home's chips; one empty list is fine (YouTube varies them by country), all empty isn't.
+        val sizes = Kiosk.entries.associateWith { kiosk ->
+            try {
+                source.kiosk(kiosk).items.size
+            } catch (_: SourceException) {
+                0
+            }
+        }
+        assertTrue("every public list is empty: $sizes", sizes.values.count { it > 0 } >= 3)
+    }
+
     @Test fun suggestions() = runBlocking {
         assertTrue("no suggestions", source.suggestions("how to").isNotEmpty())
     }
@@ -74,6 +86,8 @@ class LiveYouTubeTest {
         val tab = source.channelVideos(channel.id)
         assertTrue("Videos tab by id is empty", tab.isNotEmpty())
         assertTrue("Videos tab has no lengths", tab.any { it.durationSeconds > 0 })
+        // The Shorts tab answers (it may be empty for channels without Shorts).
+        source.channelShorts(channel.id)
     }
 
     @Test fun videoStreamsDownload() = runBlocking {
