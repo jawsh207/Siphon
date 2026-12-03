@@ -131,7 +131,12 @@ class LiveYouTubeTest {
             val panelParams = java.util.Base64.getEncoder().encodeToString(
                 byteArrayOf(0xaa.toByte(), 0x09, 0x0f, 0x0a, 0x0b) + "jNQXAC9IVRw".toByteArray() + byteArrayOf(0x18, 0x01),
             )
-            fun panel(v: String?) = post("get_panel", """{"context":${context(v)},"panelId":"PAmodern_transcript_view","params":"$panelParams"}""", v).take(400)
+            fun panel(v: String?): String {
+                val answer = post("get_panel", """{"context":${context(v)},"panelId":"PAmodern_transcript_view","params":"$panelParams"}""", v)
+                val keys = Regex("\"([A-Za-z]+)\":").findAll(answer).map { it.groupValues[1] }.distinct().take(60).joinToString(",")
+                val at = answer.indexOf("startMs").coerceAtLeast(0)
+                return "len=${answer.length} startMs=${Regex("startMs").findAll(answer).count()} keys=[$keys] sample=${answer.substring(at, (at + 400).coerceAtMost(answer.length))}"
+            }
             fun transcript(v: String?) = post("get_transcript", """{"context":${context(v)},"params":"${transcriptParams("jNQXAC9IVRw", "en", false)}"}""", v).take(200)
             val reply = "visitor=${visitor?.take(12)} || panel: ${panel(null)} || panel+visitor: ${panel(visitor)} || transcript+visitor: ${transcript(visitor)}"
             throw AssertionError("no transcript: $results; version $version; answer: $reply")
