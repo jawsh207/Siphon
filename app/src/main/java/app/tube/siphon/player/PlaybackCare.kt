@@ -13,7 +13,9 @@ import androidx.media3.datasource.HttpDataSource
 import app.tube.siphon.SiphonApplication
 import app.tube.siphon.data.WatchEntry
 import app.tube.siphon.data.isFinished
+import app.tube.siphon.extract.SkipSegment
 import app.tube.siphon.extract.SourceException
+import app.tube.siphon.extract.segmentAt
 import app.tube.siphon.extract.Video
 import app.tube.siphon.extract.choosePlayback
 import kotlinx.coroutines.Dispatchers
@@ -44,15 +46,36 @@ private const val RELOAD_GAP_MS = 120_000L
  * - **Autoplay:** when a video ends and autoplay is on (Settings), the first video in its Up next
  *   that isn't a Short, live, or the one just played starts, wherever the user is; the video page
  *   follows along ([SiphonApplication.autoplayed]).
+ * - **SponsorBlock:** when a video starts, asks SponsorBlock for its marked parts (sponsors and
+ *   whichever other kinds are chosen in Settings) and puts them in [SiphonApplication.skipSegments].
+ *   If skipping is automatic, playback jumps past each one as it's reached, once per video (so
+ *   going back to watch it isn't fought), and [onSkipped] is told so it can offer Undo.
  * - **Out of sight:** while the app isn't on screen (and not in picture-in-picture), the video
  *   track is switched off so only sound is fetched and played, as NewPipe does; without a screen
  *   to draw on, the picture would only cost data and battery, and could hold playback up. It's
  *   switched back on when the app returns.
  */
 @Composable
-fun PlaybackCare(player: Player?, app: SiphonApplication) {
+fun PlaybackCare(player: Player?, app: SiphonApplication, onSkipped: (SkipSegment) -> Unit = {}) {
     if (player == null) return
     val lastReload = remember { HashMap<String, Long>() }
+
+    fun loadSegments() {
+        val now = player.currentMediaItem?.nowPlaying()
+        if (now == null) {
+            app.skipSegments.value = null
+            return
+        }
+        // The same video reloaded (a quality change, fresh addresses) keeps what it has.
+        if (app.skipSegments.value?.first == now.videoId) return
+        app.skipSegments.value = now.videoId to emptyList()
+        val prefs = app.playerPrefs
+        if (!prefs.sponsorBlock) return
+        app.appScope.launch {
+            val segments = app.sponsors.segments(now.videoId, prefs.sponsorCategories)
+            if (app.skipSegments.value?.first == now.videoId) app.skipSegments.value = now.videoId to segments
+        }
+    }
 
     fun save() {
         if (!app.playerPrefs.keepHistory) return
@@ -103,6 +126,26 @@ fun PlaybackCare(player: Player?, app: SiphonApplication) {
     LaunchedEffect(player) {
         lastVideo[0] = player.currentMediaItem?.mediaId
         applyCaptionDefault(player, app.playerPrefs)
+        loadSegments()
+    }
+
+    // Jumping past marked parts, checked four times a second so little of one plays first.
+    LaunchedEffect(player) {
+        var video: String? = null
+        val skipped = HashSet<SkipSegment>()
+        while (true) {
+            delay(250)
+            val (id, segments) = app.skipSegments.value ?: continue
+            if (id != video) {
+                video = id
+                skipped.clear()
+            }
+            if (segments.isEmpty() || !player.isPlaying || !app.playerPrefs.sponsorAutoSkip) continue
+            val segment = segmentAt(segments, player.currentPosition) ?: continue
+            if (!skipped.add(segment)) continue
+            player.seekTo(segment.endMs)
+            onSkipped(segment)
+        }
     }
 
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
@@ -162,6 +205,7 @@ fun PlaybackCare(player: Player?, app: SiphonApplication) {
             override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
                 val id = mediaItem?.mediaId
                 if (id != null && id != lastVideo[0]) applyCaptionDefault(player, app.playerPrefs)
+                loadSegments()
                 // Any video that isn't the queue's own ends the queue.
                 val queue = app.queue.value
                 if (id != null && queue != null && !queue.isCurrent(id)) app.queue.value = null

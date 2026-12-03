@@ -188,6 +188,16 @@ starting at 0:00 with at least three entries (YouTube's own rule), that list is 
 the chapter under your finger while you drag, and shows the chapter playing next to the time;
 tapping that name opens a sheet listing every chapter (`ui/video/Chapters.kt`).
 
+**SponsorBlock** is a community database of sponsored and other skippable parts of YouTube
+videos (`extract/SponsorBlock.kt`). When a video starts, the app asks it where to skip, sending only
+the first four characters of a hash of the video's id, so SponsorBlock can't tell which video it
+is; it answers for every video sharing those characters and the app keeps this one's. The marked
+parts show in colour on the seek bar (green for sponsors, as in SponsorBlock's other apps). If
+skipping is automatic, playback jumps past each part as it's reached, and a message says what was
+skipped, with Undo to go back; each part is skipped only once per video, so going back to watch it
+works. Otherwise a Skip button shows over the video while a part plays. This runs app-wide
+(`player/PlaybackCare.kt`), so it also skips with the app in the background.
+
 Comments open in place of the details, still under the video, with a close button; they load more
 as you scroll. Each shows its author (highlighted for the channel owner), when, its text, likes,
 a heart if the creator liked it, a pin if pinned, and its replies, which open in the same place
@@ -280,6 +290,10 @@ The gear at the end of the search bar opens Settings (`ui/settings/SettingsScree
   whether videos start with captions on (the player's CC changes it for one video only),
   autoplay, picture-in-picture when leaving the app from a video's page, and
   dislike estimates from Return YouTube Dislike (turning these off stops sending video IDs to it).
+- **SponsorBlock:** skip marked parts (on by default), what to skip (sponsors, self promotion and
+  like-and-subscribe reminders to start with; intros, end cards, previews, filler and non-music
+  parts can be added), and whether to skip automatically or show a Skip button. These apply from
+  the next video that starts.
 - **Feed:** show Shorts in the feed (on) or in their own tab (off), and how often it refreshes in the
   background: off, or about every 1, 3 (the default), 6 or 12 hours.
 - **Subscriptions:** import from NewPipe, export.
@@ -346,7 +360,7 @@ All in `.github/workflows/` and `renovate.json`:
 
 | Permission | Why |
 | --- | --- |
-| Internet | Reaching YouTube (and Return YouTube Dislike) |
+| Internet | Reaching YouTube (and Return YouTube Dislike and SponsorBlock) |
 | Foreground service (media playback) | Playing on with the screen off or the app in the background |
 | Notifications | The playback controls in the notification; asked for the first time a video plays |
 | Wake lock | Keeping the connection awake while a video streams with the screen off |

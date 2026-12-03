@@ -188,6 +188,7 @@ fun VideoScreen(
     val playingThis = player?.currentMediaItem?.takeIf { it.mediaId == url }?.nowPlaying()
     var panel by remember { mutableStateOf<Panel>(Panel.Details) }
     var showChapters by remember { mutableStateOf(false) }
+    val skips by app.skipSegments.collectAsState()
     var maxHeight by remember { mutableStateOf(app.playerPrefs.maxHeight) }
     var audioOnly by rememberSaveable { mutableStateOf(playingThis?.audioOnly ?: false) }
     var audioTrack by rememberSaveable { mutableStateOf(playingThis?.audioTrack) }
@@ -369,6 +370,8 @@ fun VideoScreen(
                         modifier = Modifier.fillMaxSize(),
                         chapters = details?.chapters.orEmpty(),
                         onOpenChapters = { showChapters = true },
+                        segments = skips?.takeIf { it.first == details?.video?.id }?.second.orEmpty(),
+                        autoSkip = app.playerPrefs.sponsorAutoSkip,
                     )
                 }
                 val error = playError

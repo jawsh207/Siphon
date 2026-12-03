@@ -26,7 +26,7 @@ Early. Done so far:
   Settings), both in NewPipe's file format, so subscriptions move between the two apps either way.
 - **Playlists:** YouTube playlists with Play all and Shuffle; your own playlists (Save on a
   video's page, listed under History → Playlists) to play, reorder, rename and delete.
-- **Settings:** default quality, captions, picture-in-picture, dislikes, Shorts, background
+- **Settings:** default quality, captions, picture-in-picture, dislikes, SponsorBlock, Shorts, background
   refresh interval, import/export, watch and search history, about.
 - **Feed:** uploads from every subscribed channel in the last 90 days, newest first, grouped
   into Today, Yesterday, This week, This month and Older, with New on videos found since you
@@ -36,6 +36,10 @@ Early. Done so far:
   (dislikes estimated by Return YouTube Dislike), date, channel with Subscribe, description,
   comments and Up next scroll under it. Comments and replies open in place of the details.
   Timestamps in descriptions and comments jump the video; YouTube links open in the app.
+- **SponsorBlock:** sponsors, self promotion and like-and-subscribe reminders (and, if chosen,
+  intros, end cards, previews, filler and non-music parts) marked by SponsorBlock's users are
+  skipped, with Undo, or offered with a Skip button. They show in colour on the seek bar. Only a
+  four-character hash prefix of the video's id is sent.
 - **Chapters:** the seek bar is split at each chapter and names the one under your finger
   while dragging; the chapter playing shows next to the time. A row of chapter cards sits under
   the description, and tapping the chapter name lists them all. YouTube's chapters are used
@@ -88,7 +92,7 @@ check everything except playback; to check playback as well, run them on a compu
 
 ## Permissions
 
-- **Internet:** to reach YouTube, and Return YouTube Dislike for dislike counts.
+- **Internet:** to reach YouTube, Return YouTube Dislike for dislike counts, and SponsorBlock for parts to skip.
 - **Notifications:** for the playback controls; asked the first time a video plays.
 - **Foreground service and wake lock:** to keep playing with the screen off or the app in the
   background.

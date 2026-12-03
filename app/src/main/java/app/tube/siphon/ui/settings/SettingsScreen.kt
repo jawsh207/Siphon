@@ -1,5 +1,16 @@
 package app.tube.siphon.ui.settings
 
+import app.tube.siphon.ui.video.categoryColor
+import app.tube.siphon.ui.video.categoryLabel
+import app.tube.siphon.extract.SegmentCategory
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.Checkbox
+import androidx.compose.material.icons.outlined.FastForward
+import androidx.compose.material.icons.outlined.Checklist
+import androidx.compose.material.icons.outlined.MoneyOff
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.LargeFlexibleTopAppBar
@@ -80,11 +91,12 @@ private val REFRESH_HOURS = listOf(0, 1, 3, 6, 12)
 private const val SOURCE_URL = "https://github.com/jawsh207/Siphon"
 
 /** Which choice dialog is open, if any. */
-private enum class Dialog { Quality, Refresh, ClearHistory, ClearSearches, Licenses }
+private enum class Dialog { Quality, Refresh, SponsorCategories, ClearHistory, ClearSearches, Licenses }
 
 /**
  * The app's settings, opened from the gear in the search bar, as grouped lists like Gallery's:
- * Playback (default quality, captions, autoplay, picture-in-picture, dislikes), Feed (Shorts, background
+ * Playback (default quality, captions, autoplay, picture-in-picture, dislikes), SponsorBlock (on or
+ * off, what to skip, skip automatically or offer a button), Feed (Shorts, background
  * refresh), Subscriptions (import and export), History (keep it, clear it, clear searches) and
  * About (version, YouTube support version, source code, licences). Each change is saved at once.
  */
@@ -103,6 +115,9 @@ fun SettingsScreen(app: SiphonApplication, files: SubscriptionFiles, onBack: () 
     var pip by remember { mutableStateOf(player.pictureInPicture) }
     var autoplay by remember { mutableStateOf(player.autoplay) }
     var dislikes by remember { mutableStateOf(player.showDislikes) }
+    var sponsorBlock by remember { mutableStateOf(player.sponsorBlock) }
+    var sponsorCategories by remember { mutableStateOf(player.sponsorCategories) }
+    var sponsorAuto by remember { mutableStateOf(player.sponsorAutoSkip) }
     var shorts by remember { mutableStateOf(feed.showShorts) }
     var refreshHours by remember { mutableStateOf(feed.refreshHours) }
     var keepHistory by remember { mutableStateOf(player.keepHistory) }
@@ -184,6 +199,32 @@ fun SettingsScreen(app: SiphonApplication, files: SubscriptionFiles, onBack: () 
                     summary = stringResource(R.string.settings_dislikes_summary),
                     onClick = { dislikes = !dislikes; player.showDislikes = dislikes },
                     trailing = { Switch(checked = dislikes, onCheckedChange = { dislikes = it; player.showDislikes = it }) },
+                )
+            }
+
+            // SponsorBlock's choices apply from the next video that starts.
+            item(key = "sponsorblock") { SectionHeader(stringResource(R.string.settings_sponsorblock)) }
+            item(key = "sponsor-on") {
+                ListRow(
+                    Icons.Outlined.MoneyOff, stringResource(R.string.settings_sponsor_on), segmentShape(0, 3), row,
+                    summary = stringResource(R.string.settings_sponsor_on_summary),
+                    onClick = { sponsorBlock = !sponsorBlock; player.sponsorBlock = sponsorBlock },
+                    trailing = { Switch(checked = sponsorBlock, onCheckedChange = { sponsorBlock = it; player.sponsorBlock = it }) },
+                )
+            }
+            item(key = "sponsor-categories") {
+                ListRow(
+                    Icons.Outlined.Checklist, stringResource(R.string.settings_sponsor_categories), segmentShape(1, 3), row,
+                    summary = SegmentCategory.entries.filter { it in sponsorCategories }.map { stringResource(categoryLabel(it)) }.joinToString(", "),
+                    onClick = { dialog = Dialog.SponsorCategories },
+                )
+            }
+            item(key = "sponsor-auto") {
+                ListRow(
+                    Icons.Outlined.FastForward, stringResource(R.string.settings_sponsor_auto), segmentShape(2, 3), row,
+                    summary = stringResource(R.string.settings_sponsor_auto_summary),
+                    onClick = { sponsorAuto = !sponsorAuto; player.sponsorAutoSkip = sponsorAuto },
+                    trailing = { Switch(checked = sponsorAuto, onCheckedChange = { sponsorAuto = it; player.sponsorAutoSkip = it }) },
                 )
             }
 
@@ -282,6 +323,11 @@ fun SettingsScreen(app: SiphonApplication, files: SubscriptionFiles, onBack: () 
             },
             onDismiss = { dialog = null },
         )
+        Dialog.SponsorCategories -> CategoryChoice(
+            selected = sponsorCategories,
+            onChange = { sponsorCategories = it; player.sponsorCategories = it },
+            onDismiss = { dialog = null },
+        )
         Dialog.ClearHistory -> Confirm(
             title = stringResource(R.string.settings_clear_history),
             body = stringResource(R.string.settings_clear_history_body),
@@ -324,6 +370,35 @@ private fun <T> Choice(title: String, options: List<Pair<T, String>>, selected: 
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+/**
+ * SponsorBlock's kinds of marked part, each with its colour and a checkbox; ticking one saves at
+ * once.
+ */
+@Composable
+private fun CategoryChoice(selected: Set<SegmentCategory>, onChange: (Set<SegmentCategory>) -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.settings_sponsor_categories)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                SegmentCategory.entries.forEach { category ->
+                    val on = category in selected
+                    val toggle = { onChange(if (on) selected - category else selected + category) }
+                    Row(
+                        Modifier.fillMaxWidth().clickable(onClick = toggle).padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(checked = on, onCheckedChange = { toggle() })
+                        Box(Modifier.size(12.dp).clip(CircleShape).background(categoryColor(category)))
+                        Text(stringResource(categoryLabel(category)), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 12.dp))
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.done)) } },
     )
 }
 

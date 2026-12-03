@@ -1,5 +1,6 @@
 package app.tube.siphon.ui
 
+import app.tube.siphon.ui.video.categoryLabel
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
@@ -157,7 +158,12 @@ fun SiphonApp() {
     // (history, recovering stuck playback).
     val player = rememberPlayer()
     val playback = rememberPlaybackState(player)
-    PlaybackCare(player, app)
+    val context = LocalContext.current
+    // A skipped SponsorBlock part says so, with Undo to go back and watch it.
+    PlaybackCare(player, app, onSkipped = { segment ->
+        val what = context.getString(categoryLabel(segment.category))
+        messenger.show(context.getString(R.string.sponsor_skipped, what), context.getString(R.string.undo)) { player?.seekTo(segment.startMs) }
+    })
     val miniPlayer: @Composable () -> Unit = {
         MiniPlayer(player, playback, onOpen = { open(Screen.Video(it)) })
     }

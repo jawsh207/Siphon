@@ -14,6 +14,7 @@ import kotlinx.coroutines.launch
 import app.tube.siphon.extract.NewPipeSource
 import app.tube.siphon.extract.ListItem
 import app.tube.siphon.extract.VideoSource
+import app.tube.siphon.extract.SponsorSource
 import app.tube.siphon.extract.VoteSource
 import okhttp3.OkHttpClient
 import app.tube.siphon.player.PlayerPrefs
@@ -78,4 +79,13 @@ class SiphonApplication : Application() {
 
     /** Likes and dislikes from Return YouTube Dislike. */
     val votes: VoteSource by lazy { VoteSource(httpClient) }
+
+    /** Where to skip in videos, from SponsorBlock. */
+    val sponsors: SponsorSource by lazy { SponsorSource(httpClient) }
+
+    /**
+     * The parts to skip in the video that's loaded, from SponsorBlock: the video's id and its
+     * parts. Filled in by PlaybackCare when a video starts; the player marks them on its seek bar.
+     */
+    val skipSegments = kotlinx.coroutines.flow.MutableStateFlow<Pair<String, List<app.tube.siphon.extract.SkipSegment>>?>(null)
 }

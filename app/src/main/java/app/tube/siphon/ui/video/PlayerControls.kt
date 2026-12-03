@@ -1,5 +1,10 @@
 package app.tube.siphon.ui.video
 
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.rounded.FastForward
+import androidx.compose.material3.FilledTonalButton
+import app.tube.siphon.extract.segmentAt
+import app.tube.siphon.extract.SkipSegment
 import androidx.compose.runtime.SideEffect
 import androidx.compose.material3.SliderState
 import app.tube.siphon.extract.chapterIndexAt
@@ -126,7 +131,9 @@ fun VideoSurface(player: Player, modifier: Modifier = Modifier) {
  * or ahead 10 seconds. Shown: a button to shrink the video to the mini player (or leave full
  * screen), back 10 / play-pause / ahead 10 (a spinner while waiting for data), the time and the
  * chapter playing (tap for [onOpenChapters]), a seek bar split at [chapters], CC (when the video
- * has captions), settings (quality, speed, captions, audio track) and full screen. In
+ * has captions), settings (quality, speed, captions, audio track) and full screen. When playback
+ * is inside one of SponsorBlock's [segments] and [autoSkip] is off, a Skip button shows (even with
+ * the other controls hidden) that jumps to its end. In
  * picture-in-picture only the picture shows.
  */
 @Composable
@@ -141,6 +148,8 @@ fun VideoPlayer(
     modifier: Modifier = Modifier,
     chapters: List<Chapter> = emptyList(),
     onOpenChapters: () -> Unit = {},
+    segments: List<SkipSegment> = emptyList(),
+    autoSkip: Boolean = true,
 ) {
     var visible by remember { mutableStateOf(true) }
     var touched by remember { mutableIntStateOf(0) }
@@ -208,7 +217,7 @@ fun VideoPlayer(
                     }
                 }
                 Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 12.dp)) {
-                    SeekBar(player, state, chapters) { touched++ }
+                    SeekBar(player, state, chapters, segments) { touched++ }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             "${formatDuration(state.positionMs / 1000)} / ${formatDuration(state.durationMs / 1000)}",
@@ -260,6 +269,23 @@ fun VideoPlayer(
                 }
             }
         }
+        // Offered rather than done when automatic skipping is off: up above the seek bar, shown
+        // whether or not the other controls are.
+        val skip = if (autoSkip) null else segmentAt(segments, state.positionMs)
+        AnimatedVisibility(
+            skip != null,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 72.dp),
+        ) {
+            var shown by remember { mutableStateOf(skip) }
+            if (skip != null) shown = skip
+            val segment = shown ?: return@AnimatedVisibility
+            FilledTonalButton(onClick = { player.seekTo(segment.endMs); touched++ }, shapes = ButtonDefaults.shapes()) {
+                Text("${stringResource(R.string.sponsor_skip)} · ${stringResource(categoryLabel(segment.category))}", maxLines = 1)
+                Icon(Icons.Rounded.FastForward, null, Modifier.padding(start = 8.dp).size(18.dp))
+            }
+        }
     }
 
     if (showSettings) {
@@ -269,10 +295,11 @@ fun VideoPlayer(
 
 /**
  * The seek bar: follows playback, and while dragged shows where it will jump to. With chapters,
- * the track is split at each one and the chapter under the finger is named above it while dragging.
+ * the track is split at each one and the chapter under the finger is named above it while dragging;
+ * SponsorBlock's marked parts show on it in colour.
  */
 @Composable
-private fun SeekBar(player: Player, state: PlaybackState, chapters: List<Chapter>, onTouch: () -> Unit) {
+private fun SeekBar(player: Player, state: PlaybackState, chapters: List<Chapter>, segments: List<SkipSegment>, onTouch: () -> Unit) {
     var dragging by remember { mutableStateOf(false) }
     var dragValue by remember { mutableFloatStateOf(0f) }
     val duration = state.durationMs.coerceAtLeast(1)
@@ -314,8 +341,8 @@ private fun SeekBar(player: Player, state: PlaybackState, chapters: List<Chapter
             interactionSource = interaction,
             thumb = { SliderDefaults.Thumb(interaction, colors = colors, enabled = enabled) },
             track = { state ->
-                if (chapters.size > 1 && durationMs > 0) {
-                    ChapterTrack(chapters, durationMs / 1000, state.value, Color.White, Color.White.copy(alpha = 0.3f))
+                if ((chapters.size > 1 || segments.isNotEmpty()) && durationMs > 0) {
+                    SeekTrack(chapters, segments, durationMs, state.value, Color.White, Color.White.copy(alpha = 0.3f))
                 } else {
                     SliderDefaults.Track(state, colors = colors, enabled = enabled)
                 }

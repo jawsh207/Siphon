@@ -182,7 +182,7 @@
     <string name="settings_source">Source code</string>
     <string name="settings_licenses">Licenses</string>
     <string name="settings_licenses_summary">Siphon is free software under the GNU GPL, version 3 or later</string>
-    <string name="licenses_body">Siphon is free software: you can share and change it under the GNU General Public License, version 3 or later.\n\nIt uses:\n• NewPipe Extractor, GPL-3.0-or-later, by the NewPipe team\n• AndroidX, Jetpack Compose, Material 3, Media3 and Room, Apache 2.0\n• OkHttp, Apache 2.0\n• Coil, Apache 2.0\n• kotlinx.serialization, Apache 2.0\n• Google Sans Flex, SIL Open Font License 1.1\n\nDislike estimates come from Return YouTube Dislike (returnyoutubedislike.com).</string>
+    <string name="licenses_body">Siphon is free software: you can share and change it under the GNU General Public License, version 3 or later.\n\nIt uses:\n• NewPipe Extractor, GPL-3.0-or-later, by the NewPipe team\n• AndroidX, Jetpack Compose, Material 3, Media3 and Room, Apache 2.0\n• OkHttp, Apache 2.0\n• Coil, Apache 2.0\n• kotlinx.serialization, Apache 2.0\n• Google Sans Flex, SIL Open Font License 1.1\n\nDislike estimates come from Return YouTube Dislike (returnyoutubedislike.com). Parts to skip come from SponsorBlock (sponsor.ajay.app), CC BY-NC-SA 4.0.</string>
 
     <!-- Home -->
     <string name="home_for_you">For you</string>
@@ -243,4 +243,22 @@
     <string name="error_broken_body">Siphon couldn\'t read YouTube\'s page. A fix usually arrives in an update within a few days.</string>
     <string name="chapters">Chapters</string>
     <string name="chapters_all">All chapters</string>
+    <!-- SponsorBlock -->
+    <string name="sponsor_sponsor">Sponsor</string>
+    <string name="sponsor_selfpromo">Self promotion</string>
+    <string name="sponsor_interaction">Like and subscribe reminder</string>
+    <string name="sponsor_intro">Intro</string>
+    <string name="sponsor_outro">End cards and credits</string>
+    <string name="sponsor_preview">Preview or recap</string>
+    <string name="sponsor_filler">Filler tangent</string>
+    <string name="sponsor_music_offtopic">Non-music part</string>
+    <string name="sponsor_skipped">%1$s skipped</string>
+    <string name="sponsor_skip">Skip</string>
+    <string name="settings_sponsorblock">SponsorBlock</string>
+    <string name="settings_sponsor_on">Skip marked parts</string>
+    <string name="settings_sponsor_on_summary">Sponsors and other parts marked by SponsorBlock's users</string>
+    <string name="settings_sponsor_categories">What to skip</string>
+    <string name="settings_sponsor_auto">Skip automatically</string>
+    <string name="settings_sponsor_auto_summary">When off, a Skip button shows instead</string>
+    <string name="done">Done</string>
 </resources>

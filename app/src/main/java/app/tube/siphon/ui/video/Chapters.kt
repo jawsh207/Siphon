@@ -40,18 +40,28 @@ import androidx.compose.ui.unit.dp
 import app.tube.siphon.R
 import app.tube.siphon.data.formatDuration
 import app.tube.siphon.extract.Chapter
+import app.tube.siphon.extract.SkipSegment
 import app.tube.siphon.ui.components.Thumbnail
 
 /**
- * The seek bar's track split at each chapter, like YouTube's: a short gap between chapters, the
- * played part ([fraction] of the whole) in [active] and the rest in [inactive].
+ * The seek bar's track, split at each chapter like YouTube's (a short gap between chapters), with
+ * the played part ([fraction] of the whole) in [active], the rest in [inactive], and SponsorBlock's
+ * [segments] marked over it in their colours.
  */
 @Composable
-fun ChapterTrack(chapters: List<Chapter>, durationSeconds: Long, fraction: Float, active: Color, inactive: Color, modifier: Modifier = Modifier) {
+fun SeekTrack(
+    chapters: List<Chapter>,
+    segments: List<SkipSegment>,
+    durationMs: Long,
+    fraction: Float,
+    active: Color,
+    inactive: Color,
+    modifier: Modifier = Modifier,
+) {
     Canvas(modifier.fillMaxWidth().height(4.dp)) {
         val gap = 2.dp.toPx()
         val radius = CornerRadius(size.height / 2)
-        val starts = chapters.map { (it.startSeconds.toFloat() / durationSeconds).coerceIn(0f, 1f) }.drop(1)
+        val starts = chapters.map { (it.startSeconds * 1000f / durationMs).coerceIn(0f, 1f) }.drop(1)
         val edges = listOf(0f) + starts + 1f
         val played = fraction.coerceIn(0f, 1f) * size.width
         edges.zipWithNext().forEach { (a, b) ->
@@ -61,6 +71,11 @@ fun ChapterTrack(chapters: List<Chapter>, durationSeconds: Long, fraction: Float
             drawRoundRect(inactive, Offset(left, 0f), Size(right - left, size.height), radius)
             val end = played.coerceIn(left, right)
             if (end > left) drawRoundRect(active, Offset(left, 0f), Size(end - left, size.height), radius)
+        }
+        segments.forEach { segment ->
+            val left = (segment.startMs.toFloat() / durationMs).coerceIn(0f, 1f) * size.width
+            val right = (segment.endMs.toFloat() / durationMs).coerceIn(0f, 1f) * size.width
+            if (right > left) drawRect(categoryColor(segment.category), Offset(left, 0f), Size(right - left, size.height))
         }
     }
 }

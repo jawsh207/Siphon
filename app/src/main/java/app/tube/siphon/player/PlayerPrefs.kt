@@ -1,6 +1,7 @@
 package app.tube.siphon.player
 
 import android.content.Context
+import app.tube.siphon.extract.SegmentCategory
 
 /** The player's remembered choices, in the app's preferences. */
 class PlayerPrefs(context: Context) {
@@ -41,4 +42,19 @@ class PlayerPrefs(context: Context) {
     var autoplay: Boolean
         get() = prefs.getBoolean("autoplay", true)
         set(value) = prefs.edit().putBoolean("autoplay", value).apply()
+
+    /** Whether SponsorBlock is used to skip sponsored and other marked parts of videos. */
+    var sponsorBlock: Boolean
+        get() = prefs.getBoolean("sponsorBlock", true)
+        set(value) = prefs.edit().putBoolean("sponsorBlock", value).apply()
+
+    /** Which kinds of marked part to skip (sponsors, self promotion and reminders unless changed). */
+    var sponsorCategories: Set<SegmentCategory>
+        get() = prefs.getStringSet("sponsorCategories", null)?.mapNotNull(SegmentCategory::of)?.toSet() ?: SegmentCategory.DEFAULT
+        set(value) = prefs.edit().putStringSet("sponsorCategories", value.map { it.key }.toSet()).apply()
+
+    /** Whether marked parts are skipped by themselves; if not, a Skip button offers it. */
+    var sponsorAutoSkip: Boolean
+        get() = prefs.getBoolean("sponsorAutoSkip", true)
+        set(value) = prefs.edit().putBoolean("sponsorAutoSkip", value).apply()
 }
