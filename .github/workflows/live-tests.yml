@@ -1,0 +1,73 @@
+name: Live YouTube tests
+
+# Runs LiveYouTubeTest against the real YouTube. Called by the other workflows; never on its own.
+#
+# Where it runs: on GitHub's machines, unless the repository variable LIVE_RUNNER names a
+# self-hosted runner (for example "self-hosted"). YouTube refuses to give video streams to data
+# centres like GitHub's, so playback is only really checked on a machine with a home connection;
+# on GitHub's machines that check is reported as "not checked" rather than failing.
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: Commit, branch or tag to test
+        type: string
+        default: main
+      extractor_commit:
+        description: Try this NewPipe Extractor commit instead of the one the code names
+        type: string
+        default: ''
+      drop_hotfix:
+        description: Ignore extractor-hotfix.txt (to test an extractor update as itself)
+        type: boolean
+        default: false
+    outputs:
+      playback_checked:
+        description: Whether video streams were really checked ("false" when YouTube refused the machine)
+        value: ${{ jobs.live.outputs.playback_checked }}
+
+jobs:
+  live:
+    runs-on: ${{ vars.LIVE_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 40
+    outputs:
+      playback_checked: ${{ steps.tests.outputs.playback_checked }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      # GitHub's machines have the Android SDK; a self-hosted one may not, so it's installed then.
+      - name: Look for the Android SDK
+        id: sdk
+        run: |
+          if [ -n "${ANDROID_HOME:-}" ] && [ -d "$ANDROID_HOME" ]; then echo "found=true" >> "$GITHUB_OUTPUT"; else echo "found=false" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.sdk.outputs.found != 'true'
+        uses: android-actions/setup-android@v3
+      - name: Accept SDK licences
+        run: |
+          SDKMANAGER=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | head -1)
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Test the updated extractor, not the hotfix pin
+        if: inputs.drop_hotfix
+        run: rm -f extractor-hotfix.txt
+
+      - name: Wait for JitPack to build the extractor commit
+        if: inputs.extractor_commit != ''
+        run: scripts/ci/warm-jitpack.sh "${{ inputs.extractor_commit }}"
+
+      - name: Live YouTube tests
+        id: tests
+        env:
+          EXTRACTOR_COMMIT: ${{ inputs.extractor_commit }}
+        run: scripts/ci/live-tests.sh ${EXTRACTOR_COMMIT:+-PextractorCommit=$EXTRACTOR_COMMIT}

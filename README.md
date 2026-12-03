@@ -52,7 +52,9 @@ these up by itself:
   pass; they ship with the next release. Major updates wait for a person.
 
 Releases only happen when the live YouTube tests pass and the release APK opens on an emulator
-without crashing. Earlier releases stay on the Releases page. CONTRIBUTING.md has the details.
+without crashing. YouTube won't give video streams to GitHub's servers, so on those the tests
+check everything except playback; to check playback as well, run them on a computer at home
+(CONTRIBUTING.md, "Where the live tests run"). Earlier releases stay on the Releases page. CONTRIBUTING.md has the details.
 
 ## Permissions
 

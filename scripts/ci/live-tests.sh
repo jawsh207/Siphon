@@ -3,17 +3,34 @@
 # fail, since YouTube sometimes refuses a single request for reasons that pass on their own.
 # Extra arguments go to Gradle, e.g. -PextractorCommit=<hash> to try an unreleased extractor.
 # Exits 0 when the tests pass, 1 when they fail twice. Failures are shown as annotations.
+#
+# Checks YouTube refused with its "confirm you're not a bot" page (it does this to data-centre
+# machines such as GitHub's) are skipped by the tests; this reports them as a warning and sets
+# the step output playback_checked=false, so it's clear what wasn't tested.
 set -uo pipefail
+RESULTS=app/build/test-results/testDebugUnitTest/TEST-app.tube.siphon.extract.LiveYouTubeTest.xml
+
+report() {
+  local checked=true
+  if [ -f "$RESULTS" ] && grep -q 'BLOCKED:' "$RESULTS"; then
+    checked=false
+    echo "::warning title=Playback not checked::YouTube asked this machine to sign in before giving out video streams (it does this to data centres), so playback wasn't tested. Run the live tests on a self-hosted runner at home to check it (see CONTRIBUTING.md)."
+  fi
+  [ -n "${GITHUB_OUTPUT:-}" ] && echo "playback_checked=$checked" >> "$GITHUB_OUTPUT"
+  if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+    echo "Live YouTube tests passed. Playback checked: $checked." >> "$GITHUB_STEP_SUMMARY"
+  fi
+}
 
 run() {
   ./gradlew :app:testDebugUnitTest --tests 'app.tube.siphon.extract.LiveYouTubeTest' -Plive "$@" \
     --console=plain 2>&1 | tee live.log
 }
 
-if run "$@"; then exit 0; fi
+if run "$@"; then report; exit 0; fi
 echo "Live tests failed; trying once more in 60 seconds."
 sleep 60
-if run "$@"; then exit 0; fi
+if run "$@"; then report; exit 0; fi
 
 grep -E ' > .* FAILED$|AssertionError|SourceException|Exception: ' live.log | head -20 | while IFS= read -r line; do
   echo "::error title=Live YouTube test failed::${line}"

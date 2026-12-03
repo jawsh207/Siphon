@@ -94,6 +94,20 @@ pass and the release opens on the emulator:
 
 Automatic releases say "Automatic release." at the top of their notes.
 
+### Where the live tests run
+
+YouTube asks machines in data centres, GitHub's included, to "sign in to confirm you're not a
+bot" before it gives out a video's streams. On GitHub's machines the playback check is therefore
+skipped and reported as "Playback not checked"; search, channels, the feed and comments are still
+checked. That means a YouTube change that only breaks playback isn't caught there.
+
+To check playback too, run the live tests on a machine with a home connection (any always-on
+Linux or Mac computer): add it as a self-hosted runner (Settings → Actions → Runners → New
+self-hosted runner), then set the repository variable `LIVE_RUNNER` to `self-hosted` (Settings →
+Secrets and variables → Actions → Variables). Every live test run (`live-tests.yml`) then uses
+it; the Android SDK is installed there on first use. Pull requests from forks never run the live
+tests, so nobody else's code runs on that machine.
+
 To check by hand, run the **Build APK** workflow from the Actions tab: tick "Also run the live
 YouTube tests" to test against YouTube, or "Shrunk test build" to build the release variant
 with the dev key and open it on an emulator, without publishing anything.

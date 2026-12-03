@@ -17,6 +17,11 @@ import org.junit.Test
  *
  * Skipped unless Gradle runs with -Plive. CI runs it before every release, on every extractor
  * update, and nightly; a failure there means YouTube has changed something.
+ *
+ * YouTube asks servers in data centres (such as GitHub's) to "sign in to confirm you're not a
+ * bot" before it gives out a video's streams, whichever extractor is used. That's not a breakage
+ * the app can fix, so checks that hit it are skipped (reported as "couldn't check") rather than
+ * failed. On a machine with a home connection they run in full.
  */
 class LiveYouTubeTest {
     /** Sets up the source once for all the checks. */
@@ -53,9 +58,9 @@ class LiveYouTubeTest {
     }
 
     @Test fun channelTabsAndFeed() = runBlocking {
-        val channelUrl = source.video(VIDEO).video.channelUrl
-        assertTrue("video has no channel", channelUrl != null)
-        val channel = source.channel(channelUrl!!)
+        val found = source.search("blender", SearchFilter.Channels).items.filterIsInstance<ChannelSummary>()
+        assertTrue("no channel to open", found.isNotEmpty())
+        val channel = source.channel(found.first().url)
         assertTrue("channel has no name", channel.name.isNotBlank())
         val videosTab = channel.tabs.firstOrNull { it.kind == ChannelTabKind.Videos }
         assertTrue("channel has no Videos tab", videosTab != null)
@@ -64,7 +69,7 @@ class LiveYouTubeTest {
     }
 
     @Test fun videoStreamsDownload() = runBlocking {
-        val details = source.video(VIDEO)
+        val details = unlessBlocked { source.video(VIDEO) }
         assertTrue("video has no title", details.video.title.isNotBlank())
         val streams = details.streams
         assertTrue("no audio streams", streams.audio.isNotEmpty())
@@ -85,5 +90,16 @@ class LiveYouTubeTest {
     @Test fun comments() = runBlocking {
         val comments = source.comments(VIDEO)
         assertTrue("no comments", comments.items.isNotEmpty())
+    }
+
+    /**
+     * Runs [block], skipping the test (rather than failing it) when YouTube refuses this machine
+     * with its bot check, since that says nothing about whether the app works on a phone.
+     */
+    private suspend fun <T> unlessBlocked(block: suspend () -> T): T = try {
+        block()
+    } catch (e: SourceException.Blocked) {
+        assumeTrue("BLOCKED: YouTube asked this machine to sign in (${e.cause?.javaClass?.simpleName}); couldn't check", false)
+        throw e
     }
 }

@@ -42,19 +42,32 @@ concurrency:
   cancel-in-progress: ${{ !inputs.release }}
 
 jobs:
+  # The live YouTube tests: on Renovate's NewPipe Extractor updates (so one is only merged, and
+  # released, if YouTube really works with it), on release tags and the release branch (releases
+  # made by release.yml have passed them already), and on request. Never on pull requests from
+  # forks, since the tests may run on the owner's own machine (see live-tests.yml).
+  live:
+    if: >-
+      (github.event_name == 'pull_request' && startsWith(github.head_ref, 'renovate/') && contains(github.head_ref, 'newpipeextractor') && github.event.pull_request.head.repo.full_name == github.repository)
+      || (github.event_name == 'workflow_dispatch' && inputs.live)
+      || ((startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/release') && !inputs.release)
+    uses: ./.github/workflows/live-tests.yml
+    with:
+      ref: ${{ inputs.ref || github.sha }}
+      drop_hotfix: ${{ github.event_name == 'pull_request' }}
+
   build:
+    needs: live
+    # Runs when the live tests passed or weren't needed.
+    if: ${{ !cancelled() && (needs.live.result == 'success' || needs.live.result == 'skipped') }}
     # Pinned: ubuntu-24.04 ships the Android SDK preinstalled.
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
       contents: write        # to publish GitHub Releases
-      pull-requests: write   # to comment on a Renovate update that breaks the build
     env:
       IS_RELEASE: ${{ inputs.release || startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/release' }}
       SHRUNK_TEST: ${{ github.event_name == 'workflow_dispatch' && inputs.shrunk }}
-      # Renovate's NewPipe Extractor updates also run the live YouTube tests, so one is only
-      # merged (and released) if YouTube really works with it.
-      EXTRACTOR_UPDATE: ${{ github.event_name == 'pull_request' && startsWith(github.head_ref, 'renovate/') && contains(github.head_ref, 'newpipeextractor') }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -72,11 +85,6 @@ jobs:
             echo "::error::These files use NewPipe Extractor directly; go through VideoSource (extract/) instead."
             exit 1
           fi
-
-      # An extractor update is tested as itself, even while main runs on a hotfix commit.
-      - name: Test the updated extractor, not the hotfix pin
-        if: env.EXTRACTOR_UPDATE == 'true'
-        run: rm -f extractor-hotfix.txt
 
       - uses: actions/setup-java@v5
         with:
@@ -158,28 +166,6 @@ jobs:
           summary=$(awk '/What went wrong:/{f=1} /\* Try:/{f=0} f' build.log | head -40 | sed ':a;N;$!ba;s/\n/%0A/g')
           [ -n "$summary" ] && echo "::error title=Gradle failure::${summary}"
           exit 1
-
-      # Releases made by release.yml have already passed these before their version was committed.
-      - name: Live YouTube tests
-        if: env.EXTRACTOR_UPDATE == 'true' || (env.IS_RELEASE == 'true' && !inputs.release) || (github.event_name == 'workflow_dispatch' && inputs.live)
-        run: scripts/ci/live-tests.sh
-
-      # When an extractor update doesn't build or doesn't work, says on the pull request where
-      # to look for what changed. Renovate leaves the update open until it's fixed.
-      - name: Point a broken extractor update at its changes
-        if: failure() && env.EXTRACTOR_UPDATE == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
-        run: |
-          VERSION=$(grep -E '^newpipeExtractor *=' gradle/libs.versions.toml | sed -E 's/.*"(.*)".*/\1/')
-          gh pr comment "$PR" --body "This extractor update didn't pass (see the failed run above), so it won't be merged or released.
-
-          - What changed in the extractor: https://github.com/TeamNewPipe/NewPipeExtractor/releases/tag/${VERSION}
-          - How NewPipe adapted its app: https://github.com/TeamNewPipe/NewPipe/pulls?q=is%3Apr+${VERSION}
-          - Siphon's code that talks to the extractor is all in \`app/src/main/java/app/tube/siphon/extract/\` (mostly \`Mapping.kt\` and \`NewPipeSource.kt\`).
-
-          Push a fix to this branch and the checks run again."
 
       # Prints the signing certificate's SHA-256 on the run page, so it is easy to confirm
       # every build of a kind is signed with the same key.
@@ -271,3 +257,26 @@ jobs:
           name: Siphon ${{ env.RELEASE_TAG }}
           files: app/build/outputs/apk/release/*.apk
           body_path: ${{ runner.temp }}/notes.md
+
+  # When an extractor update doesn't build or doesn't work, says on the pull request where to
+  # look for what changed. Renovate leaves the update open until it's fixed.
+  explain-broken-update:
+    needs: [live, build]
+    if: ${{ always() && (github.event_name == 'pull_request' && startsWith(github.head_ref, 'renovate/') && contains(github.head_ref, 'newpipeextractor') && github.event.pull_request.head.repo.full_name == github.repository) && (needs.live.result == 'failure' || needs.build.result == 'failure') }}
+    runs-on: ubuntu-24.04
+    permissions:
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          VERSION=$(grep -E '^newpipeExtractor *=' gradle/libs.versions.toml | sed -E 's/.*"(.*)".*/\1/')
+          gh pr comment "$PR" --body "This extractor update didn't pass (see the failed checks), so it won't be merged or released.
+
+          - What changed in the extractor: https://github.com/TeamNewPipe/NewPipeExtractor/releases/tag/${VERSION}
+          - How NewPipe adapted its app: https://github.com/TeamNewPipe/NewPipe/pulls?q=is%3Apr+${VERSION}
+          - Siphon's code that talks to the extractor is all in \`app/src/main/java/app/tube/siphon/extract/\` (mostly \`Mapping.kt\` and \`NewPipeSource.kt\`).
+
+          Push a fix to this branch and the checks run again."

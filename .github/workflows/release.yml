@@ -43,24 +43,9 @@ permissions:
 
 jobs:
   verify:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: main
-      - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: 21
-      - name: Check Android SDK
-        run: |
-          SDKMANAGER=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | head -1)
-          yes | "$SDKMANAGER" --licenses > /dev/null || true
-          echo "sdk.dir=$ANDROID_HOME" > local.properties
-      - uses: gradle/actions/setup-gradle@v4
-      - name: Live YouTube tests
-        run: scripts/ci/live-tests.sh
+    uses: ./.github/workflows/live-tests.yml
+    with:
+      ref: main
 
   prepare:
     needs: verify

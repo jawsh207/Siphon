@@ -71,8 +71,10 @@ the new fetch doesn't know (like a video's length) and when each video was first
 All in `.github/workflows/` and `renovate.json`:
 
 - **Build APK** (`build.yml`): every change is checked, tested and built.
-- **Live YouTube tests** (`LiveYouTubeTest` in the tests, run by `scripts/ci/live-tests.sh`): try
-  the real YouTube. Nothing is released unless they pass.
+- **Live YouTube tests** (`LiveYouTubeTest` in the tests, run by `live-tests.yml` and
+  `scripts/ci/live-tests.sh`): try the real YouTube. Nothing is released unless they pass.
+  YouTube won't hand video streams to GitHub's servers, so there the playback check is skipped
+  and reported as not checked; on a computer at home (a "self-hosted runner") it runs in full.
 - **Extractor updates:** Renovate notices a new NewPipe Extractor release, the build and live
   tests run on it, and if they pass it's merged and released (`auto-release.yml`).
 - **Nightly YouTube check** (`youtube-check.yml`): tests the latest release each night. If it's
