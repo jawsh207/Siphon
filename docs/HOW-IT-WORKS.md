@@ -28,9 +28,13 @@ its scroll position and typed text.
 | --- | --- | --- |
 | Home | The search bar above the three tabs | `ui/SiphonApp.kt`, `ui/components/SearchPill.kt` |
 | Feed tab | Placeholder: will list new videos from subscribed channels | `ui/SiphonApp.kt` |
-| Subscriptions tab | Placeholder: will list subscribed channels | `ui/SiphonApp.kt` |
+| Subscriptions tab | Subscribed channels; import and export in the search bar's menu | `ui/subscriptions/SubscriptionsTab.kt` |
 | Library tab | Placeholder: will hold history and playlists | `ui/SiphonApp.kt` |
 | Search | Typing with suggestions, then results with filters | `ui/search/SearchScreen.kt`, `ui/search/SearchState.kt` |
+| Channel | A channel's header, Subscribe button and tabs | `ui/channel/ChannelScreen.kt`, `ui/channel/ChannelState.kt` |
+
+Messages at the bottom of the screen (such as "Unsubscribed" with Undo) come from
+`ui/Messages.kt`.
 
 The look (wallpaper colours, Google Sans Flex, page and card colours) is in `ui/theme/Theme.kt`
 and the bottom bar in `ui/components/BottomBar.kt`, both the same as in Gallery, Contacts and
@@ -54,6 +58,33 @@ title, channel, views and age; a channel's picture, name and subscribers; a play
 thumbnail with its number of videos. Thumbnails are loaded and cached by Coil. Numbers are
 shortened the phone's way ("1.2M", "34K"; `ui/components/Counts.kt`), and lengths written as
 "4:13" (`data/Formatting.kt`, which also merges the suggestions).
+
+### Channel pages
+
+Opened from a channel in search results or the Subscriptions tab. The header shows the
+channel's banner, picture (`ui/components/Avatar.kt`, which shows the first letter until a
+picture is known), name, subscribers, a Subscribe button and the description, which expands
+when tapped. Under it are the tabs YouTube offers among Videos, Shorts, Live and Playlists; each
+loads the first time it's shown, and more as its list nears the end. The tabs stay pinned under
+the top bar while scrolling, and the channel's name appears in the top bar once the header has
+scrolled away.
+
+Unsubscribing shows a message with Undo, which puts the subscription back as it was. Opening a
+subscribed channel's page updates its saved name and picture.
+
+### Subscriptions, import and export
+
+The Subscriptions tab lists subscribed channels by name. Its menu (at the end of the search bar
+on that tab) has **Import from NewPipe** and **Export subscriptions**; with no subscriptions
+yet, the tab offers the import itself. Both use Android's file picker, so any folder or cloud
+drive works, and both use NewPipe's file format (`data/SubscriptionFiles.kt`): NewPipe's
+Settings → Content → Export subscriptions makes a file Siphon imports, and Siphon's export
+imports into NewPipe. Importing only adds channels; ones already subscribed to stay as they are.
+Entries for other sites NewPipe supports, and channels without a channel id, are skipped.
+Imported channels get their picture the first time their page is opened.
+
+The rules for subscribing, unsubscribing, importing and exporting are in
+`data/Subscriptions.kt`.
 
 ## Reading YouTube
 
@@ -82,7 +113,7 @@ reading and writing in `data/Daos.kt`).
 
 | Table | What it holds |
 | --- | --- |
-| Subscriptions | Channels subscribed to, and when their uploads were last fetched |
+| Subscriptions | Channels subscribed to (name, address, picture), and when their uploads were last fetched |
 | Feed | Videos from subscribed channels, kept for 90 days; removed with their channel |
 | History | Each watched video once, with where to resume and when it was last watched |
 | Playlists, playlist videos | The user's own playlists and the videos in them, in order |
@@ -112,3 +143,6 @@ All in `.github/workflows/` and `renovate.json`:
 | Permission | Why |
 | --- | --- |
 | Internet | Reaching YouTube |
+
+Importing and exporting need no permission: Android's file picker gives access to just the
+chosen file.

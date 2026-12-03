@@ -8,7 +8,7 @@
     <string name="feed_empty">Videos from channels you subscribe to show up here.</string>
     <string name="subscriptions_empty">Channels you subscribe to show up here.</string>
     <string name="library_empty">Your history and playlists show up here.</string>
-    <string name="not_yet">Opening videos, channels and playlists is coming in a later update.</string>
+    <string name="not_yet">Opening videos and playlists is coming in a later update.</string>
 
     <!-- Search -->
     <string name="search_youtube">Search YouTube</string>
@@ -40,6 +40,41 @@
         <item quantity="one">%1$s video</item>
         <item quantity="other">%1$s videos</item>
     </plurals>
+
+    <!-- Channel -->
+    <string name="subscribe">Subscribe</string>
+    <string name="subscribed">Subscribed</string>
+    <string name="unsubscribed">Unsubscribed from %1$s</string>
+    <string name="undo">Undo</string>
+    <string name="channel_tab_videos">Videos</string>
+    <string name="channel_tab_shorts">Shorts</string>
+    <string name="channel_tab_live">Live</string>
+    <string name="channel_tab_playlists">Playlists</string>
+    <string name="channel_tab_other">More</string>
+    <string name="channel_empty_title">Nothing here</string>
+    <string name="channel_empty_body">This channel has no videos or playlists.</string>
+    <string name="channel_tab_empty_title">Nothing here yet</string>
+    <string name="channel_tab_empty_body">This tab is empty.</string>
+
+    <!-- Subscriptions -->
+    <string name="more">More options</string>
+    <string name="subscriptions_empty_title">No subscriptions yet</string>
+    <string name="subscriptions_empty_body">Subscribe from a channel\'s page, or bring your subscriptions over from NewPipe (Settings → Content → Export subscriptions there).</string>
+    <string name="import_newpipe">Import from NewPipe</string>
+    <string name="export_subscriptions">Export subscriptions</string>
+    <plurals name="import_done">
+        <item quantity="one">Added %1$d channel</item>
+        <item quantity="other">Added %1$d channels</item>
+    </plurals>
+    <plurals name="import_all_there">
+        <item quantity="one">You already subscribe to the %1$d channel in that file</item>
+        <item quantity="other">You already subscribe to all %1$d channels in that file</item>
+    </plurals>
+    <string name="import_none">That file has no YouTube channels in it</string>
+    <string name="import_not_a_file">That isn\'t a NewPipe subscriptions file. In NewPipe, use Settings → Content → Export subscriptions.</string>
+    <string name="import_failed">Couldn\'t read that file</string>
+    <string name="export_done">Subscriptions exported</string>
+    <string name="export_failed">Couldn\'t save the file</string>
 
     <!-- Errors -->
     <string name="try_again">Try again</string>

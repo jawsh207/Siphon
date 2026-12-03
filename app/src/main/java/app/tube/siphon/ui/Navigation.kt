@@ -5,6 +5,8 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.toMutableStateList
+import java.net.URLDecoder
+import java.net.URLEncoder
 
 /** The app's screens. Home holds the bottom tabs; the others cover them. */
 sealed interface Screen {
@@ -13,19 +15,28 @@ sealed interface Screen {
 
     /** Searching YouTube. */
     data object Search : Screen
+
+    /** A channel's page, by its YouTube address. */
+    data class Channel(val url: String) : Screen
 }
 
 /** [Screen] as text, for saving the back stack. */
 fun Screen.encode(): String = when (this) {
     Screen.Home -> "home"
     Screen.Search -> "search"
+    // Encoded, so an address can't contain the "|" that separates the parts.
+    is Screen.Channel -> "channel|" + URLEncoder.encode(url, "UTF-8")
 }
 
 /** The [Screen] [text] was saved as (see [Screen.encode]), or null if it can't be read. */
-fun decodeScreen(text: String): Screen? = when (text) {
-    "home" -> Screen.Home
-    "search" -> Screen.Search
-    else -> null
+fun decodeScreen(text: String): Screen? {
+    val parts = text.split('|')
+    return when (parts[0]) {
+        "home" -> Screen.Home
+        "search" -> Screen.Search
+        "channel" -> parts.getOrNull(1)?.let { Screen.Channel(URLDecoder.decode(it, "UTF-8")) }
+        else -> null
+    }
 }
 
 /** The back stack, kept across process death. Always starts with Home. */

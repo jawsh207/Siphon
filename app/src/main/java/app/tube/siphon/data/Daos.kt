@@ -2,6 +2,7 @@ package app.tube.siphon.data
 
 import androidx.room.Dao
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
@@ -25,6 +26,21 @@ interface SubscriptionDao {
     /** Adds subscriptions, or updates their name and avatar if already there. */
     @Upsert
     suspend fun upsert(subscriptions: List<Subscription>)
+
+    /**
+     * Adds subscriptions that aren't there yet and leaves existing ones alone (keeping their
+     * avatar and when they were subscribed to). Returns -1 for each one that was already there.
+     */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertNew(subscriptions: List<Subscription>): List<Long>
+
+    /** One subscription, or null if the user doesn't subscribe to [channelId]. */
+    @Query("SELECT * FROM subscriptions WHERE channelId = :channelId")
+    suspend fun get(channelId: String): Subscription?
+
+    /** Refreshes a subscribed channel's name, address and avatar after visiting its page. */
+    @Query("UPDATE subscriptions SET name = :name, url = :url, avatarUrl = :avatarUrl WHERE channelId = :channelId")
+    suspend fun updateDetails(channelId: String, name: String, url: String, avatarUrl: String?)
 
     /** Unsubscribes; the channel's feed videos go with it. */
     @Query("DELETE FROM subscriptions WHERE channelId = :channelId")

@@ -128,6 +128,8 @@ dependencies {
         implementation(libs.newpipe.extractor)
     }
     implementation(libs.okhttp)
+    // Reading and writing subscription files (NewPipe's JSON format).
+    implementation(libs.kotlinx.serialization.json)
     // Loading and caching thumbnails and avatars, over the same OkHttp.
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)

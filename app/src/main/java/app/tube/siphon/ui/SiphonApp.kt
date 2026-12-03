@@ -47,7 +47,14 @@ import app.tube.siphon.SiphonApplication
 import app.tube.siphon.ui.components.BottomBar
 import app.tube.siphon.ui.components.SearchPill
 import app.tube.siphon.ui.search.SearchScreen
-import kotlinx.coroutines.launch
+import app.tube.siphon.ui.channel.ChannelScreen
+import app.tube.siphon.ui.subscriptions.SubscriptionsMenu
+import app.tube.siphon.ui.subscriptions.SubscriptionsTab
+import app.tube.siphon.ui.subscriptions.rememberSubscriptionFiles
+import app.tube.siphon.data.Subscriptions
+import app.tube.siphon.extract.ChannelSummary
+import app.tube.siphon.extract.ListItem
+import androidx.compose.runtime.CompositionLocalProvider
 
 /** The three tabs along the bottom, each with its outlined and filled (selected) icon. */
 enum class Tab(@StringRes val label: Int, val icon: ImageVector, val selectedIcon: ImageVector, @StringRes val empty: Int) {
@@ -58,7 +65,8 @@ enum class Tab(@StringRes val label: Int, val icon: ImageVector, val selectedIco
 
 /**
  * The app's frame: a back stack of screens, Home at the bottom. Each screen's scroll position and
- * typed text are kept while another screen covers it, and dropped when it's closed.
+ * typed text are kept while another screen covers it, and dropped when it's closed. Messages
+ * (with Undo where it applies) show at the bottom of whichever screen is open.
  */
 @Composable
 fun SiphonApp() {
@@ -67,6 +75,7 @@ fun SiphonApp() {
     val saved = rememberSaveableStateHolder()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val messenger = remember { Messenger(snackbar, scope) }
     val open: (Screen) -> Unit = { stack.add(it) }
     val back: () -> Unit = {
         if (stack.size > 1) {
@@ -76,31 +85,52 @@ fun SiphonApp() {
     }
     BackHandler(enabled = stack.size > 1, onBack = back)
     val notYet = stringResource(R.string.not_yet)
-
-    Box(Modifier.fillMaxSize()) {
-        saved.SaveableStateProvider(stack.lastIndex) {
-            when (stack.last()) {
-                Screen.Home -> Home(onSearch = { open(Screen.Search) })
-                Screen.Search -> SearchScreen(
-                    source = app.source,
-                    history = app.database.searches(),
-                    onBack = back,
-                    // Video, channel and playlist pages are the next build steps.
-                    onOpen = { scope.launch { snackbar.currentSnackbarData?.dismiss(); snackbar.showSnackbar(notYet) } },
-                )
-            }
+    // Channels open their page; video and playlist pages are later build steps.
+    val openItem: (ListItem) -> Unit = { item ->
+        when (item) {
+            is ChannelSummary -> open(Screen.Channel(item.url))
+            else -> messenger.show(notYet)
         }
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp))
+    }
+
+    CompositionLocalProvider(LocalMessenger provides messenger) {
+        Box(Modifier.fillMaxSize()) {
+            saved.SaveableStateProvider(stack.lastIndex) {
+                when (val screen = stack.last()) {
+                    Screen.Home -> Home(
+                        subscriptions = app.subscriptions,
+                        onSearch = { open(Screen.Search) },
+                        onOpenChannel = { open(Screen.Channel(it)) },
+                    )
+                    Screen.Search -> SearchScreen(
+                        source = app.source,
+                        history = app.database.searches(),
+                        onBack = back,
+                        onOpen = openItem,
+                    )
+                    is Screen.Channel -> ChannelScreen(
+                        url = screen.url,
+                        source = app.source,
+                        subscriptions = app.subscriptions,
+                        onBack = back,
+                        onOpen = openItem,
+                    )
+                }
+            }
+            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp))
+        }
     }
 }
 
 /**
  * The main screen: the search bar pinned above the current tab, and the tabs along the bottom.
- * The tabs are placeholders for now, each saying what will appear there.
+ * On the Subscriptions tab the search bar ends with a menu to import and export subscriptions.
+ * Feed and Library are placeholders for now.
  */
 @Composable
-private fun Home(onSearch: () -> Unit) {
+private fun Home(subscriptions: Subscriptions, onSearch: () -> Unit, onOpenChannel: (String) -> Unit) {
     var tab by rememberSaveable { mutableStateOf(Tab.Feed) }
+    val files = rememberSubscriptionFiles(subscriptions)
     // Back from another tab returns to the Feed before leaving the app.
     BackHandler(enabled = tab != Tab.Feed) { tab = Tab.Feed }
     Scaffold(
@@ -109,7 +139,11 @@ private fun Home(onSearch: () -> Unit) {
             // Pinned above the tabs, as in Gallery and Contacts. The strip is opaque in the
             // background colour (status bar included) so nothing shows around the pill.
             Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
-                SearchPill(onClick = onSearch, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                SearchPill(
+                    onClick = onSearch,
+                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    trailing = if (tab == Tab.Subscriptions) ({ SubscriptionsMenu(files) }) else null,
+                )
             }
         },
         bottomBar = {
@@ -126,13 +160,21 @@ private fun Home(onSearch: () -> Unit) {
         },
     ) { padding ->
         AnimatedContent(targetState = tab, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "tab") { shown ->
-            Box(Modifier.fillMaxSize().padding(padding).padding(32.dp), contentAlignment = Alignment.Center) {
-                Text(
-                    stringResource(shown.empty),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
+            when (shown) {
+                Tab.Subscriptions -> SubscriptionsTab(
+                    subscriptions = subscriptions,
+                    files = files,
+                    onOpen = { onOpenChannel(it.url) },
+                    modifier = Modifier.padding(padding),
                 )
+                else -> Box(Modifier.fillMaxSize().padding(padding).padding(32.dp), contentAlignment = Alignment.Center) {
+                    Text(
+                        stringResource(shown.empty),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                }
             }
         }
     }
