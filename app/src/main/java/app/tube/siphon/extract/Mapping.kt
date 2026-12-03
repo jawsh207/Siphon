@@ -189,6 +189,7 @@ private fun VideoStream.toOption(videoOnly: Boolean, durationSeconds: Long) = St
     isAudioOnly = false,
     label = resolution.orEmpty(),
     dashManifest = if (videoOnly) dashManifestFor(content, itagItem, durationSeconds) else null,
+    width = width,
 )
 
 /** An audio stream as a [StreamOption], labelled with its bitrate, like "128 kbps". */

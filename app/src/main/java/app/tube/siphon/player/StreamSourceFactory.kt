@@ -31,9 +31,11 @@ import androidx.media3.extractor.text.SubtitleExtractor
 class StreamSourceFactory(private val dataSourceFactory: DataSource.Factory) : MediaSource.Factory {
     private val subtitleParsers = DefaultSubtitleParserFactory()
     private val captionDataSources = ForgivingDataSource.Factory(dataSourceFactory)
-    private val progressive = ProgressiveMediaSource.Factory(dataSourceFactory)
-    private val hls = HlsMediaSource.Factory(dataSourceFactory)
-    private val dash = DashMediaSource.Factory(dataSourceFactory)
+    // Waits and tries again when YouTube says "too many requests" (YouTubeRetryPolicy).
+    private val retry = YouTubeRetryPolicy()
+    private val progressive = ProgressiveMediaSource.Factory(dataSourceFactory).setLoadErrorHandlingPolicy(retry)
+    private val hls = HlsMediaSource.Factory(dataSourceFactory).setLoadErrorHandlingPolicy(retry)
+    private val dash = DashMediaSource.Factory(dataSourceFactory).setLoadErrorHandlingPolicy(retry)
 
     override fun setDrmSessionManagerProvider(provider: DrmSessionManagerProvider): MediaSource.Factory = apply {
         progressive.setDrmSessionManagerProvider(provider)

@@ -56,14 +56,15 @@ fun chooseAudio(audio: List<StreamOption>, trackKey: String? = null): StreamOpti
 }
 
 /**
- * The video stream to show at most [maxHeight] pixels tall: the tallest that fits, then the
+ * The video stream to show at most [maxHeight] in [StreamOption.quality] (the shorter side, so
+ * upright videos are judged like wide ones): the best that fits, then the
  * higher frame rate, then the codec phones decode best ([codecRank]). If none fits, the
  * smallest there is.
  */
 fun chooseVideo(videos: List<StreamOption>, maxHeight: Int): StreamOption? {
-    val fitting = videos.filter { it.height in 1..maxHeight }
-    if (fitting.isEmpty()) return videos.filter { it.height > 0 }.minByOrNull { it.height }
-    return fitting.maxWithOrNull(compareBy<StreamOption>({ it.height }, { it.fps }, { codecRank(it.codec) }, { it.bitrate }))
+    val fitting = videos.filter { it.quality in 1..maxHeight }
+    if (fitting.isEmpty()) return videos.filter { it.quality > 0 }.minByOrNull { it.quality }
+    return fitting.maxWithOrNull(compareBy<StreamOption>({ it.quality }, { it.fps }, { codecRank(it.codec) }, { it.bitrate }))
 }
 
 /**
@@ -79,7 +80,7 @@ fun choosePlayback(streams: Streams, isLive: Boolean, maxHeight: Int, audioOnly:
     val video = chooseVideo(streams.videoOnly, maxHeight)
     val muxed = chooseVideo(streams.muxed, maxHeight)
     return when {
-        video != null && audio != null && (muxed == null || video.height > muxed.height) -> PlaybackPlan.Split(video, audio)
+        video != null && audio != null && (muxed == null || video.quality > muxed.quality) -> PlaybackPlan.Split(video, audio)
         muxed != null -> PlaybackPlan.Muxed(muxed)
         streams.hlsUrl != null -> PlaybackPlan.Hls(streams.hlsUrl)
         audio != null -> PlaybackPlan.AudioOnly(audio)
@@ -87,6 +88,6 @@ fun choosePlayback(streams: Streams, isLive: Boolean, maxHeight: Int, audioOnly:
     }
 }
 
-/** The heights a video can be shown at, tallest first, for the quality menu. */
+/** The qualities a video can be shown at (1080 for 1080p), best first, for the quality menu. */
 fun availableHeights(streams: Streams): List<Int> =
-    (streams.videoOnly + streams.muxed).map { it.height }.filter { it > 0 }.distinct().sortedDescending()
+    (streams.videoOnly + streams.muxed).map { it.quality }.filter { it > 0 }.distinct().sortedDescending()

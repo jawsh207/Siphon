@@ -109,7 +109,14 @@ data class StreamOption(
     val audioKind: AudioKind? = null,
     val audioLanguage: String? = null,
     val dashManifest: String? = null,
-)
+    val width: Int = 0,
+) {
+    /**
+     * The quality as people name it ("1080p"): the shorter side, so an upright video such as a
+     * Short counts as 1080p rather than 1920p. Just [height] when the width isn't known.
+     */
+    val quality: Int get() = if (width > 0 && height > 0) minOf(width, height) else height
+}
 
 /**
  * Everything needed to play a video. YouTube offers adaptive manifests ([dashMpdUrl] for

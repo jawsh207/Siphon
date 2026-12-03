@@ -78,4 +78,11 @@ class StreamChoiceTest {
         val tracks = listOf(audio(160, AudioKind.Dubbed, "de"), audio(64, AudioKind.Dubbed, "de"), audio(128, AudioKind.Original, "en"), audio(96, AudioKind.Dubbed, "es"))
         assertEquals(listOf("en|Original", "de|Dubbed", "es|Dubbed"), audioTracks(tracks).map(::audioTrackKey))
     }
+
+    @Test fun uprightVideosJudgedByTheirShorterSide() {
+        val short1080 = video(1920, "vp9").copy(url = "short1080", width = 1080)
+        val short720 = video(1280, "vp9").copy(url = "short720", width = 720)
+        assertEquals("short1080", chooseVideo(listOf(short1080, short720), 1080)!!.url)
+        assertEquals(listOf(1080, 720), availableHeights(Streams(null, null, emptyList(), listOf(short1080, short720), emptyList())))
+    }
 }

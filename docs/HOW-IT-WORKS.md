@@ -189,7 +189,8 @@ current video only (`player/Captions.kt`).
 
 Which streams play is decided in `extract/StreamChoice.kt`: YouTube serves most videos as
 separate picture and sound files, so the player plays one of each together. The picture is the
-tallest up to the chosen quality (1080p unless changed; `player/PlayerPrefs.kt`), then the higher
+best up to the chosen quality (judged by the shorter side, so an upright Short at 1080×1920 counts
+as 1080p) (1080p unless changed; `player/PlayerPrefs.kt`), then the higher
 frame rate, then the format phones decode best (H.264, then VP9, then AV1). The sound is the
 chosen track, or else the video's own rather than a dub, at the highest quality. Live streams
 play YouTube's live playlist.
@@ -210,6 +211,10 @@ does. Turning the phone sideways (or the full-screen button) shows the video alo
 **Autoplay** (on by default; Settings): when a video ends, the first video in its Up next that
 isn't a Short, live, or the same video plays, wherever you are in the app; if the video's page
 was open, the next video's page takes its place.
+
+When YouTube's video server answers "too many requests" (HTTP 429), the player waits before
+trying that piece again, as long as the server asks or 2, 4, 8… seconds, up to six times, rather
+than failing within seconds (`player/YouTubeRetryPolicy.kt`).
 
 **Looked after app-wide** (`player/PlaybackCare.kt`): where the video is gets saved to the
 history every few seconds while it plays and whenever it pauses, so it resumes from there unless
