@@ -66,14 +66,15 @@ class CaptionSource(private val context: Context, private val client: OkHttpClie
     /**
      * [caption]'s captions: from the caption server, and if it won't give them (it often answers
      * apps "too many requests" or nothing at all, wanting a token only YouTube's website can
-     * make), from YouTube's transcript service instead. If both fail, the caption server's
-     * answer is what's reported.
+     * make), from the transcript panel on YouTube's website instead ([TranscriptSource]; that
+     * gives the video's main transcript, whichever track was chosen). If both fail, the caption
+     * server's answer is what's reported.
      */
     suspend fun fetch(caption: Caption): CaptionFetch {
         val direct = fetchDirect(caption.url)
         if (direct is CaptionFetch.Loaded) return direct
         val videoId = Regex("""[?&]v=([^&]+)""").find(caption.url)?.groupValues?.get(1) ?: return direct
-        val fromTranscript = transcripts.fetch(videoId, caption)
+        val fromTranscript = transcripts.fetch(videoId)
         return if (fromTranscript is CaptionFetch.Loaded) fromTranscript else direct
     }
 

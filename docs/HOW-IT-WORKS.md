@@ -224,8 +224,9 @@ itself, white on a dark box, also in picture-in-picture (`ui/video/Captions.kt`)
 caption server answers "too many requests" to connections that don't look like a browser's, so
 captions are fetched through Android's built-in copy of Chrome's network stack (HttpEngine),
 which connects the way Chrome does. If the caption server still refuses (it now often wants a
-token only YouTube's website can make), the same captions come from YouTube's transcript
-service, the list behind "Show transcript" on YouTube's website (`extract/Transcripts.kt`). When a track can't be shown, a message says why: YouTube sent
+token only YouTube's website can make), captions come from the transcript panel
+on YouTube's website, the list "Show transcript" opens (`extract/Transcripts.kt`). That gives
+the video's main transcript, in the language YouTube picks, one line per few seconds. When a track can't be shown, a message says why: YouTube sent
 nothing, YouTube wants a token only its own website can make, the request failed (with its HTTP
 code), or YouTube couldn't be reached. Each video starts with captions on or off as set in
 Settings (on means in the phone's language, when the video has it). CC turns them off, or on in

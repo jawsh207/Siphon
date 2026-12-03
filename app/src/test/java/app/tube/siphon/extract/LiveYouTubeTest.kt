@@ -3,9 +3,7 @@ package app.tube.siphon.extract
 import java.nio.file.Files
 import java.util.Locale
 import kotlinx.coroutines.runBlocking
-import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.BeforeClass
@@ -112,35 +110,10 @@ class LiveYouTubeTest {
     }
 
     @Test fun transcript() = runBlocking {
-        // The captions fallback: YouTube's transcript service, as written or automatic English.
+        // The captions fallback: the transcript panel on YouTube's website.
         val transcripts = TranscriptSource(NewPipeSource.httpClient(Files.createTempDirectory("siphon-transcript").toFile()))
-        val results = listOf(false, true).map { auto -> transcripts.fetch("jNQXAC9IVRw", Caption("", "en", "English", auto)) }
-        if (results.none { it is CaptionFetch.Loaded }) {
-            // Say what YouTube answered, to see what it wants.
-            val client = NewPipeSource.httpClient(Files.createTempDirectory("siphon-transcript2").toFile())
-            val version = org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper.getClientVersion()
-            fun post(endpoint: String, body: String, visitor: String?): String = client.newCall(
-                Request.Builder().url("https://www.youtube.com/youtubei/v1/$endpoint?prettyPrint=false")
-                    .header("X-YouTube-Client-Name", "1").header("X-YouTube-Client-Version", version)
-                    .header("Origin", "https://www.youtube.com")
-                    .apply { if (visitor != null) header("X-Goog-Visitor-Id", visitor) }
-                    .post(body.toRequestBody("application/json".toMediaType())).build(),
-            ).execute().use { "${it.code} ${it.body.string().replace(Regex("\\s+"), " ")}" }
-            fun context(visitor: String?) = """{"client":{"clientName":"WEB","clientVersion":"$version","hl":"en","gl":"US"${if (visitor != null) ",\"visitorData\":\"$visitor\"" else ""}}}"""
-            val visitor = Regex("\"visitorData\": ?\"([^\"]+)\"").find(post("visitor_id", """{"context":${context(null)}}""", null))?.groupValues?.get(1)
-            val panelParams = java.util.Base64.getEncoder().encodeToString(
-                byteArrayOf(0xaa.toByte(), 0x09, 0x0f, 0x0a, 0x0b) + "jNQXAC9IVRw".toByteArray() + byteArrayOf(0x18, 0x01),
-            )
-            fun panel(v: String?): String {
-                val answer = post("get_panel", """{"context":${context(v)},"panelId":"PAmodern_transcript_view","params":"$panelParams"}""", v)
-                val keys = Regex("\"([A-Za-z]+)\":").findAll(answer).map { it.groupValues[1] }.distinct().drop(40).take(60).joinToString(",")
-                val at = answer.indexOf("\"timelineItemViewModel\":{").coerceAtLeast(0)
-                return "sample=${answer.substring(at, (at + 1200).coerceAtMost(answer.length))}"
-            }
-            fun transcript(v: String?) = post("get_transcript", """{"context":${context(v)},"params":"${transcriptParams("jNQXAC9IVRw", "en", false)}"}""", v).take(200)
-            val reply = panel(null)
-            throw AssertionError("no transcript: $results; version $version; answer: $reply")
-        }
+        val result = transcripts.fetch("jNQXAC9IVRw")
+        assertTrue("no transcript: $result", result is CaptionFetch.Loaded && result.cues.isNotEmpty())
     }
 
     @Test fun comments() = runBlocking {
