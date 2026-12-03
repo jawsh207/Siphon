@@ -93,6 +93,9 @@ if tap "Search YouTube"; then
     sleep 15
     if find_node Subscribe > /dev/null || find_node Subscribed > /dev/null; then
       echo "The video's page opened."
+    elif find_node "YouTube is blocking requests" > /dev/null; then
+      # GitHub's machines often get YouTube's bot check; the page opened and said so properly.
+      echo "The video's page opened; YouTube refused its details to this machine, and the page said so."
     else
       echo "::warning title=Walk-through::A result was tapped, but the video's page didn't show its channel line."
       # What was on screen instead, to tell a page YouTube refused from one that didn't open.
