@@ -1,5 +1,10 @@
 package app.tube.siphon.ui.video
 
+import app.tube.siphon.ui.LocalScreenPull
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.WindowInsets
 import app.tube.siphon.extract.CaptionFetch
 import app.tube.siphon.extract.chapterIndexAt
 import app.tube.siphon.extract.Chapter
@@ -363,10 +368,22 @@ fun VideoScreen(
 
     val fullScreen = landscape || inPip
     // A Surface, so text on the page takes the theme's colours.
-    Surface(color = if (fullScreen) Color.Black else MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
+    val pageColor = if (fullScreen) Color.Black else MaterialTheme.colorScheme.background
+    val pull = LocalScreenPull.current
+    Column(Modifier.fillMaxSize()) {
+    if (!fullScreen) {
+        // The strip behind the status bar fades out as the page is dragged down, so what moves
+        // is the video and what's under it, with the screen below showing above.
+        Box(
+            Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars)
+                .graphicsLayer { alpha = 1f - ((pull?.offset?.value ?: 0f) / 32.dp.toPx()).coerceIn(0f, 1f) }
+                .background(pageColor),
+        )
+    }
+    Surface(color = pageColor, modifier = Modifier.fillMaxWidth().weight(1f)) {
         Column(Modifier.fillMaxSize()) {
             Box(
-                if (fullScreen) Modifier.fillMaxSize() else Modifier.statusBarsPadding().fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black),
+                if (fullScreen) Modifier.fillMaxSize() else Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black),
                 contentAlignment = Alignment.Center,
             ) {
                 if (player != null) {
@@ -471,6 +488,7 @@ fun VideoScreen(
                 }
             }
         }
+    }
     }
 }
 

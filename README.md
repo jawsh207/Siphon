@@ -51,7 +51,8 @@ Early. Done so far:
   on the video to drag the page away and reveal the screen underneath (or leave full screen). Captions are fetched only
   when turned on, and if YouTube won't give them a message says why.
 - The database: subscriptions, feed, watch history with resume positions, playlists and past
-  searches.
+  searches. Home's lists are also kept between launches, so Home opens showing what it showed
+  last time and downloads less.
 - **Motion:** screens slide and fade on springs (a video's page rises from below), the tabs
   can be swiped between, the back gesture shrinks the screen as you drag (predictive back), titles on
   Settings and playlists start large and shrink as you scroll, list rows slide when they move,

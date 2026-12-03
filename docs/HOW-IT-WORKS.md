@@ -208,7 +208,9 @@ with a back arrow (`ui/video/Comments.kt`).
 them; they hide by themselves after a few seconds of playing. A double tap on the left or right
 half jumps back or ahead 10 seconds. Swiping down on the video drags the whole page down,
 showing the screen it was opened from underneath (kept drawn below the page for this), and
-closes the page if pulled far enough; the back gesture shows that screen too. In full screen,
+closes the page if pulled far enough; the back gesture shows that screen too. A video opened from
+another video, or from Shorts, sits over the screen those came from, so closing any video page
+always lands on Home, a channel, a playlist or search, never on another video. In full screen,
 swiping down leaves full screen. They hold: the arrow that shrinks the video to the mini
 player, back 10 / play-pause / ahead 10 (a spinner while waiting for data), the time, a seek bar,
 **CC** (when the video has captions), **settings** and full screen. Settings opens a sheet with
@@ -345,6 +347,13 @@ reading and writing in `data/Daos.kt`).
 | History | Each watched video once, with where to resume and when it was last watched |
 | Playlists, playlist videos | The user's own playlists and the videos in them, in order |
 | Searches | Past searches, offered again under the search bar |
+
+Outside the database, Home's lists are kept in the app's cache folder (`data/ListCache.kt`,
+one small file per list under `lists/`): "For you", each of YouTube's public lists, and the Up
+next lists of the last 40 videos "For you" was made from. On launch Home shows these straight
+away. "For you" is made again only after three hours (or when pulled down), reusing saved Up next
+lists less than a day old, and a public list shows its saved entries while fresh ones load.
+Android may empty the cache folder when space runs low; that only means one slower start.
 
 `data/FeedMerge.kt` combines freshly fetched uploads with what's already saved, keeping what
 the new fetch doesn't know (like a video's length) and when each video was first seen.

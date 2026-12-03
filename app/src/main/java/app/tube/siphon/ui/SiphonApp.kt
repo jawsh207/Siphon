@@ -136,10 +136,16 @@ fun SiphonApp() {
     val scope = rememberCoroutineScope()
     val messenger = remember { Messenger(snackbar, scope) }
     val open: (Screen) -> Unit = { stack.add(it) }
+    // Closing a video's page goes back to the screen it sits over (pageBase): past any video
+    // pages opened from it, so shrinking a video always lands on the same kind of screen.
+    // Closing anything else goes back one screen.
     val back: () -> Unit = {
         if (stack.size > 1) {
-            saved.removeState(entryKey(stack.lastIndex, stack.last()))
-            stack.removeAt(stack.lastIndex)
+            val to = if (stack.last() is Screen.Video) pageBase(stack) else stack.lastIndex - 1
+            while (stack.lastIndex > to) {
+                saved.removeState(entryKey(stack.lastIndex, stack.last()))
+                stack.removeAt(stack.lastIndex)
+            }
         }
     }
     // The back gesture shrinks the screen as it's dragged (Android's predictive back), then closes
@@ -235,12 +241,11 @@ fun SiphonApp() {
 
     CompositionLocalProvider(LocalMessenger provides messenger, LocalPlayer provides player) {
         Box(Modifier.fillMaxSize()) {
-            // A video's page opened from another screen is drawn over that screen, which stays
-            // underneath: dragging the page down (or the back gesture) shows it, as YouTube does.
-            // A video under another video or a Short isn't kept below, since it would play too.
-            val under = stack.getOrNull(stack.lastIndex - 1)
-            val overlay = stack.last() is Screen.Video && under != null && under !is Screen.Video && under !is Screen.Shorts
-            val baseIndex = if (overlay) stack.lastIndex - 1 else stack.lastIndex
+            // A video's page is drawn over the screen it was opened from (or, from another video
+            // or a Short, the screen those were opened from), which stays underneath: dragging the
+            // page down, or the back gesture, shows it, as YouTube does.
+            val overlay = stack.last() is Screen.Video && stack.size > 1
+            val baseIndex = if (overlay) pageBase(stack) else stack.lastIndex
             pull.height = with(LocalDensity.current) { LocalConfiguration.current.screenHeightDp.dp.toPx() }
             // Screens slide and fade on springs: a new one in from the side (a video's page up from
             // below), the closed one back out the way it came.
@@ -468,3 +473,10 @@ private fun Modifier.followBack(progress: Float): Modifier = graphicsLayer {
     shape = RoundedCornerShape(32.dp * progress)
     clip = progress > 0f
 }
+
+/**
+ * Where a video's page on top of [stack] sits: the nearest screen below it that isn't another
+ * video's page or the Shorts viewer (both of which play), so Home at worst.
+ */
+private fun pageBase(stack: List<Screen>): Int =
+    (stack.lastIndex - 1 downTo 0).firstOrNull { stack[it] !is Screen.Video && stack[it] !is Screen.Shorts } ?: 0

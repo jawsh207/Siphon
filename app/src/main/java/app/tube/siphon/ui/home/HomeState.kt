@@ -1,5 +1,9 @@
 package app.tube.siphon.ui.home
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import app.tube.siphon.data.ListCache
+import app.tube.siphon.data.CachedList
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,8 +27,14 @@ import kotlinx.coroutines.sync.withPermit
 /** How many recently watched videos "For you" is built from. */
 private const val FROM_RECENT = 5
 
-/** "For you" is made again when opened if it's older than this. */
-private const val FRESH_FOR_MS = 30 * 60 * 1000L
+/** "For you" is made again when Home opens if it's older than this (pulling down always does). */
+private const val FRESH_FOR_MS = 3 * 60 * 60 * 1000L
+
+/** A video's saved Up next list is used for "For you" for this long before being fetched again. */
+private const val RELATED_FRESH_MS = 24 * 60 * 60 * 1000L
+
+/** How many videos' Up next lists are kept on the phone. */
+private const val RELATED_KEPT = 40
 
 /** One of YouTube's public lists as Home shows it: what's loaded, loading, and why it failed. */
 @Stable
@@ -53,6 +63,11 @@ class KioskList(val kiosk: Kiosk) {
  * What Home shows, kept while the app runs so switching tabs doesn't load it again: videos to
  * continue, "For you" (made from the Up next lists of the last few videos watched; see
  * [mixSuggestions]), and YouTube's public lists, each loaded the first time it's chosen.
+ *
+ * What was shown is also kept on the phone ([ListCache]), so on the next launch Home shows it at
+ * once instead of an empty page: "For you" isn't made again for [FRESH_FOR_MS] (pull down to
+ * make it now), the Up next lists it's made from are reused for a day, and a public list shows
+ * its saved entries while the fresh ones load.
  */
 @Stable
 class HomeState(private val app: SiphonApplication, private val scope: CoroutineScope) {
@@ -76,22 +91,48 @@ class HomeState(private val app: SiphonApplication, private val scope: Coroutine
     val kiosks: Map<Kiosk, KioskList> = Kiosk.entries.associateWith(::KioskList)
 
     private var madeAt = 0L
+    private val cache = ListCache(app.cacheDir)
+    private val restored = scope.launch(Dispatchers.IO) { restore() }
+
+    /** Puts back what was saved last time, where nothing newer is shown yet. */
+    private fun restore() {
+        cache.read("for-you")?.let { saved ->
+            if (forYou.isEmpty()) {
+                forYou = saved.items.filterIsInstance<Video>()
+                madeAt = saved.savedAt
+            }
+        }
+        kiosks.values.forEach { list ->
+            cache.read("kiosk-${list.kiosk.name}")?.let { saved -> if (list.items.isEmpty()) list.items = saved.items }
+        }
+        val now = System.currentTimeMillis()
+        cache.readRelated().forEach { (url, saved) ->
+            if (now - saved.savedAt < RELATED_FRESH_MS) app.relatedCache.putIfAbsent(url, saved.items)
+        }
+    }
 
     /** Makes "For you" and Continue watching, unless they're recent (or [force]). */
     fun refreshForYou(force: Boolean = false) {
-        if (loadingForYou || (!force && System.currentTimeMillis() - madeAt < FRESH_FOR_MS)) return
-        loadingForYou = true
+        if (loadingForYou) return
         scope.launch {
+            restored.join()
+            val history = app.database.history().recent(50)
+            continuing = continueWatching(history)
+            hasHistory = history.isNotEmpty()
+            if (loadingForYou || (!force && System.currentTimeMillis() - madeAt < FRESH_FOR_MS && forYou.isNotEmpty())) return@launch
+            loadingForYou = true
             try {
-                val history = app.database.history().recent(50)
-                continuing = continueWatching(history)
-                hasHistory = history.isNotEmpty()
                 val gate = Semaphore(3)
+                // Up next lists fetched now (pulling down fetches them all again), to keep.
+                val fetched = java.util.concurrent.ConcurrentHashMap<String, List<ListItem>>()
                 val lists = history.take(FROM_RECENT).map { entry ->
                     async {
                         gate.withPermit {
-                            app.relatedCache[entry.url] ?: try {
-                                app.source.video(entry.url).related.also { app.relatedCache[entry.url] = it }
+                            app.relatedCache[entry.url]?.takeIf { !force } ?: try {
+                                app.source.video(entry.url).related.also {
+                                    app.relatedCache[entry.url] = it
+                                    fetched[entry.url] = it
+                                }
                             } catch (_: SourceException) {
                                 emptyList()
                             }
@@ -101,23 +142,38 @@ class HomeState(private val app: SiphonApplication, private val scope: Coroutine
                 val watched = history.filter { it.finished }.mapTo(HashSet()) { it.videoId }
                 forYou = mixSuggestions(lists.map { it.filterIsInstance<Video>() }, watched)
                 madeAt = System.currentTimeMillis()
+                save(fetched)
             } finally {
                 loadingForYou = false
             }
         }
     }
 
-    /** Loads a public list's first part the first time it's shown (or again after a failure). */
+    /** Keeps "For you" and the Up next lists it came from ([fresh], by video) on the phone. */
+    private suspend fun save(fresh: Map<String, List<ListItem>>) = withContext(Dispatchers.IO) {
+        val now = System.currentTimeMillis()
+        cache.write("for-you", forYou)
+        val kept = cache.readRelated().filterValues { now - it.savedAt < RELATED_FRESH_MS } +
+            fresh.filterValues { it.isNotEmpty() }.mapValues { (_, items) -> CachedList(now, items) }
+        cache.writeRelated(kept.entries.sortedByDescending { it.value.savedAt }.take(RELATED_KEPT).associate { it.key to it.value })
+    }
+
+    /**
+     * Loads a public list's first part the first time it's shown (or again after a failure). Its
+     * saved entries from last time, if any, show while it loads.
+     */
     fun open(list: KioskList) {
         if (list.started && list.error == null) return
         list.started = true
-        list.loading = true
         list.error = null
         scope.launch {
+            restored.join()
+            list.loading = list.items.isEmpty()
             try {
                 val part = app.source.kiosk(list.kiosk)
                 list.items = part.items.distinctBy { it.url }
                 list.next = part.next
+                withContext(Dispatchers.IO) { cache.write("kiosk-${list.kiosk.name}", list.items) }
             } catch (e: SourceException) {
                 list.error = e
             } finally {
