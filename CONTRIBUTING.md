@@ -64,7 +64,7 @@ When the owner says "Build release":
 3. Add a `## <version name>` section at the top of the sections in `CHANGELOG.md`, in plain,
    user-facing words, grouped by area.
 4. Commit, push `main`, then `git push origin main:release`. CI runs the live YouTube tests,
-   builds, signs, opens the release APK on an emulator, tags `v<version>` and publishes.
+   builds, signs, walks through the release APK on an emulator (`scripts/ci/smoke-test.sh`), tags `v<version>` and publishes.
 
 The **Build release** workflow in the Actions tab does the same, writing the notes from commit
 titles, after checking YouTube works first. The first release uses the version already in
@@ -113,4 +113,4 @@ tests, so nobody else's code runs on that machine.
 
 To check by hand, run the **Build APK** workflow from the Actions tab: tick "Also run the live
 YouTube tests" to test against YouTube, or "Shrunk test build" to build the release variant
-with the dev key and open it on an emulator, without publishing anything.
+with the dev key and walk through it on an emulator (every tab, Settings, a search, a video page), without publishing anything.

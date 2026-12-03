@@ -85,8 +85,10 @@ these up by itself:
 - **Other libraries:** Renovate updates them weekly and merges minor and patch updates that
   pass; they ship with the next release. Major updates wait for a person.
 
-Releases only happen when the live YouTube tests pass and the release APK opens on an emulator
-without crashing. YouTube won't give video streams to GitHub's servers, so on those the tests
+Releases only happen when the live YouTube tests pass and the release APK, shrunk by R8, gets
+through a walk-through on an emulator (every tab, Settings, a search and a video's page,
+`scripts/ci/smoke-test.sh`) without crashing. The same check runs for a shrunk test build: Build
+APK → Run workflow with "Shrunk test build" ticked. YouTube won't give video streams to GitHub's servers, so on those the tests
 check everything except playback; to check playback as well, run them on a computer at home
 (CONTRIBUTING.md, "Where the live tests run"). Earlier releases stay on the Releases page. CONTRIBUTING.md has the details.
 

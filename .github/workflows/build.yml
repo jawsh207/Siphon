@@ -200,8 +200,9 @@ jobs:
           path: app/schemas
           if-no-files-found: ignore
 
-      # Launch check: installs the release APK on an Android emulator and opens it. If it
-      # crashes or isn't running 15 seconds later, the release is not published. Release
+      # Launch check: installs the release APK on an Android emulator and walks through it
+      # (scripts/ci/smoke-test.sh: every tab, Settings, a search, a video's page). If it crashes
+      # or isn't running at the end, the release is not published. Release
       # builds are shrunk by R8, which test builds skip, so this catches what testing the
       # dev build can't (such as a class the extractor loads by name being stripped).
       - name: Enable KVM for the emulator
@@ -228,8 +229,7 @@ jobs:
           arch: x86_64
           target: default
           disable-animations: true
-          script: |
-            adb install "$RUNNER_TEMP/emulator.apk" || touch "$RUNNER_TEMP/launch-failed"; adb logcat -c; adb shell am start -W -n app.tube.siphon/.MainActivity; sleep 15; adb logcat -d -b crash > "$RUNNER_TEMP/crash.txt" || true; if adb shell pidof app.tube.siphon > /dev/null && ! grep -q 'Process: app.tube.siphon' "$RUNNER_TEMP/crash.txt"; then echo "Siphon opened and is still running."; else echo "Siphon did not stay open."; touch "$RUNNER_TEMP/launch-failed"; adb logcat -d -b main,system,crash | grep -iE 'app\.tube\.siphon|AndroidRuntime|FATAL' | tail -60 >> "$RUNNER_TEMP/crash.txt"; fi
+          script: bash scripts/ci/smoke-test.sh "$RUNNER_TEMP/emulator.apk"
 
       - name: Report launch failure
         if: env.IS_RELEASE == 'true' || env.SHRUNK_TEST == 'true'
@@ -240,7 +240,7 @@ jobs:
             || cp "$RUNNER_TEMP/crash.txt" "$RUNNER_TEMP/trace.txt"
           trace=$(grep -E 'Exception|Error|Caused by|^\s*at |\sat ' "$RUNNER_TEMP/trace.txt" | head -40 | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
           [ -z "$trace" ] && trace=$(tail -40 "$RUNNER_TEMP/trace.txt" | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
-          echo "::error title=Release crashes on launch; not publishing::${trace:-The app was not running 15 seconds after opening.}"
+          echo "::error title=Release crashes on launch; not publishing::${trace:-The app was not running at the end of the walk-through.}"
           exit 1
 
       - name: Read version
