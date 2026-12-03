@@ -256,7 +256,7 @@
     <string name="sponsor_skip">Skip</string>
     <string name="settings_sponsorblock">SponsorBlock</string>
     <string name="settings_sponsor_on">Skip marked parts</string>
-    <string name="settings_sponsor_on_summary">Sponsors and other parts marked by SponsorBlock's users</string>
+    <string name="settings_sponsor_on_summary">Sponsors and other parts marked by SponsorBlock\'s users</string>
     <string name="settings_sponsor_categories">What to skip</string>
     <string name="settings_sponsor_auto">Skip automatically</string>
     <string name="settings_sponsor_auto_summary">When off, a Skip button shows instead</string>
