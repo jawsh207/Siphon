@@ -2,12 +2,12 @@
     <string name="app_name">Siphon</string>
 
     <!-- Tabs -->
+    <string name="tab_home">Home</string>
     <string name="tab_feed">Feed</string>
+    <string name="tab_shorts">Shorts</string>
     <string name="tab_subscriptions">Subscriptions</string>
-    <string name="tab_library">Library</string>
-    <string name="feed_empty">Videos from channels you subscribe to show up here.</string>
-    <string name="subscriptions_empty">Channels you subscribe to show up here.</string>
-    <string name="library_empty">Your history and playlists show up here.</string>
+    <string name="tab_subscriptions_short">Subs</string>
+    <string name="tab_history">History</string>
     <string name="not_yet">Opening playlists is coming in a later update.</string>
 
     <!-- Search -->
@@ -152,6 +152,8 @@
     <string name="settings_quality">Default quality</string>
     <string name="settings_captions">Captions</string>
     <string name="settings_captions_summary">Start videos with captions on, in %1$s when the video has them. CC in the player changes it for that video only.</string>
+    <string name="settings_autoplay">Autoplay</string>
+    <string name="settings_autoplay_summary">When a video ends, play the first one in Up next</string>
     <string name="settings_pip">Picture-in-picture</string>
     <string name="settings_pip_summary">Keep the video in a small window when you leave the app from a video\'s page</string>
     <string name="settings_dislikes">Dislikes</string>
@@ -182,6 +184,28 @@
     <string name="settings_licenses">Licenses</string>
     <string name="settings_licenses_summary">Siphon is free software under the GNU GPL, version 3 or later</string>
     <string name="licenses_body">Siphon is free software: you can share and change it under the GNU General Public License, version 3 or later.\n\nIt uses:\n• NewPipe Extractor, GPL-3.0-or-later, by the NewPipe team\n• AndroidX, Jetpack Compose, Material 3, Media3 and Room, Apache 2.0\n• OkHttp, Apache 2.0\n• Coil, Apache 2.0\n• kotlinx.serialization, Apache 2.0\n• Google Sans Flex, SIL Open Font License 1.1\n\nDislike estimates come from Return YouTube Dislike (returnyoutubedislike.com).</string>
+
+    <!-- Home -->
+    <string name="home_for_you">For you</string>
+    <string name="home_continue">Continue watching</string>
+    <string name="home_music">Music</string>
+    <string name="home_gaming">Gaming</string>
+    <string name="home_podcasts">Podcasts</string>
+    <string name="home_movies">Movies &amp; shows</string>
+    <string name="home_live">Live</string>
+    <string name="home_empty_title">Nothing for you yet</string>
+    <string name="home_empty_body">Watch a few videos and suggestions based on them show up here. Meanwhile, try the lists above.</string>
+    <string name="home_empty_body_retry">Suggestions couldn\'t be loaded. Pull down to try again.</string>
+
+    <!-- Shorts -->
+    <string name="shorts_empty_title">No Shorts yet</string>
+    <string name="shorts_empty_body">Shorts from channels you subscribe to show up here once the feed has refreshed.</string>
+
+    <!-- History -->
+    <string name="history_empty_title">Nothing watched yet</string>
+    <string name="history_empty_body">Videos you watch show up here, and pick up where you left off.</string>
+    <string name="history_off_body">Watch history is turned off in Settings.</string>
+    <string name="history_remove">Remove from history</string>
 
     <!-- Errors -->
     <string name="try_again">Try again</string>

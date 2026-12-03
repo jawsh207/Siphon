@@ -36,4 +36,9 @@ class PlayerPrefs(context: Context) {
     var keepHistory: Boolean
         get() = prefs.getBoolean("keepHistory", true)
         set(value) = prefs.edit().putBoolean("keepHistory", value).apply()
+
+    /** Whether the first Up next video plays when one ends. */
+    var autoplay: Boolean
+        get() = prefs.getBoolean("autoplay", true)
+        set(value) = prefs.edit().putBoolean("autoplay", value).apply()
 }

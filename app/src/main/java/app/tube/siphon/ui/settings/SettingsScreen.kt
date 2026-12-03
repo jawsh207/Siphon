@@ -27,6 +27,7 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.ManageSearch
 import androidx.compose.material.icons.outlined.PictureInPictureAlt
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.SkipNext
 import androidx.compose.material.icons.outlined.SmartDisplay
 import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material.icons.outlined.Upload
@@ -80,7 +81,7 @@ private enum class Dialog { Quality, Refresh, ClearHistory, ClearSearches, Licen
 
 /**
  * The app's settings, opened from the gear in the search bar, as grouped lists like Gallery's:
- * Playback (default quality, captions, picture-in-picture, dislikes), Feed (Shorts, background
+ * Playback (default quality, captions, autoplay, picture-in-picture, dislikes), Feed (Shorts, background
  * refresh), Subscriptions (import and export), History (keep it, clear it, clear searches) and
  * About (version, YouTube support version, source code, licences). Each change is saved at once.
  */
@@ -97,6 +98,7 @@ fun SettingsScreen(app: SiphonApplication, files: SubscriptionFiles, onBack: () 
     var maxHeight by remember { mutableStateOf(player.maxHeight) }
     var captionsOn by remember { mutableStateOf(player.captionsOn) }
     var pip by remember { mutableStateOf(player.pictureInPicture) }
+    var autoplay by remember { mutableStateOf(player.autoplay) }
     var dislikes by remember { mutableStateOf(player.showDislikes) }
     var shorts by remember { mutableStateOf(feed.showShorts) }
     var refreshHours by remember { mutableStateOf(feed.refreshHours) }
@@ -129,14 +131,14 @@ fun SettingsScreen(app: SiphonApplication, files: SubscriptionFiles, onBack: () 
             item(key = "playback") { SectionHeader(stringResource(R.string.settings_playback)) }
             item(key = "quality") {
                 ListRow(
-                    Icons.Outlined.HighQuality, stringResource(R.string.settings_quality), segmentShape(0, 4), row,
+                    Icons.Outlined.HighQuality, stringResource(R.string.settings_quality), segmentShape(0, 5), row,
                     summary = "${maxHeight}p",
                     onClick = { dialog = Dialog.Quality },
                 )
             }
             item(key = "captions") {
                 ListRow(
-                    Icons.Outlined.ClosedCaption, stringResource(R.string.settings_captions), segmentShape(1, 4), row,
+                    Icons.Outlined.ClosedCaption, stringResource(R.string.settings_captions), segmentShape(1, 5), row,
                     summary = stringResource(R.string.settings_captions_summary, captionLanguage),
                     onClick = {
                         captionsOn = !captionsOn
@@ -152,9 +154,17 @@ fun SettingsScreen(app: SiphonApplication, files: SubscriptionFiles, onBack: () 
                     },
                 )
             }
+            item(key = "autoplay") {
+                ListRow(
+                    Icons.Outlined.SkipNext, stringResource(R.string.settings_autoplay), segmentShape(2, 5), row,
+                    summary = stringResource(R.string.settings_autoplay_summary),
+                    onClick = { autoplay = !autoplay; player.autoplay = autoplay },
+                    trailing = { Switch(checked = autoplay, onCheckedChange = { autoplay = it; player.autoplay = it }) },
+                )
+            }
             item(key = "pip") {
                 ListRow(
-                    Icons.Outlined.PictureInPictureAlt, stringResource(R.string.settings_pip), segmentShape(2, 4), row,
+                    Icons.Outlined.PictureInPictureAlt, stringResource(R.string.settings_pip), segmentShape(3, 5), row,
                     summary = stringResource(R.string.settings_pip_summary),
                     onClick = { pip = !pip; player.pictureInPicture = pip },
                     trailing = { Switch(checked = pip, onCheckedChange = { pip = it; player.pictureInPicture = it }) },
@@ -162,7 +172,7 @@ fun SettingsScreen(app: SiphonApplication, files: SubscriptionFiles, onBack: () 
             }
             item(key = "dislikes") {
                 ListRow(
-                    Icons.Outlined.ThumbDown, stringResource(R.string.settings_dislikes), segmentShape(3, 4), row,
+                    Icons.Outlined.ThumbDown, stringResource(R.string.settings_dislikes), segmentShape(4, 5), row,
                     summary = stringResource(R.string.settings_dislikes_summary),
                     onClick = { dislikes = !dislikes; player.showDislikes = dislikes },
                     trailing = { Switch(checked = dislikes, onCheckedChange = { dislikes = it; player.showDislikes = it }) },

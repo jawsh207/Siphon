@@ -11,6 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import app.tube.siphon.extract.NewPipeSource
+import app.tube.siphon.extract.ListItem
 import app.tube.siphon.extract.VideoSource
 import app.tube.siphon.extract.VoteSource
 import okhttp3.OkHttpClient
@@ -38,6 +39,18 @@ class SiphonApplication : Application() {
 
     /** Fills the feed from subscribed channels' uploads. */
     val feedRefresher: FeedRefresher by lazy { FeedRefresher(source, database.subscriptions(), database.feed(), feedPrefs) }
+
+    /**
+     * Up next lists of videos opened recently, by video address: Home's "For you" is made from
+     * them, and autoplay picks the next video from them, without fetching the page again.
+     */
+    val relatedCache: MutableMap<String, List<ListItem>> = java.util.concurrent.ConcurrentHashMap()
+
+    /**
+     * The last time autoplay moved on: from which video address to which. The video page follows
+     * it when it was showing the video that ended.
+     */
+    val autoplayed = kotlinx.coroutines.flow.MutableStateFlow<Pair<String, String>?>(null)
 
     /** Work that should finish even if the screen that started it closes, such as fetching a new subscription's uploads. */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)

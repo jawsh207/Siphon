@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -185,5 +186,14 @@ fun Badge(text: String, live: Boolean, modifier: Modifier = Modifier) {
         modifier = modifier,
     ) {
         Text(text, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+    }
+}
+
+/** A thin red bar along the bottom of a thumbnail showing how much of the video has been watched. */
+@Composable
+fun WatchedBar(fraction: Float, modifier: Modifier = Modifier) {
+    if (fraction <= 0f) return
+    Box(modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp).height(3.dp).background(Color.White.copy(alpha = 0.4f), RoundedCornerShape(2.dp))) {
+        Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).height(3.dp).background(Color(0xFFE53935), RoundedCornerShape(2.dp)))
     }
 }

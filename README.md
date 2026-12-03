@@ -13,13 +13,16 @@ is included in Android's backups.
 
 Early. Done so far:
 
-- The app's frame and theme, with the search bar above the tabs.
+- The app's frame and theme, with the search bar above five tabs: **Home** (continue watching,
+  suggestions from what you've watched, and YouTube's music, gaming, podcast, movie and live
+  lists), **Feed**, **Shorts** (from your subscriptions, with a full-screen swipe viewer),
+  **Subs** and **History**.
 - **Search:** suggestions from YouTube and from your past searches while you type, results for
   videos, channels and playlists with All / Videos / Channels / Playlists filters, and more
   results as you scroll. Past searches can be removed one by one or all at once.
 - **Channel pages:** banner, picture, subscribers, description, and Videos, Shorts, Live and
   Playlists tabs that load more as you scroll. Subscribe and unsubscribe (with Undo).
-- **Subscriptions tab:** your channels as a list or a grid. Import from NewPipe and export (in
+- **Subs tab:** your channels as a list or a grid. Import from NewPipe and export (in
   Settings), both in NewPipe's file format, so subscriptions move between the two apps either way.
 - **Settings:** default quality, captions, picture-in-picture, dislikes, Shorts, background
   refresh interval, import/export, watch and search history, about.
@@ -32,15 +35,15 @@ Early. Done so far:
   comments and Up next scroll under it. Comments and replies open in place of the details.
   Timestamps in descriptions and comments jump the video; YouTube links open in the app.
 - **Player:** the app's own controls (double-tap to skip 10 seconds) with a settings sheet for
-  quality (and audio only), speed and audio track; resume where you left off; a mini player
+  quality (and audio only), speed and audio track; autoplay of Up next; resume where you left off; a mini player
   that keeps the video going while you browse; captions (CC); background play with notification and
   lock-screen controls; picture-in-picture when leaving the app; full screen sideways.
 - The database: subscriptions, feed, watch history with resume positions, playlists and past
   searches.
 - Builds, releases and keeping up with YouTube's changes, all in GitHub Actions (below).
 
-Opening a playlist isn't there yet. Next: history and playlists in the Library tab, then
-animation polish.
+Opening a playlist isn't there yet. Next: playlists (YouTube's and your own), then animation
+polish.
 
 ## Building
 

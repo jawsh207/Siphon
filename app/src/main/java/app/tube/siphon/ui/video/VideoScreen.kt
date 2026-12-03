@@ -137,13 +137,16 @@ private sealed interface Panel {
  * shrinks it to the mini player. Leaving the app while a video plays here shrinks it to a
  * picture-in-picture window; closing that window pauses it. Turning the phone sideways (or the
  * full-screen button) shows the video alone. Quality, speed and audio track are in the player's
- * settings. Saving to the history and recovering stuck playback happen app-wide (PlaybackCare).
+ * settings. Saving to the history, recovering stuck playback and autoplay happen app-wide
+ * (PlaybackCare); when autoplay moves on from this video, [onFollow] opens the next one in its
+ * place.
  */
 @Composable
 fun VideoScreen(
     url: String,
     app: SiphonApplication,
     onBack: () -> Unit,
+    onFollow: (String) -> Unit,
     onOpenItem: (ListItem) -> Unit,
     onOpenChannel: (String) -> Unit,
     onOpenVideo: (String) -> Unit,
@@ -160,6 +163,16 @@ fun VideoScreen(
     val state = remember(url) { VideoState(url, app.source, app.votes.takeIf { app.playerPrefs.showDislikes }, scope) }
     LaunchedEffect(state) { state.load() }
     val details = state.details
+    LaunchedEffect(details) { details?.let { app.relatedCache[url] = it.related } }
+    // When autoplay moves on from this video, the page moves on with it.
+    val autoplayed by app.autoplayed.collectAsState()
+    LaunchedEffect(autoplayed) {
+        val (from, to) = autoplayed ?: return@LaunchedEffect
+        if (from == url) {
+            app.autoplayed.value = null
+            onFollow(to)
+        }
+    }
     // Coming back to the video that's playing keeps its sound-only and audio track choices.
     val playingThis = player?.currentMediaItem?.takeIf { it.mediaId == url }?.nowPlaying()
     var panel by remember { mutableStateOf<Panel>(Panel.Details) }

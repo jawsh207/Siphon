@@ -14,6 +14,7 @@ import app.tube.siphon.SiphonApplication
 import app.tube.siphon.data.WatchEntry
 import app.tube.siphon.data.isFinished
 import app.tube.siphon.extract.SourceException
+import app.tube.siphon.extract.Video
 import app.tube.siphon.extract.choosePlayback
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -38,6 +39,9 @@ private const val RELOAD_GAP_MS = 120_000L
  *   refuses a request (stream addresses expire after some hours), it fetches fresh addresses for
  *   the same video and carries on from the same point, with the same quality and audio choices.
  *   It does this at most once every two minutes per video; after that the error stands.
+ * - **Autoplay:** when a video ends and autoplay is on (Settings), the first video in its Up next
+ *   that isn't a Short, live, or the one just played starts, wherever the user is; the video page
+ *   follows along ([SiphonApplication.autoplayed]).
  * - **Out of sight:** while the app isn't on screen (and not in picture-in-picture), the video
  *   track is switched off so only sound is fetched and played, as NewPipe does; without a screen
  *   to draw on, the picture would only cost data and battery, and could hold playback up. It's
@@ -108,10 +112,41 @@ fun PlaybackCare(player: Player?, app: SiphonApplication) {
             .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, false).build()
     }
 
+    fun playNext() {
+        val now = player.currentMediaItem?.nowPlaying() ?: return
+        app.appScope.launch {
+            val related = app.relatedCache[now.url] ?: try {
+                app.source.video(now.url).related
+            } catch (_: SourceException) {
+                return@launch
+            }
+            val next = related.filterIsInstance<Video>().firstOrNull { !it.isShort && !it.isLive && it.url != now.url } ?: return@launch
+            val details = try {
+                app.source.video(next.url)
+            } catch (_: SourceException) {
+                return@launch
+            }
+            app.relatedCache[details.video.url] = details.related
+            val plan = choosePlayback(details.streams, details.video.isLive, app.playerPrefs.maxHeight, now.audioOnly) ?: return@launch
+            withContext(Dispatchers.Main) {
+                // Only if nothing else has been started since.
+                if (player.currentMediaItem?.mediaId != now.url || player.playbackState != Player.STATE_ENDED) return@withContext
+                player.setMediaItem(mediaItemFor(details, plan))
+                player.prepare()
+                player.play()
+                app.autoplayed.value = now.url to details.video.url
+            }
+        }
+    }
+
     DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 if (!isPlaying) save()
+            }
+
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_ENDED && app.playerPrefs.autoplay && player.repeatMode == Player.REPEAT_MODE_OFF) playNext()
             }
 
             override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {

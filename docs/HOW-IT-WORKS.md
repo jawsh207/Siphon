@@ -26,10 +26,13 @@ its scroll position and typed text.
 
 | Screen | What it's for | File |
 | --- | --- | --- |
-| Home | The search bar (with Settings at its end) above the three tabs | `ui/SiphonApp.kt`, `ui/components/SearchPill.kt` |
+| Home screen | The search bar (with Settings at its end) above the five tabs | `ui/SiphonApp.kt`, `ui/components/SearchPill.kt` |
+| Home tab | Continue watching, For you, and YouTube's public lists | `ui/home/HomeTab.kt`, `ui/home/HomeState.kt` |
 | Feed tab | New videos from subscribed channels, by date | `ui/feed/FeedTab.kt` |
-| Subscriptions tab | Subscribed channels as a list or grid | `ui/subscriptions/SubscriptionsTab.kt` |
-| Library tab | Placeholder: will hold history and playlists | `ui/SiphonApp.kt` |
+| Shorts tab | Shorts from subscribed channels as a grid | `ui/shorts/ShortsTab.kt` |
+| Shorts viewer | Full-screen Shorts, swiping up and down | `ui/shorts/ShortsViewer.kt` |
+| Subs tab | Subscribed channels as a list or grid | `ui/subscriptions/SubscriptionsTab.kt` |
+| History tab | Watched videos by day, with how far each got | `ui/history/HistoryTab.kt` |
 | Search | Typing with suggestions, then results with filters | `ui/search/SearchScreen.kt`, `ui/search/SearchState.kt` |
 | Channel | A channel's header, Subscribe button and tabs | `ui/channel/ChannelScreen.kt`, `ui/channel/ChannelState.kt` |
 | Video | The player, pinned at the top, with details, comments and Up next under it | `ui/video/VideoScreen.kt`, `ui/video/VideoState.kt`, `ui/video/Comments.kt`, `ui/video/PlayerControls.kt` |
@@ -42,6 +45,29 @@ Messages at the bottom of the screen (such as "Unsubscribed" with Undo) come fro
 The look (wallpaper colours, Google Sans Flex, page and card colours) is in `ui/theme/Theme.kt`
 and the bottom bar in `ui/components/BottomBar.kt`, both the same as in Gallery, Contacts and
 Dialtone.
+
+### Tabs
+
+Along the bottom: **Home**, **Feed**, **Shorts**, **Subs** (subscriptions) and **History**. The
+app opens on Home; Back from another tab returns to Home before leaving the app.
+
+**Home** has chips across the top. **For you** shows videos to carry on with (started but not
+finished, with how far each got), then suggestions made from the Up next lists of the five most
+recently watched videos, taken in turns so no single video dominates, leaving out Shorts, live
+streams and videos already finished (`data/Suggestions.kt`). YouTube gives no personal
+recommendations without an account, so this is built on the phone; it's remade when Home opens
+if it's more than half an hour old, or by pulling down. The other chips are YouTube's public
+lists: **Music**, **Gaming**, **Podcasts**, **Movies & shows** and **Live**. (YouTube removed its
+general Trending page in 2025.)
+
+**Shorts** shows Shorts from subscribed channels (the last 90 days, from the feed) as a grid of
+tall cards. Tapping one opens the full-screen viewer: swipe up and down between them; the one on
+screen plays on a loop, tap to pause; its channel (tap to open), title and views show at the
+bottom. Leaving the viewer stops it.
+
+**History** lists every video watched, most recent first, under Today, Yesterday, This week, This
+month and Older, each with how far it got; tap to open (it resumes), or the cross to remove it.
+History can be turned off or cleared in Settings.
 
 ### Search
 
@@ -118,7 +144,8 @@ full refresh.
 
 The RSS feed doesn't include video lengths or say which uploads are Shorts. Lengths are filled
 in from the channel's Videos tab (one more request per channel, only when it has a video still
-without one); Shorts aren't on that tab and are recognised by their /shorts/ address. When the last
+without one). Uploads that still have no length aren't on the Videos tab, which usually means
+they're Shorts; the channel's Shorts tab (one more request, only then) says which. When the last
 refresh happened, what's been seen and the Shorts choice are kept in the app's preferences
 (`data/FeedPrefs.kt`).
 
@@ -154,7 +181,8 @@ player, back 10 / play-pause / ahead 10 (a spinner while waiting for data), the 
 into other languages, **Audio track**.
 
 **Captions** come with the video's details as YouTube's caption files (WebVTT), loaded alongside
-the video. Each video starts with captions on or off as set in Settings (on means in the phone's
+the video. A caption file YouTube refuses (its caption server often answers apps with "too many
+requests") becomes an empty track rather than stopping the video (`player/ForgivingDataSource.kt`). Each video starts with captions on or off as set in Settings (on means in the phone's
 language, when the video has it). CC turns them off, or on in the phone's language, preferring
 captions a person wrote over auto-generated ones; that and the sheet's choice last for the
 current video only (`player/Captions.kt`).
@@ -179,6 +207,10 @@ sound with the app out of sight instead. While the app is out of sight (and not 
 picture-in-picture) only the sound is fetched, as in NewPipe; the picture comes back when the app
 does. Turning the phone sideways (or the full-screen button) shows the video alone.
 
+**Autoplay** (on by default; Settings): when a video ends, the first video in its Up next that
+isn't a Short, live, or the same video plays, wherever you are in the app; if the video's page
+was open, the next video's page takes its place.
+
 **Looked after app-wide** (`player/PlaybackCare.kt`): where the video is gets saved to the
 history every few seconds while it plays and whenever it pauses, so it resumes from there unless
 it was finished or barely started (`data/WatchProgress.kt`). If playback waits for data for 15
@@ -199,7 +231,8 @@ request the player makes.
 The gear at the end of the search bar opens Settings (`ui/settings/SettingsScreen.kt`):
 
 - **Playback:** default quality (2160p to 360p; the player's quality menu changes it too),
-  whether videos start with captions on (the player's CC changes it for one video only), picture-in-picture when leaving the app from a video's page, and
+  whether videos start with captions on (the player's CC changes it for one video only),
+  autoplay, picture-in-picture when leaving the app from a video's page, and
   dislike estimates from Return YouTube Dislike (turning these off stops sending video IDs to it).
 - **Feed:** show Shorts (the same as the chip on the feed), and how often it refreshes in the
   background: off, or about every 1, 3 (the default), 6 or 12 hours.

@@ -15,11 +15,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Subscriptions
-import androidx.compose.material.icons.filled.VideoLibrary
-import androidx.compose.material.icons.filled.ViewAgenda
+import androidx.compose.material.icons.filled.DynamicFeed
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.SmartDisplay
 import androidx.compose.material.icons.outlined.Subscriptions
-import androidx.compose.material.icons.outlined.VideoLibrary
-import androidx.compose.material.icons.outlined.ViewAgenda
+import androidx.compose.material.icons.outlined.DynamicFeed
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.SmartDisplay
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -57,6 +61,12 @@ import app.tube.siphon.ui.subscriptions.SubscriptionsTab
 import app.tube.siphon.ui.subscriptions.rememberSubscriptionFiles
 import app.tube.siphon.data.FeedVideo
 import app.tube.siphon.ui.feed.FeedTab
+import app.tube.siphon.ui.home.HomeState
+import app.tube.siphon.ui.home.HomeTab
+import app.tube.siphon.ui.history.HistoryTab
+import app.tube.siphon.ui.shorts.ShortsTab
+import app.tube.siphon.ui.shorts.ShortsViewer
+import app.tube.siphon.extract.videoIdOf
 import app.tube.siphon.extract.ChannelSummary
 import app.tube.siphon.extract.ListItem
 import app.tube.siphon.extract.Video
@@ -69,11 +79,13 @@ import androidx.compose.foundation.layout.Column
 import app.tube.siphon.ui.video.VideoScreen
 import androidx.compose.runtime.CompositionLocalProvider
 
-/** The three tabs along the bottom, each with its outlined and filled (selected) icon. */
-enum class Tab(@StringRes val label: Int, val icon: ImageVector, val selectedIcon: ImageVector, @StringRes val empty: Int) {
-    Feed(R.string.tab_feed, Icons.Outlined.ViewAgenda, Icons.Filled.ViewAgenda, R.string.feed_empty),
-    Subscriptions(R.string.tab_subscriptions, Icons.Outlined.Subscriptions, Icons.Filled.Subscriptions, R.string.subscriptions_empty),
-    Library(R.string.tab_library, Icons.Outlined.VideoLibrary, Icons.Filled.VideoLibrary, R.string.library_empty),
+/** The tabs along the bottom, each with its outlined and filled (selected) icon. */
+enum class Tab(@StringRes val label: Int, val icon: ImageVector, val selectedIcon: ImageVector) {
+    Home(R.string.tab_home, Icons.Outlined.Home, Icons.Filled.Home),
+    Feed(R.string.tab_feed, Icons.Outlined.DynamicFeed, Icons.Filled.DynamicFeed),
+    Shorts(R.string.tab_shorts, Icons.Outlined.SmartDisplay, Icons.Filled.SmartDisplay),
+    Subscriptions(R.string.tab_subscriptions_short, Icons.Outlined.Subscriptions, Icons.Filled.Subscriptions),
+    History(R.string.tab_history, Icons.Outlined.History, Icons.Filled.History),
 }
 
 /**
@@ -107,6 +119,8 @@ fun SiphonApp() {
             else -> messenger.show(notYet)
         }
     }
+    // Home's lists, kept while the app runs so switching tabs or screens doesn't reload them.
+    val homeState = remember { HomeState(app, app.appScope) }
     // One connection to the playback service for the whole app, and the care it gets anywhere
     // (history, recovering stuck playback).
     val player = rememberPlayer()
@@ -122,8 +136,11 @@ fun SiphonApp() {
                 when (val screen = stack.last()) {
                     Screen.Home -> Home(
                         app = app,
+                        homeState = homeState,
                         miniPlayer = miniPlayer,
                         onSettings = { open(Screen.Settings) },
+                        onOpenItem = openItem,
+                        onOpenShorts = { ids, index -> open(Screen.Shorts(ids, index)) },
                         onSearch = { open(Screen.Search) },
                         onOpenChannel = { open(Screen.Channel(it)) },
                         onOpenVideo = { open(Screen.Video(it.url)) },
@@ -135,10 +152,16 @@ fun SiphonApp() {
                         onOpen = openItem,
                     )
                     Screen.Settings -> SettingsScreen(app, rememberSubscriptionFiles(app.subscriptions), onBack = back)
+                    is Screen.Shorts -> ShortsViewer(screen.ids, screen.index, app, onBack = back, onOpenChannel = { open(Screen.Channel(it)) })
                     is Screen.Video -> VideoScreen(
                         url = screen.url,
                         app = app,
                         onBack = back,
+                        onFollow = { next ->
+                            // Autoplay moved on: the next video's page takes this one's place.
+                            saved.removeState(stack.lastIndex)
+                            stack[stack.lastIndex] = Screen.Video(next)
+                        },
                         onOpenItem = openItem,
                         onOpenChannel = { open(Screen.Channel(it)) },
                         onOpenVideo = { open(Screen.Video(it)) },
@@ -164,13 +187,23 @@ fun SiphonApp() {
 }
 
 /**
- * The main screen: the search bar pinned above the current tab, and the tabs along the bottom.
+ * The main screen: the search bar pinned above the current tab, and the tabs along the bottom:
+ * Home, Feed, Shorts, Subs and History.
  * The search bar ends with Settings, and on the Subscriptions tab a list/grid switch too.
- * Library is a placeholder for now.
  */
 @Composable
-private fun Home(app: SiphonApplication, miniPlayer: @Composable () -> Unit, onSettings: () -> Unit, onSearch: () -> Unit, onOpenChannel: (String) -> Unit, onOpenVideo: (FeedVideo) -> Unit) {
-    var tab by rememberSaveable { mutableStateOf(Tab.Feed) }
+private fun Home(
+    app: SiphonApplication,
+    homeState: HomeState,
+    miniPlayer: @Composable () -> Unit,
+    onSettings: () -> Unit,
+    onOpenItem: (ListItem) -> Unit,
+    onOpenShorts: (List<String>, Int) -> Unit,
+    onSearch: () -> Unit,
+    onOpenChannel: (String) -> Unit,
+    onOpenVideo: (FeedVideo) -> Unit,
+) {
+    var tab by rememberSaveable { mutableStateOf(Tab.Home) }
     val subscriptions = app.subscriptions
     val files = rememberSubscriptionFiles(subscriptions)
     val subscriptionsPrefs = remember { SubscriptionsPrefs(app) }
@@ -185,8 +218,8 @@ private fun Home(app: SiphonApplication, miniPlayer: @Composable () -> Unit, onS
         }
         IconButton(onClick = onSettings) { Icon(Icons.Rounded.Settings, stringResource(R.string.settings)) }
     }
-    // Back from another tab returns to the Feed before leaving the app.
-    BackHandler(enabled = tab != Tab.Feed) { tab = Tab.Feed }
+    // Back from another tab returns Home before leaving the app.
+    BackHandler(enabled = tab != Tab.Home) { tab = Tab.Home }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
         topBar = {
@@ -218,6 +251,12 @@ private fun Home(app: SiphonApplication, miniPlayer: @Composable () -> Unit, onS
     ) { padding ->
         AnimatedContent(targetState = tab, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "tab") { shown ->
             when (shown) {
+                Tab.Home -> HomeTab(
+                    state = homeState,
+                    onOpenVideo = { onOpenItemUrl(it, onOpenItem) },
+                    onOpenItem = onOpenItem,
+                    modifier = Modifier.padding(padding),
+                )
                 Tab.Feed -> FeedTab(
                     feed = app.database.feed(),
                     refresher = app.feedRefresher,
@@ -227,6 +266,7 @@ private fun Home(app: SiphonApplication, miniPlayer: @Composable () -> Unit, onS
                     onImport = files.import,
                     modifier = Modifier.padding(padding),
                 )
+                Tab.Shorts -> ShortsTab(feed = app.database.feed(), onOpen = onOpenShorts, modifier = Modifier.padding(padding))
                 Tab.Subscriptions -> SubscriptionsTab(
                     subscriptions = subscriptions,
                     files = files,
@@ -234,15 +274,18 @@ private fun Home(app: SiphonApplication, miniPlayer: @Composable () -> Unit, onS
                     onOpen = { onOpenChannel(it.url) },
                     modifier = Modifier.padding(padding),
                 )
-                else -> Box(Modifier.fillMaxSize().padding(padding).padding(32.dp), contentAlignment = Alignment.Center) {
-                    Text(
-                        stringResource(shown.empty),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                    )
-                }
+                Tab.History -> HistoryTab(
+                    history = app.database.history(),
+                    keepingHistory = app.playerPrefs.keepHistory,
+                    onOpen = { onOpenItemUrl(it, onOpenItem) },
+                    modifier = Modifier.padding(padding),
+                )
             }
         }
     }
+}
+
+/** Opens a video known only by its address, the same way as one from a list. */
+private fun onOpenItemUrl(url: String, onOpenItem: (ListItem) -> Unit) {
+    onOpenItem(Video(url, videoIdOf(url) ?: url, "", "", null, null, -1, -1, null, null, isShort = false, isLive = false))
 }
