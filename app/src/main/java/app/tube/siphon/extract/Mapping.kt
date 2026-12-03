@@ -9,6 +9,8 @@ import org.schabi.newpipe.extractor.channel.tabs.ChannelTabs
 import org.schabi.newpipe.extractor.comments.CommentsInfoItem
 import org.schabi.newpipe.extractor.linkhandler.ListLinkHandler
 import org.schabi.newpipe.extractor.playlist.PlaylistInfoItem
+import org.schabi.newpipe.extractor.services.youtube.ItagItem
+import org.schabi.newpipe.extractor.services.youtube.dashmanifestcreators.YoutubeProgressiveDashManifestCreator
 import org.schabi.newpipe.extractor.stream.AudioStream
 import org.schabi.newpipe.extractor.stream.AudioTrackType
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
@@ -144,9 +146,9 @@ internal fun StreamInfo.toDetails(): VideoDetails {
             hlsUrl = hlsUrl?.ifEmpty { null },
             // Only streams fetched as plain files; YouTube's segmented ("OTF") ones need a
             // manifest built for them, which the player doesn't do.
-            muxed = videoStreams.filter { it.isUrl && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP }.map { it.toOption(videoOnly = false) },
-            videoOnly = videoOnlyStreams.filter { it.isUrl && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP }.map { it.toOption(videoOnly = true) },
-            audio = audioStreams.filter { it.isUrl && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP }.map { it.toOption() },
+            muxed = videoStreams.filter { it.isUrl && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP }.map { it.toOption(videoOnly = false, durationSeconds = duration) },
+            videoOnly = videoOnlyStreams.filter { it.isUrl && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP }.map { it.toOption(videoOnly = true, durationSeconds = duration) },
+            audio = audioStreams.filter { it.isUrl && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP }.map { it.toOption(duration) },
         ),
         chapters = streamSegments.map { Chapter(it.title, it.startTimeSeconds) },
         related = relatedItems.mapNotNull { it.toListItem() },
@@ -154,8 +156,20 @@ internal fun StreamInfo.toDetails(): VideoDetails {
     )
 }
 
+/**
+ * A DASH manifest for one of YouTube's separate video or audio files, built from what the
+ * extractor knows about it (no network), or null if it can't be built. Playing the file through
+ * it makes the player fetch it in small ranges, which YouTube's servers accept; a single request
+ * for the whole file is refused.
+ */
+private fun dashManifestFor(url: String, itag: ItagItem?, durationSeconds: Long): String? = try {
+    itag?.let { YoutubeProgressiveDashManifestCreator.fromProgressiveStreamingUrl(url, it, durationSeconds) }
+} catch (_: Exception) {
+    null
+}
+
 /** A video stream as a [StreamOption], labelled like "1080p60". */
-private fun VideoStream.toOption(videoOnly: Boolean) = StreamOption(
+private fun VideoStream.toOption(videoOnly: Boolean, durationSeconds: Long) = StreamOption(
     url = content,
     mimeType = format?.mimeType,
     height = height,
@@ -165,10 +179,11 @@ private fun VideoStream.toOption(videoOnly: Boolean) = StreamOption(
     isVideoOnly = videoOnly,
     isAudioOnly = false,
     label = resolution.orEmpty(),
+    dashManifest = if (videoOnly) dashManifestFor(content, itagItem, durationSeconds) else null,
 )
 
 /** An audio stream as a [StreamOption], labelled with its bitrate, like "128 kbps". */
-private fun AudioStream.toOption() = StreamOption(
+private fun AudioStream.toOption(durationSeconds: Long) = StreamOption(
     url = content,
     mimeType = format?.mimeType,
     height = 0,
@@ -186,4 +201,5 @@ private fun AudioStream.toOption() = StreamOption(
         else -> AudioKind.Other
     },
     audioLanguage = audioLocale?.toLanguageTag(),
+    dashManifest = dashManifestFor(content, itagItem, durationSeconds),
 )

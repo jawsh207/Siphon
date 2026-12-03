@@ -159,8 +159,12 @@ started (`data/WatchProgress.kt`). The position is saved every few seconds while
 leaving.
 
 YouTube's video servers only answer requests shaped like YouTube's own apps': sent as POST with
-a small body, numbered, and with a browser identity that matches where the stream came from.
-`extract/StreamRequests.kt` does this for every video request the player makes.
+a small body, numbered, asking for one small piece of the file at a time with the piece named in
+the address, and with a browser identity that matches where the stream came from. A single
+request for a whole file is refused. So each separate video and audio file is described to the
+player as a DASH stream (a manifest built on the phone from what the extractor knows about the
+file), which makes it fetch the file in pieces, and `extract/StreamRequests.kt` shapes every
+request the player makes.
 
 ## Reading YouTube
 

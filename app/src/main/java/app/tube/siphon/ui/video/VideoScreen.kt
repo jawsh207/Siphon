@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.text.format.DateUtils
 import android.util.Rational
 import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
@@ -312,115 +313,118 @@ fun VideoScreen(
     }
 
     val fullScreen = landscape || inPip
-    Column(Modifier.fillMaxSize().background(if (fullScreen) Color.Black else MaterialTheme.colorScheme.background)) {
-        Box(
-            if (fullScreen) Modifier.fillMaxSize() else Modifier.statusBarsPadding().fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (player != null) {
-                AndroidView(
-                    factory = { ctx ->
-                        PlayerView(ctx).apply {
-                            layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-                            setShowNextButton(false)
-                            setShowPreviousButton(false)
-                            setShowSubtitleButton(true)
-                            keepScreenOn = true
-                            setFullscreenButtonClickListener { goFullScreen ->
-                                activity?.requestedOrientation = if (goFullScreen) {
-                                    ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-                                } else {
-                                    ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT
+    // A Surface, so text on the page takes the theme's colours.
+    Surface(color = if (fullScreen) Color.Black else MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
+            Box(
+                if (fullScreen) Modifier.fillMaxSize() else Modifier.statusBarsPadding().fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (player != null) {
+                    AndroidView(
+                        factory = { ctx ->
+                            PlayerView(ctx).apply {
+                                layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                                setShowNextButton(false)
+                                setShowPreviousButton(false)
+                                setShowSubtitleButton(true)
+                                keepScreenOn = true
+                                setFullscreenButtonClickListener { goFullScreen ->
+                                    activity?.requestedOrientation = if (goFullScreen) {
+                                        ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                                    } else {
+                                        ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT
+                                    }
                                 }
                             }
-                        }
-                    },
-                    update = { view ->
-                        view.player = player
-                        view.useController = !inPip
-                        view.setFullscreenButtonState(landscape)
-                    },
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-            val error = playError
-            if (error != null && !inPip) {
-                Column(Modifier.background(Color.Black.copy(alpha = 0.8f)).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(error, color = Color.White, style = MaterialTheme.typography.bodyMedium)
-                    Button(onClick = { state.load() }, modifier = Modifier.padding(top = 8.dp)) { Text(stringResource(R.string.try_again)) }
+                        },
+                        update = { view ->
+                            view.player = player
+                            view.useController = !inPip
+                            view.setFullscreenButtonState(landscape)
+                        },
+                        modifier = Modifier.fillMaxSize(),
+                    )
                 }
-            } else if (player == null || (details == null && state.error == null)) {
-                LoadingIndicator()
-            }
-            if (!fullScreen) {
-                IconButton(onClick = onBack, modifier = Modifier.align(Alignment.TopStart)) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back), tint = Color.White)
+                val error = playError
+                if (error != null && !inPip) {
+                    Column(Modifier.background(Color.Black.copy(alpha = 0.8f)).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(error, color = Color.White, style = MaterialTheme.typography.bodyMedium)
+                        Button(onClick = { state.load() }, modifier = Modifier.padding(top = 8.dp)) { Text(stringResource(R.string.try_again)) }
+                    }
+                } else if (player == null || (details == null && state.error == null)) {
+                    LoadingIndicator()
+                }
+                if (!fullScreen) {
+                    IconButton(onClick = onBack, modifier = Modifier.align(Alignment.TopStart)) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back), tint = Color.White)
+                    }
                 }
             }
-        }
-        // Playing again after fresh stream addresses arrive from Try again.
-        LaunchedEffect(details) {
-            if (playError != null && details != null) play(details, player?.currentPosition)
-        }
+            // Playing again after fresh stream addresses arrive from Try again.
+            LaunchedEffect(details) {
+                if (playError != null && details != null) play(details, player?.currentPosition)
+            }
 
-        if (!fullScreen) {
-            val loadError = state.error
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                when {
-                    details == null && loadError != null -> ErrorState(loadError, state::load)
-                    details == null -> {}
-                    else -> when (val shown = panel) {
-                        Panel.Details -> Details(
-                            details = details,
-                            state = state,
-                            subscriptions = app.subscriptions,
-                            heights = remember(details) { availableHeights(details.streams) },
-                            maxHeight = if (audioOnly) 0 else maxHeight,
-                            onQuality = { height ->
-                                audioOnly = height == 0
-                                if (height > 0) {
-                                    maxHeight = height
-                                    app.playerPrefs.maxHeight = height
+            if (!fullScreen) {
+                val loadError = state.error
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    when {
+                        details == null && loadError != null -> ErrorState(loadError, state::load)
+                        details == null -> {}
+                        else -> when (val shown = panel) {
+                            Panel.Details -> Details(
+                                details = details,
+                                state = state,
+                                subscriptions = app.subscriptions,
+                                heights = remember(details) { availableHeights(details.streams) },
+                                maxHeight = if (audioOnly) 0 else maxHeight,
+                                onQuality = { height ->
+                                    audioOnly = height == 0
+                                    if (height > 0) {
+                                        maxHeight = height
+                                        app.playerPrefs.maxHeight = height
+                                    }
+                                    play(details, player?.currentPosition)
+                                },
+                                onBackground = {
+                                    // Keep playing with the app out of sight, without picture-in-picture.
+                                    pipAllowed = false
+                                    activity?.setPictureInPictureParams(PictureInPictureParams.Builder().setAutoEnterEnabled(false).build())
+                                    activity?.moveTaskToBack(true)
+                                },
+                                onShare = {
+                                    val send = Intent(Intent.ACTION_SEND).setType("text/plain")
+                                        .putExtra(Intent.EXTRA_SUBJECT, details.video.title)
+                                        .putExtra(Intent.EXTRA_TEXT, details.video.url)
+                                    context.startActivity(Intent.createChooser(send, null))
+                                },
+                                onOpenChannel = onOpenChannel,
+                                onOpenComments = { panel = Panel.Comments },
+                                onOpenItem = onOpenItem,
+                                onLink = onLink,
+                            )
+                            Panel.Comments -> CommentsPanel(
+                                title = stringResource(R.string.comments),
+                                list = state.comments,
+                                onClose = { panel = Panel.Details },
+                                closeIsBack = false,
+                                onOpenReplies = { panel = Panel.Replies(it) },
+                                onLink = onLink,
+                            )
+                            is Panel.Replies -> {
+                                val replies = remember(shown.comment) { state.replies(shown.comment) }
+                                if (replies != null) {
+                                    CommentsPanel(
+                                        title = stringResource(R.string.replies_title),
+                                        list = replies,
+                                        onClose = { panel = Panel.Comments },
+                                        closeIsBack = true,
+                                        onOpenReplies = {},
+                                        onLink = onLink,
+                                        replyingTo = shown.comment,
+                                    )
                                 }
-                                play(details, player?.currentPosition)
-                            },
-                            onBackground = {
-                                // Keep playing with the app out of sight, without picture-in-picture.
-                                pipAllowed = false
-                                activity?.setPictureInPictureParams(PictureInPictureParams.Builder().setAutoEnterEnabled(false).build())
-                                activity?.moveTaskToBack(true)
-                            },
-                            onShare = {
-                                val send = Intent(Intent.ACTION_SEND).setType("text/plain")
-                                    .putExtra(Intent.EXTRA_SUBJECT, details.video.title)
-                                    .putExtra(Intent.EXTRA_TEXT, details.video.url)
-                                context.startActivity(Intent.createChooser(send, null))
-                            },
-                            onOpenChannel = onOpenChannel,
-                            onOpenComments = { panel = Panel.Comments },
-                            onOpenItem = onOpenItem,
-                            onLink = onLink,
-                        )
-                        Panel.Comments -> CommentsPanel(
-                            title = stringResource(R.string.comments),
-                            list = state.comments,
-                            onClose = { panel = Panel.Details },
-                            closeIsBack = false,
-                            onOpenReplies = { panel = Panel.Replies(it) },
-                            onLink = onLink,
-                        )
-                        is Panel.Replies -> {
-                            val replies = remember(shown.comment) { state.replies(shown.comment) }
-                            if (replies != null) {
-                                CommentsPanel(
-                                    title = stringResource(R.string.replies_title),
-                                    list = replies,
-                                    onClose = { panel = Panel.Comments },
-                                    closeIsBack = true,
-                                    onOpenReplies = {},
-                                    onLink = onLink,
-                                    replyingTo = shown.comment,
-                                )
                             }
                         }
                     }
@@ -461,7 +465,10 @@ private fun Details(
                 Text(video.title, style = MaterialTheme.typography.titleLarge)
                 val line = listOfNotNull(
                     if (video.viewCount >= 0) pluralStringResource(R.plurals.views, video.viewCount.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), compactCount(video.viewCount, locale)) else null,
-                    video.uploadedText ?: date,
+                    // "1 hr. ago" from the exact time when it's known; YouTube's own wording otherwise.
+                    video.uploadedAt?.let {
+                        DateUtils.getRelativeTimeSpanString(it.toEpochMilli(), System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE).toString()
+                    } ?: video.uploadedText,
                 )
                 if (line.isNotEmpty()) {
                     Text(line.joinToString(" · "), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

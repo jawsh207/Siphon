@@ -90,6 +90,8 @@ enum class AudioKind { Original, Dubbed, Descriptive, Other }
  * One way to play a video. [height] is 0 for audio. Video-only and audio-only streams are
  * combined by the player; [isVideoOnly] marks the former. For audio, [audioKind] and
  * [audioLanguage] tell a video's own sound from dubs (null when YouTube gives one track only).
+ * [dashManifest] describes the file as a DASH stream, which is how the player fetches YouTube's
+ * separate video and audio files: in small pieces, as YouTube's servers require.
  */
 data class StreamOption(
     val url: String,
@@ -103,6 +105,7 @@ data class StreamOption(
     val label: String,
     val audioKind: AudioKind? = null,
     val audioLanguage: String? = null,
+    val dashManifest: String? = null,
 )
 
 /**
