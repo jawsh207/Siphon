@@ -241,4 +241,6 @@
     <string name="error_unavailable_title">Can\'t be watched</string>
     <string name="error_broken_title">YouTube changed something</string>
     <string name="error_broken_body">Siphon couldn\'t read YouTube\'s page. A fix usually arrives in an update within a few days.</string>
+    <string name="chapters">Chapters</string>
+    <string name="chapters_all">All chapters</string>
 </resources>

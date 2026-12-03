@@ -1,5 +1,13 @@
 package app.tube.siphon.ui.video
 
+import app.tube.siphon.extract.chapterIndexAt
+import app.tube.siphon.extract.Chapter
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.animation.Crossfade
 import android.view.ViewGroup
 import androidx.compose.animation.AnimatedVisibility
@@ -114,9 +122,9 @@ fun VideoSurface(player: Player, modifier: Modifier = Modifier) {
  * The video with the app's own controls over it. A tap shows or hides them (they hide by
  * themselves after a few seconds of playing); a double tap on the left or right half jumps back
  * or ahead 10 seconds. Shown: a button to shrink the video to the mini player (or leave full
- * screen), back 10 / play-pause / ahead 10 (a spinner while waiting for data), the time, a seek
- * bar, CC (when the video has captions), settings (quality, speed, captions, audio track) and
- * full screen. In
+ * screen), back 10 / play-pause / ahead 10 (a spinner while waiting for data), the time and the
+ * chapter playing (tap for [onOpenChapters]), a seek bar split at [chapters], CC (when the video
+ * has captions), settings (quality, speed, captions, audio track) and full screen. In
  * picture-in-picture only the picture shows.
  */
 @Composable
@@ -129,6 +137,8 @@ fun VideoPlayer(
     onToggleFullScreen: () -> Unit,
     onMinimize: () -> Unit,
     modifier: Modifier = Modifier,
+    chapters: List<Chapter> = emptyList(),
+    onOpenChapters: () -> Unit = {},
 ) {
     var visible by remember { mutableStateOf(true) }
     var touched by remember { mutableIntStateOf(0) }
@@ -196,14 +206,33 @@ fun VideoPlayer(
                     }
                 }
                 Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 12.dp)) {
-                    SeekBar(player, state) { touched++ }
+                    SeekBar(player, state, chapters) { touched++ }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             "${formatDuration(state.positionMs / 1000)} / ${formatDuration(state.durationMs / 1000)}",
                             color = Color.White,
                             style = MaterialTheme.typography.labelMedium,
-                            modifier = Modifier.weight(1f),
                         )
+                        // The chapter playing, after the time; tapping it lists them all.
+                        val chapter = chapters.getOrNull(chapterIndexAt(chapters, state.positionMs / 1000))
+                        Box(Modifier.weight(1f)) {
+                            if (chapter != null) {
+                                Row(
+                                    Modifier.clip(RoundedCornerShape(8.dp)).clickable { onOpenChapters(); touched++ }.padding(horizontal = 6.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        "· ${chapter.title}",
+                                        color = Color.White,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false),
+                                    )
+                                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, stringResource(R.string.chapters_all), tint = Color.White, modifier = Modifier.size(16.dp))
+                                }
+                            }
+                        }
                         val captions = captionTracks(state.tracks)
                         if (captions.isNotEmpty()) {
                             val on = captions.any { it.selected }
@@ -236,27 +265,56 @@ fun VideoPlayer(
     }
 }
 
-/** The seek bar: follows playback, and while dragged shows where it will jump to. */
+/**
+ * The seek bar: follows playback, and while dragged shows where it will jump to. With chapters,
+ * the track is split at each one and the chapter under the finger is named above it while dragging.
+ */
 @Composable
-private fun SeekBar(player: Player, state: PlaybackState, onTouch: () -> Unit) {
+private fun SeekBar(player: Player, state: PlaybackState, chapters: List<Chapter>, onTouch: () -> Unit) {
     var dragging by remember { mutableStateOf(false) }
     var dragValue by remember { mutableFloatStateOf(0f) }
     val duration = state.durationMs.coerceAtLeast(1)
     val value = if (dragging) dragValue else state.positionMs.toFloat() / duration
-    Slider(
-        value = value.coerceIn(0f, 1f),
-        onValueChange = {
-            dragging = true
-            dragValue = it
-            onTouch()
-        },
-        onValueChangeFinished = {
-            player.seekTo((dragValue * duration).toLong())
-            dragging = false
-        },
-        enabled = state.durationMs > 0,
-        colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color.White, inactiveTrackColor = Color.White.copy(alpha = 0.3f)),
-    )
+    val colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color.White, inactiveTrackColor = Color.White.copy(alpha = 0.3f))
+    val interaction = remember { MutableInteractionSource() }
+    val enabled = state.durationMs > 0
+    Column {
+        if (dragging && chapters.isNotEmpty()) {
+            chapters.getOrNull(chapterIndexAt(chapters, (dragValue * duration / 1000).toLong()))?.let {
+                Text(
+                    it.title,
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                )
+            }
+        }
+        Slider(
+            value = value.coerceIn(0f, 1f),
+            onValueChange = {
+                dragging = true
+                dragValue = it
+                onTouch()
+            },
+            onValueChangeFinished = {
+                player.seekTo((dragValue * duration).toLong())
+                dragging = false
+            },
+            enabled = enabled,
+            colors = colors,
+            interactionSource = interaction,
+            thumb = { SliderDefaults.Thumb(interaction, colors = colors, enabled = enabled) },
+            track = { slider ->
+                if (chapters.size > 1 && state.durationMs > 0) {
+                    ChapterTrack(chapters, state.durationMs / 1000, slider.value, Color.White, Color.White.copy(alpha = 0.3f))
+                } else {
+                    SliderDefaults.Track(slider, colors = colors, enabled = enabled)
+                }
+            },
+        )
+    }
 }
 
 /** Quality, speed and (when the video has several) audio track, as rows of chips in a sheet. */

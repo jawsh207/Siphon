@@ -150,7 +150,9 @@ internal fun StreamInfo.toDetails(): VideoDetails {
             videoOnly = videoOnlyStreams.filter { it.isUrl && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP }.map { it.toOption(videoOnly = true, durationSeconds = duration) },
             audio = audioStreams.filter { it.isUrl && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP }.map { it.toOption(duration) },
         ),
-        chapters = streamSegments.map { Chapter(it.title, it.startTimeSeconds) },
+        // YouTube's own chapters when it gives them; otherwise a timestamp list in the description.
+        chapters = streamSegments.map { Chapter(it.title, it.startTimeSeconds, it.previewUrl?.ifEmpty { null }) }
+            .ifEmpty { chaptersFromDescription(text, html, duration) },
         // The extractor asks for TTML; WebVTT is the same text in the form the player reads best.
         captions = subtitles.filter { it.isUrl }.map {
             Caption(

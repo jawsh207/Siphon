@@ -177,8 +177,16 @@ of the screen; everything else scrolls under it:
 - the description, with exact views and date, which expands when tapped. Links in it (and in
   comments) work: a time in this video jumps there (`data/Timestamps.kt`), another video or a
   channel opens in the app, anything else in the browser;
+- **Chapters**, when the video has them: a row of cards (a still, the start time and the title)
+  that keeps the one playing in view; tapping one jumps there;
 - the top comment, which opens all comments when tapped;
 - **Up next**, YouTube's related videos.
+
+Chapters come from YouTube when it gives them; otherwise, if the description has a list of times
+starting at 0:00 with at least three entries (YouTube's own rule), that list is used
+(`extract/Chapters.kt`). With chapters, the player's seek bar has a small gap at each one, names
+the chapter under your finger while you drag, and shows the chapter playing next to the time;
+tapping that name opens a sheet listing every chapter (`ui/video/Chapters.kt`).
 
 Comments open in place of the details, still under the video, with a close button; they load more
 as you scroll. Each shows its author (highlighted for the channel owner), when, its text, likes,

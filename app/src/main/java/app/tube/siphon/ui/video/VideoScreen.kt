@@ -1,5 +1,7 @@
 package app.tube.siphon.ui.video
 
+import app.tube.siphon.extract.chapterIndexAt
+import app.tube.siphon.extract.Chapter
 import androidx.compose.material3.ButtonDefaults
 import android.Manifest
 import android.app.Activity
@@ -185,6 +187,7 @@ fun VideoScreen(
     // Coming back to the video that's playing keeps its sound-only and audio track choices.
     val playingThis = player?.currentMediaItem?.takeIf { it.mediaId == url }?.nowPlaying()
     var panel by remember { mutableStateOf<Panel>(Panel.Details) }
+    var showChapters by remember { mutableStateOf(false) }
     var maxHeight by remember { mutableStateOf(app.playerPrefs.maxHeight) }
     var audioOnly by rememberSaveable { mutableStateOf(playingThis?.audioOnly ?: false) }
     var audioTrack by rememberSaveable { mutableStateOf(playingThis?.audioTrack) }
@@ -364,6 +367,8 @@ fun VideoScreen(
                         onToggleFullScreen = toggleFullScreen,
                         onMinimize = onBack,
                         modifier = Modifier.fillMaxSize(),
+                        chapters = details?.chapters.orEmpty(),
+                        onOpenChapters = { showChapters = true },
                     )
                 }
                 val error = playError
@@ -375,6 +380,15 @@ fun VideoScreen(
                 } else if (player == null || (details == null && state.error == null)) {
                     LoadingIndicator()
                 }
+            }
+            val chapters = details?.chapters.orEmpty()
+            if (showChapters && chapters.isNotEmpty()) {
+                ChaptersSheet(
+                    chapters,
+                    current = chapterIndexAt(chapters, playback.positionMs / 1000),
+                    onSeek = { player?.seekTo(it.startSeconds * 1000L) },
+                    onDismiss = { showChapters = false },
+                )
             }
             // Playing again after fresh stream addresses arrive from Try again.
             LaunchedEffect(details) {
@@ -409,6 +423,9 @@ fun VideoScreen(
                                 },
                                 onOpenChannel = onOpenChannel,
                                 onOpenComments = { panel = Panel.Comments },
+                                chapterPlaying = chapterIndexAt(details.chapters, playback.positionMs / 1000),
+                                onSeekChapter = { player?.seekTo(it.startSeconds * 1000L) },
+                                onOpenChapters = { showChapters = true },
                                 onOpenItem = onOpenItem,
                                 onLink = onLink,
                             )
@@ -465,6 +482,9 @@ private fun Details(
     onShare: () -> Unit,
     onOpenChannel: (String) -> Unit,
     onOpenComments: () -> Unit,
+    chapterPlaying: Int,
+    onSeekChapter: (Chapter) -> Unit,
+    onOpenChapters: () -> Unit,
     onOpenItem: (ListItem) -> Unit,
     onLink: (String) -> Unit,
 ) {
@@ -567,6 +587,9 @@ private fun Details(
                     }
                 }
             }
+        }
+        if (details.chapters.size > 1) {
+            item(key = "chapters") { ChaptersCard(details.chapters, chapterPlaying, onSeekChapter, onOpenChapters) }
         }
         item(key = "comments") { CommentsCard(state, onOpenComments, onLink) }
         val related = details.related

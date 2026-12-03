@@ -36,6 +36,10 @@ Early. Done so far:
   (dislikes estimated by Return YouTube Dislike), date, channel with Subscribe, description,
   comments and Up next scroll under it. Comments and replies open in place of the details.
   Timestamps in descriptions and comments jump the video; YouTube links open in the app.
+- **Chapters:** the seek bar is split at each chapter and names the one under your finger
+  while dragging; the chapter playing shows next to the time. A row of chapter cards sits under
+  the description, and tapping the chapter name lists them all. YouTube's chapters are used
+  when it gives them, otherwise a timestamp list in the description (from 0:00, three or more).
 - **Player:** the app's own controls (double-tap to skip 10 seconds) with a settings sheet for
   quality (and audio only), speed and audio track; autoplay of Up next; resume where you left off; a mini player
   that keeps the video going while you browse; captions (CC); background play with notification and
@@ -48,7 +52,7 @@ Early. Done so far:
   the mini player springs in and out, and buttons change shape when pressed.
 - Builds, releases and keeping up with YouTube's changes, all in GitHub Actions (below).
 
-Next: chapters on the video page and notifications for new uploads.
+Next: notifications for new uploads.
 
 ## Building
 
