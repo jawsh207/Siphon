@@ -157,6 +157,15 @@ jobs:
           if ./gradlew :app:testDebugUnitTest ":app:assemble${VARIANT^}" --console=plain 2>&1 | tee build.log; then
             exit 0
           fi
+          # Maven Central sometimes turns GitHub's machines away for a minute (HTTP 429) while
+          # downloading libraries; that isn't a real failure, so wait and try once more.
+          if grep -q 'status code 429' build.log; then
+            echo "Maven Central asked to slow down; trying again in 90 seconds."
+            sleep 90
+            if ./gradlew :app:testDebugUnitTest ":app:assemble${VARIANT^}" --console=plain 2>&1 | tee build.log; then
+              exit 0
+            fi
+          fi
           grep -E ' > .* FAILED$' build.log | head -20 | while IFS= read -r line; do
             echo "::error title=Test failed::${line}"
           done
