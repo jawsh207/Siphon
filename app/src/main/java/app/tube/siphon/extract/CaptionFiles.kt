@@ -14,7 +14,6 @@ import android.net.http.HttpEngine
 import android.content.Context
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
@@ -55,37 +54,46 @@ sealed interface CaptionFetch {
  * browser's, judging by how the secure connection is opened rather than by any header. So the
  * request goes through Android's own copy of Chrome's network stack (HttpEngine, part of Android
  * since 14), which opens connections the way Chrome does, with a Chrome user agent to match; the
- * app's usual client (OkHttp) is used only if that isn't available. A 429 is still tried again
- * twice, after 2 and then 5 seconds. The answer says plainly what happened, so the player can
- * tell the user why nothing shows.
+ * app's usual client (OkHttp) is used only if that isn't available. When the caption server still
+ * refuses, the same captions come from YouTube's transcript service ([TranscriptSource]). The
+ * answer says plainly what happened, so the player can tell the user why nothing shows.
  */
 class CaptionSource(private val context: Context, private val client: OkHttpClient) {
+    private val transcripts = TranscriptSource(client)
     private val engine: HttpEngine? by lazy { runCatching { HttpEngine.Builder(context).build() }.getOrNull() }
     private val executor = Executors.newSingleThreadExecutor()
 
-    /** The captions at [url]. */
-    suspend fun fetch(url: String): CaptionFetch = withContext(Dispatchers.IO) {
-        var result: CaptionFetch = CaptionFetch.Failed(0)
-        for (wait in listOf(0L, 2_000L, 5_000L)) {
-            delay(wait)
-            result = try {
-                val (code, body) = engine?.let { get(it, url) } ?: getWithOkHttp(url)
-                if (code !in 200..299) {
-                    CaptionFetch.Failed(code)
-                } else {
-                    val cues = parseJson3(body)
-                    when {
-                        cues.isNotEmpty() -> CaptionFetch.Loaded(cues)
-                        needsToken(url) -> CaptionFetch.NeedsToken
-                        else -> CaptionFetch.Empty
-                    }
+    /**
+     * [caption]'s captions: from the caption server, and if it won't give them (it often answers
+     * apps "too many requests" or nothing at all, wanting a token only YouTube's website can
+     * make), from YouTube's transcript service instead. If both fail, the caption server's
+     * answer is what's reported.
+     */
+    suspend fun fetch(caption: Caption): CaptionFetch {
+        val direct = fetchDirect(caption.url)
+        if (direct is CaptionFetch.Loaded) return direct
+        val videoId = Regex("""[?&]v=([^&]+)""").find(caption.url)?.groupValues?.get(1) ?: return direct
+        val fromTranscript = transcripts.fetch(videoId, caption)
+        return if (fromTranscript is CaptionFetch.Loaded) fromTranscript else direct
+    }
+
+    /** The captions at [url], from the caption server. */
+    private suspend fun fetchDirect(url: String): CaptionFetch = withContext(Dispatchers.IO) {
+        try {
+            val (code, body) = engine?.let { get(it, url) } ?: getWithOkHttp(url)
+            if (code !in 200..299) {
+                CaptionFetch.Failed(code)
+            } else {
+                val cues = parseJson3(body)
+                when {
+                    cues.isNotEmpty() -> CaptionFetch.Loaded(cues)
+                    needsToken(url) -> CaptionFetch.NeedsToken
+                    else -> CaptionFetch.Empty
                 }
-            } catch (_: IOException) {
-                CaptionFetch.Failed(0)
             }
-            if (result !is CaptionFetch.Failed || result.code != 429) break
+        } catch (_: IOException) {
+            CaptionFetch.Failed(0)
         }
-        result
     }
 
     /** GETs [url] through HttpEngine: the status code and the body as text. */

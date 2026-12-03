@@ -76,7 +76,7 @@ class CaptionsState internal constructor(
         if (track == null) return
         loaded[track.url]?.let { result = it; return }
         job = scope.launch {
-            val fetched = source.fetch(track.url)
+            val fetched = source.fetch(track)
             if (fetched is CaptionFetch.Loaded) loaded[track.url] = fetched
             if (selected == track) result = fetched
         }
