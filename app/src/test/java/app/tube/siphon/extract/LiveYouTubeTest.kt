@@ -19,9 +19,10 @@ import org.junit.Test
  * update, and nightly; a failure there means YouTube has changed something.
  *
  * YouTube asks servers in data centres (such as GitHub's) to "sign in to confirm you're not a
- * bot" before it gives out a video's streams, whichever extractor is used. That's not a breakage
- * the app can fix, so checks that hit it are skipped (reported as "couldn't check") rather than
- * failed. On a machine with a home connection they run in full.
+ * bot" before it gives out a video's streams, whichever extractor is used, and now and then
+ * answers them with a web page instead of data. Neither is a breakage the app can fix, so the
+ * video and comment checks are skipped (reported as "couldn't check") rather than failed when it
+ * happens. On a machine with a home connection they run in full.
  */
 class LiveYouTubeTest {
     /** Sets up the source once for all the checks. */
@@ -92,7 +93,7 @@ class LiveYouTubeTest {
     }
 
     @Test fun comments() = runBlocking {
-        val comments = source.comments(VIDEO)
+        val comments = unlessBlocked { source.comments(VIDEO) }
         assertTrue("no comments", comments.items.isNotEmpty())
     }
 

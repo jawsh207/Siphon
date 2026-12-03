@@ -97,9 +97,12 @@ Automatic releases say "Automatic release." at the top of their notes.
 ### Where the live tests run
 
 YouTube asks machines in data centres, GitHub's included, to "sign in to confirm you're not a
-bot" before it gives out a video's streams. On GitHub's machines the playback check is therefore
-skipped and reported as "Playback not checked"; search, channels, the feed and comments are still
-checked. That means a YouTube change that only breaks playback isn't caught there.
+bot" before it gives out a video's streams, and now and then answers them with a web page
+instead of data. On GitHub's machines the playback check is therefore skipped (and the comments
+check, when YouTube turns it away too), reported as "Not checked"; search, suggestions, channels
+and the feed are still checked. That means a YouTube change that only breaks playback isn't
+caught there. The app itself shows the same kind of refusal as "YouTube is blocking requests",
+not as YouTube having changed.
 
 To check playback too, run the live tests on a machine with a home connection (any always-on
 Linux or Mac computer): add it as a self-hosted runner (Settings → Actions → Runners → New

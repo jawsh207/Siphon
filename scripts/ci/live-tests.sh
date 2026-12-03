@@ -13,8 +13,14 @@ RESULTS=app/build/test-results/testDebugUnitTest/TEST-app.tube.siphon.extract.Li
 report() {
   local checked=true
   if [ -f "$RESULTS" ] && grep -q 'BLOCKED:' "$RESULTS"; then
-    checked=false
-    echo "::warning title=Playback not checked::YouTube asked this machine to sign in before giving out video streams (it does this to data centres), so playback wasn't tested. Run the live tests on a self-hosted runner at home to check it (see CONTRIBUTING.md)."
+    # Which checks YouTube refused, by test name.
+    local skipped
+    skipped=$(python3 -c "
+import sys, xml.etree.ElementTree as ET
+names=[c.get('name') for c in ET.parse(sys.argv[1]).getroot().iter('testcase') if any('BLOCKED:' in (s.get('message') or '') for s in c.iter('skipped'))]
+print(', '.join(names))" "$RESULTS")
+    if echo "$skipped" | grep -q videoStreamsDownload; then checked=false; fi
+    echo "::warning title=Not checked: ${skipped}::YouTube turned this machine away for these checks (it does this to data centres), so they weren't tested. Run the live tests on a self-hosted runner at home to check them (see CONTRIBUTING.md)."
   fi
   [ -n "${GITHUB_OUTPUT:-}" ] && echo "playback_checked=$checked" >> "$GITHUB_OUTPUT"
   if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then

@@ -20,6 +20,7 @@ import org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException
 import org.schabi.newpipe.extractor.exceptions.ExtractionException
 import org.schabi.newpipe.extractor.exceptions.GeographicRestrictionException
 import org.schabi.newpipe.extractor.exceptions.PaidContentException
+import org.schabi.newpipe.extractor.exceptions.ParsingException
 import org.schabi.newpipe.extractor.exceptions.PrivateContentException
 import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
 import org.schabi.newpipe.extractor.exceptions.SignInConfirmNotBotException
@@ -154,6 +155,11 @@ class NewPipeSource private constructor(private val youtube: StreamingService) :
                 throw SourceException.Blocked(e)
             } catch (e: ContentNotAvailableException) {
                 throw SourceException.Unavailable(unavailableReason(e), e)
+            } catch (e: ParsingException) {
+                // YouTube answering a data request with a web page (its consent or "unusual
+                // traffic" page) is it turning this connection away, not a change to its pages.
+                if (e.message?.contains("Got HTML document") == true) throw SourceException.Blocked(e)
+                throw SourceException.Broken(e)
             } catch (e: IOException) {
                 throw SourceException.Offline(e)
             } catch (e: ExtractionException) {
