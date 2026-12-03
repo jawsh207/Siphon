@@ -42,9 +42,13 @@ Early. Done so far:
   lock-screen controls; picture-in-picture when leaving the app; full screen sideways.
 - The database: subscriptions, feed, watch history with resume positions, playlists and past
   searches.
+- **Motion:** screens slide and fade on springs (a video's page rises from below), tabs fade
+  through, the back gesture shrinks the screen as you drag (predictive back), titles on
+  Settings and playlists start large and shrink as you scroll, list rows slide when they move,
+  the mini player springs in and out, and buttons change shape when pressed.
 - Builds, releases and keeping up with YouTube's changes, all in GitHub Actions (below).
 
-Next: animation polish.
+Next: chapters on the video page and notifications for new uploads.
 
 ## Building
 

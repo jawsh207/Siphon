@@ -104,7 +104,7 @@ private fun Watched(history: HistoryDao, keepingHistory: Boolean, onOpen: (Strin
         groups.forEach { (section, items) ->
             item(key = "section:${section.name}") { SectionHeader(stringResource(sectionLabel(section))) }
             items(items, key = { it.videoId }) { entry ->
-                HistoryRow(entry, onClick = { onOpen(entry.url) }, onRemove = { scope.launch { history.delete(entry.videoId) } })
+                HistoryRow(entry, onClick = { onOpen(entry.url) }, onRemove = { scope.launch { history.delete(entry.videoId) } }, Modifier.animateItem())
             }
         }
     }
@@ -136,7 +136,7 @@ private fun PlaylistList(playlists: Playlists, onOpen: (Long) -> Unit) {
         }
         items(list, key = { it.id }) { playlist ->
             Row(
-                Modifier.fillMaxWidth().clickable { onOpen(playlist.id) }.padding(horizontal = 16.dp, vertical = 8.dp),
+                Modifier.animateItem().fillMaxWidth().clickable { onOpen(playlist.id) }.padding(horizontal = 16.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -164,9 +164,9 @@ private fun PlaylistList(playlists: Playlists, onOpen: (Long) -> Unit) {
 
 /** One watched video: thumbnail with length and how far it got, title, channel, and remove. */
 @Composable
-private fun HistoryRow(entry: WatchEntry, onClick: () -> Unit, onRemove: () -> Unit) {
+private fun HistoryRow(entry: WatchEntry, onClick: () -> Unit, onRemove: () -> Unit, modifier: Modifier = Modifier) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = 16.dp, top = 8.dp, bottom = 8.dp),
+        modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = 16.dp, top = 8.dp, bottom = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.Top,
     ) {

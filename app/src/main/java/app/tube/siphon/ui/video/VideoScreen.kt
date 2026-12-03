@@ -1,5 +1,6 @@
 package app.tube.siphon.ui.video
 
+import androidx.compose.material3.ButtonDefaults
 import android.Manifest
 import android.app.Activity
 import android.app.PictureInPictureParams
@@ -602,14 +603,14 @@ private fun ChannelLine(details: VideoDetails, subscriptions: Subscriptions, onO
         }
         if (channelId != null && channelUrl != null) {
             if (subscribed) {
-                FilledTonalButton(onClick = {
+                FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = {
                     scope.launch {
                         val removed = subscriptions.unsubscribe(channelId) ?: return@launch
                         messenger.show(unsubscribedText, undo) { scope.launch { subscriptions.restore(removed) } }
                     }
                 }) { Text(stringResource(R.string.subscribed)) }
             } else {
-                Button(onClick = {
+                Button(shapes = ButtonDefaults.shapes(), onClick = {
                     scope.launch { subscriptions.subscribe(channelId, channelUrl, video.channelName, details.channelAvatarUrl) }
                 }) { Text(stringResource(R.string.subscribe)) }
             }

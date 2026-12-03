@@ -100,6 +100,7 @@ fun SubscriptionsTab(
                     onClick = { onOpen(sub) },
                     shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.surfaceBright,
+                    modifier = Modifier.animateItem(),
                 ) {
                     Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Avatar(sub.avatarUrl, sub.name, Modifier.size(64.dp))
@@ -128,7 +129,7 @@ fun SubscriptionsTab(
                 onClick = { onOpen(sub) },
                 shape = segmentShape(index, list.size),
                 color = MaterialTheme.colorScheme.surfaceBright,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.animateItem().fillMaxWidth(),
             ) {
                 Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Avatar(sub.avatarUrl, sub.name, Modifier.size(40.dp))

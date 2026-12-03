@@ -48,6 +48,15 @@ The look (wallpaper colours, Google Sans Flex, page and card colours) is in `ui/
 and the bottom bar in `ui/components/BottomBar.kt`, both the same as in Gallery, Contacts and
 Dialtone.
 
+Moving between screens is animated in `ui/SiphonApp.kt`: a new screen slides in from the side
+(a video's page rises from below) and the closed one goes back the way it came, on springs, and
+the tabs fade through one another. Android's back gesture shrinks the current screen as it's
+dragged and closes it when let go; letting go early puts it back. Settings and both kinds of
+playlist page have a large title that shrinks into the top bar as the list scrolls up. Rows in
+the feed, History, Subs and playlists slide to their new places when the list changes, the mini
+player (`ui/video/MiniPlayer.kt`) springs up when something starts and drops away when it's
+closed, and Subscribe, Play all, Shuffle and play/pause change shape while pressed.
+
 ### Tabs
 
 Along the bottom: **Home**, **Feed**, **Shorts**, **Subs** (subscriptions) and **History**. The

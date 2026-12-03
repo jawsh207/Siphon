@@ -1,5 +1,6 @@
 package app.tube.siphon.ui.video
 
+import androidx.compose.animation.Crossfade
 import android.view.ViewGroup
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -176,13 +177,17 @@ fun VideoPlayer(
                                     touched++
                                 },
                                 colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color.White.copy(alpha = 0.2f), contentColor = Color.White),
+                                // Squares up while pressed, and the play and pause icons cross-fade.
+                                shapes = IconButtonDefaults.shapes(),
                                 modifier = Modifier.size(64.dp),
                             ) {
-                                Icon(
-                                    if (state.playWhenReady) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                    stringResource(if (state.playWhenReady) R.string.pause else R.string.play),
-                                    modifier = Modifier.size(36.dp),
-                                )
+                                Crossfade(state.playWhenReady, label = "playPause") { playing ->
+                                    Icon(
+                                        if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                        stringResource(if (playing) R.string.pause else R.string.play),
+                                        modifier = Modifier.size(36.dp),
+                                    )
+                                }
                             }
                         }
                     }

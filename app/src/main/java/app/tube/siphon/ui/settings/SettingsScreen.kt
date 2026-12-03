@@ -1,5 +1,8 @@
 package app.tube.siphon.ui.settings
 
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -110,16 +113,21 @@ fun SettingsScreen(app: SiphonApplication, files: SubscriptionFiles, onBack: () 
         if (hours == 0) stringResource(R.string.settings_refresh_off) else androidx.compose.ui.res.pluralStringResource(R.plurals.settings_refresh_every, hours, hours)
     }
 
+    // "Settings" starts large and shrinks into the bar as the list scrolls up. The bar stays in the
+    // background colour, so the list scrolls behind it without a tint change.
+    val collapse = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
+        modifier = Modifier.nestedScroll(collapse.nestedScrollConnection),
         topBar = {
-            // Opaque in the background colour (status bar included), so the list scrolls behind it.
-            Row(
-                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).statusBarsPadding().height(64.dp).padding(horizontal = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back)) }
-                Text(stringResource(R.string.settings), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 8.dp))
-            }
+            LargeFlexibleTopAppBar(
+                title = { Text(stringResource(R.string.settings)) },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back)) } },
+                scrollBehavior = collapse,
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    scrolledContainerColor = MaterialTheme.colorScheme.background,
+                ),
+            )
         },
     ) { padding ->
         val row = Modifier.padding(horizontal = 16.dp)

@@ -155,7 +155,7 @@ fun FeedTab(
                 groups.forEach { (section, items) ->
                     item(key = "section:${section.name}") { SectionHeader(stringResource(sectionLabel(section))) }
                     items(items, key = { it.videoId }) { video ->
-                        FeedCard(video, isNew = video.firstSeenAt > seenBefore && seenBefore > 0, now = now, onClick = { onOpen(video) })
+                        FeedCard(video, isNew = video.firstSeenAt > seenBefore && seenBefore > 0, now = now, onClick = { onOpen(video) }, modifier = Modifier.animateItem())
                     }
                 }
             }
@@ -169,9 +169,9 @@ fun FeedTab(
  * looked at.
  */
 @Composable
-private fun FeedCard(video: FeedVideo, isNew: Boolean, now: Long, onClick: () -> Unit) {
+private fun FeedCard(video: FeedVideo, isNew: Boolean, now: Long, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val age = DateUtils.getRelativeTimeSpanString(video.uploadedAt, now, DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE)
-    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp)) {
+    Column(modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp)) {
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
             Thumbnail(video.thumbnailUrl)
             val badge = when {

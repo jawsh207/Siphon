@@ -1,5 +1,21 @@
 package app.tube.siphon.ui.video
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import app.tube.siphon.player.NowPlaying
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -34,13 +50,32 @@ import app.tube.siphon.player.nowPlaying
 /**
  * The video that's playing, shrunk to a bar so the rest of the app can be used: the moving
  * picture, title and channel, play/pause (a spinner while waiting for data) and close, with a
- * thin progress line. Tapping it opens the video's page again; close stops playback. Shows
- * nothing when nothing is loaded.
+ * thin progress line. Tapping it opens the video's page again; close stops playback. It springs
+ * up from the bottom when something starts and drops away when playback is closed, still showing
+ * the last video on the way out.
  */
 @Composable
 fun MiniPlayer(player: Player?, state: PlaybackState, onOpen: (String) -> Unit, modifier: Modifier = Modifier) {
-    val now = state.item?.nowPlaying() ?: return
-    if (player == null) return
+    val current = state.item?.nowPlaying()?.takeIf { player != null }
+    var last by remember { mutableStateOf(current) }
+    if (current != null) last = current
+    AnimatedVisibility(
+        visible = current != null,
+        enter = slideInVertically(spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow)) { it } +
+            expandVertically(spring(stiffness = Spring.StiffnessMediumLow), expandFrom = Alignment.Top) + fadeIn(),
+        exit = slideOutVertically(spring(stiffness = Spring.StiffnessMedium)) { it } +
+            shrinkVertically(spring(stiffness = Spring.StiffnessMedium)) + fadeOut(),
+        modifier = modifier,
+    ) {
+        val now = last ?: return@AnimatedVisibility
+        if (player != null) MiniPlayerBar(player, state, now, onOpen)
+    }
+}
+
+/** The bar itself, for [now]. */
+@Composable
+private fun MiniPlayerBar(player: Player, state: PlaybackState, now: NowPlaying, onOpen: (String) -> Unit) {
+    val modifier = Modifier
     Surface(
         onClick = { onOpen(now.url) },
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -67,11 +102,13 @@ fun MiniPlayer(player: Player?, state: PlaybackState, onOpen: (String) -> Unit, 
                 if (state.isBuffering && state.playWhenReady) {
                     LoadingIndicator(Modifier.size(48.dp))
                 } else {
-                    IconButton(onClick = { if (state.playWhenReady) player.pause() else player.play() }) {
-                        Icon(
-                            if (state.playWhenReady) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                            stringResource(if (state.playWhenReady) R.string.pause else R.string.play),
-                        )
+                    IconButton(onClick = { if (state.playWhenReady) player.pause() else player.play() }, shapes = IconButtonDefaults.shapes()) {
+                        Crossfade(state.playWhenReady, label = "playPause") { playing ->
+                            Icon(
+                                if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                stringResource(if (playing) R.string.pause else R.string.play),
+                            )
+                        }
                     }
                 }
                 IconButton(onClick = {

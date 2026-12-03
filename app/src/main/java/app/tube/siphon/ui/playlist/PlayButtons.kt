@@ -1,5 +1,6 @@
 package app.tube.siphon.ui.playlist
 
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,11 +25,11 @@ import app.tube.siphon.player.QueuedVideo
 @Composable
 fun PlayButtons(enabled: Boolean, onPlay: () -> Unit, onShuffle: () -> Unit, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button(onClick = onPlay, enabled = enabled, modifier = Modifier.weight(1f)) {
+        Button(onClick = onPlay, enabled = enabled, shapes = ButtonDefaults.shapes(), modifier = Modifier.weight(1f)) {
             Icon(Icons.Rounded.PlayArrow, null)
             Text(stringResource(R.string.play_all), Modifier.padding(start = 8.dp))
         }
-        FilledTonalButton(onClick = onShuffle, enabled = enabled, modifier = Modifier.weight(1f)) {
+        FilledTonalButton(onClick = onShuffle, enabled = enabled, shapes = ButtonDefaults.shapes(), modifier = Modifier.weight(1f)) {
             Icon(Icons.Rounded.Shuffle, null)
             Text(stringResource(R.string.shuffle), Modifier.padding(start = 8.dp))
         }

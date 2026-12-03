@@ -1,5 +1,7 @@
 package app.tube.siphon.ui.playlist
 
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,7 +24,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -120,12 +121,19 @@ fun PlaylistScreen(url: String, app: SiphonApplication, onBack: () -> Unit, onOp
             .collect { last -> if (state.page != null && last >= state.videos.size - 4 && state.error == null) state.load() }
     }
     val page = state.page
+    // The name starts large and shrinks into the bar as the list scrolls up.
+    val collapse = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
+        modifier = Modifier.nestedScroll(collapse.nestedScrollConnection),
         topBar = {
-            TopAppBar(
+            LargeFlexibleTopAppBar(
                 title = { Text(page?.name.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                scrollBehavior = collapse,
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back)) } },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    scrolledContainerColor = MaterialTheme.colorScheme.background,
+                ),
             )
         },
     ) { padding ->
@@ -154,7 +162,7 @@ fun PlaylistScreen(url: String, app: SiphonApplication, onBack: () -> Unit, onOp
                         onShuffle = { playThrough(app, page.name, queued, shuffle = true, openVideo = onOpenVideo) },
                     )
                 }
-                items(state.videos, key = { it.url }) { video -> VideoRow(video, onClick = { onOpenVideo(video.url) }) }
+                items(state.videos, key = { it.url }) { video -> VideoRow(video, onClick = { onOpenVideo(video.url) }, modifier = Modifier.animateItem()) }
                 if (state.loading) item(key = "more") { Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { LoadingIndicator() } }
             }
         }

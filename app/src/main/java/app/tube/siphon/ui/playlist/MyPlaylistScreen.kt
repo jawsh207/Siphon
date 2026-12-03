@@ -1,5 +1,7 @@
 package app.tube.siphon.ui.playlist
 
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,7 +28,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -70,10 +71,14 @@ fun MyPlaylistScreen(id: Long, app: SiphonApplication, onBack: () -> Unit, onOpe
     LaunchedEffect(deleted) { if (deleted) onBack() }
     val name = playlist?.name.orEmpty()
 
+    // The name starts large and shrinks into the bar as the list scrolls up.
+    val collapse = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
+        modifier = Modifier.nestedScroll(collapse.nestedScrollConnection),
         topBar = {
-            TopAppBar(
+            LargeFlexibleTopAppBar(
                 title = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                scrollBehavior = collapse,
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back)) } },
                 actions = {
                     Box {
@@ -84,7 +89,10 @@ fun MyPlaylistScreen(id: Long, app: SiphonApplication, onBack: () -> Unit, onOpe
                         }
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    scrolledContainerColor = MaterialTheme.colorScheme.background,
+                ),
             )
         },
     ) { padding ->
@@ -117,6 +125,8 @@ fun MyPlaylistScreen(id: Long, app: SiphonApplication, onBack: () -> Unit, onOpe
                     onDown = if (index < videos.lastIndex) ({ move(index + 1) }) else null,
                     onBottom = if (index < videos.lastIndex) ({ move(videos.lastIndex) }) else null,
                     onRemove = { scope.launch { playlists.removeRow(id, row.id) } },
+                    // Moving a video slides it to its new place, and the rest make room.
+                    modifier = Modifier.animateItem(),
                 )
             }
         }
@@ -154,10 +164,11 @@ private fun PlaylistRow(
     onDown: (() -> Unit)?,
     onBottom: (() -> Unit)?,
     onRemove: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     var menu by remember { mutableStateOf(false) }
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+        modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.Top,
     ) {
