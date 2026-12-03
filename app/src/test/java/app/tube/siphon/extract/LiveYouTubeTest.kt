@@ -119,11 +119,17 @@ class LiveYouTubeTest {
             // Say what YouTube answered, to see what it wants.
             val client = NewPipeSource.httpClient(Files.createTempDirectory("siphon-transcript2").toFile())
             val version = org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper.getClientVersion()
-            val body = """{"context":{"client":{"clientName":"WEB","clientVersion":"$version","hl":"en"}},"params":"${transcriptParams("jNQXAC9IVRw", "en", true)}"}"""
-            val reply = client.newCall(
-                Request.Builder().url("https://www.youtube.com/youtubei/v1/get_transcript?prettyPrint=false")
-                    .post(body.toRequestBody("application/json".toMediaType())).build(),
-            ).execute().use { "${it.code} ${it.body.string().take(600)}" }
+            fun ask(params: String): String {
+                val body = """{"context":{"client":{"clientName":"WEB","clientVersion":"$version","hl":"en"}},"params":"$params"}"""
+                return client.newCall(
+                    Request.Builder().url("https://www.youtube.com/youtubei/v1/get_transcript?prettyPrint=false")
+                        .header("X-YouTube-Client-Name", "1").header("X-YouTube-Client-Version", version)
+                        .post(body.toRequestBody("application/json".toMediaType())).build(),
+                ).execute().use { "${it.code} ${it.body.string().replace(Regex("\\s+"), " ").take(300)}" }
+            }
+            val url = transcriptParams("jNQXAC9IVRw", "en", true)
+            val standard = java.util.Base64.getEncoder().encodeToString(java.util.Base64.getUrlDecoder().decode(url))
+            val reply = "url-safe: ${ask(url)} || standard: ${ask(standard)} || escaped: ${ask(java.net.URLEncoder.encode(url, "UTF-8"))}"
             throw AssertionError("no transcript: $results; version $version; answer: $reply")
         }
     }
