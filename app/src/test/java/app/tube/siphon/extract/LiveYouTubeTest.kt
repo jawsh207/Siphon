@@ -119,17 +119,21 @@ class LiveYouTubeTest {
             // Say what YouTube answered, to see what it wants.
             val client = NewPipeSource.httpClient(Files.createTempDirectory("siphon-transcript2").toFile())
             val version = org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper.getClientVersion()
-            fun ask(params: String): String {
-                val body = """{"context":{"client":{"clientName":"WEB","clientVersion":"$version","hl":"en"}},"params":"$params"}"""
-                return client.newCall(
-                    Request.Builder().url("https://www.youtube.com/youtubei/v1/get_transcript?prettyPrint=false")
-                        .header("X-YouTube-Client-Name", "1").header("X-YouTube-Client-Version", version)
-                        .post(body.toRequestBody("application/json".toMediaType())).build(),
-                ).execute().use { "${it.code} ${it.body.string().replace(Regex("\\s+"), " ").take(300)}" }
-            }
-            val url = transcriptParams("jNQXAC9IVRw", "en", true)
-            val standard = java.util.Base64.getEncoder().encodeToString(java.util.Base64.getUrlDecoder().decode(url))
-            val reply = "url-safe: ${ask(url)} || standard: ${ask(standard)} || escaped: ${ask(java.net.URLEncoder.encode(url, "UTF-8"))}"
+            fun post(endpoint: String, body: String, visitor: String?): String = client.newCall(
+                Request.Builder().url("https://www.youtube.com/youtubei/v1/$endpoint?prettyPrint=false")
+                    .header("X-YouTube-Client-Name", "1").header("X-YouTube-Client-Version", version)
+                    .header("Origin", "https://www.youtube.com")
+                    .apply { if (visitor != null) header("X-Goog-Visitor-Id", visitor) }
+                    .post(body.toRequestBody("application/json".toMediaType())).build(),
+            ).execute().use { "${it.code} ${it.body.string().replace(Regex("\\s+"), " ")}" }
+            fun context(visitor: String?) = """{"client":{"clientName":"WEB","clientVersion":"$version","hl":"en","gl":"US"${if (visitor != null) ",\"visitorData\":\"$visitor\"" else ""}}}"""
+            val visitor = Regex("\"visitorData\": ?\"([^\"]+)\"").find(post("visitor_id", """{"context":${context(null)}}""", null))?.groupValues?.get(1)
+            val panelParams = java.util.Base64.getEncoder().encodeToString(
+                byteArrayOf(0xaa.toByte(), 0x09, 0x0f, 0x0a, 0x0b) + "jNQXAC9IVRw".toByteArray() + byteArrayOf(0x18, 0x01),
+            )
+            fun panel(v: String?) = post("get_panel", """{"context":${context(v)},"panelId":"PAmodern_transcript_view","params":"$panelParams"}""", v).take(400)
+            fun transcript(v: String?) = post("get_transcript", """{"context":${context(v)},"params":"${transcriptParams("jNQXAC9IVRw", "en", false)}"}""", v).take(200)
+            val reply = "visitor=${visitor?.take(12)} || panel: ${panel(null)} || panel+visitor: ${panel(visitor)} || transcript+visitor: ${transcript(visitor)}"
             throw AssertionError("no transcript: $results; version $version; answer: $reply")
         }
     }
