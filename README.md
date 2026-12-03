@@ -44,8 +44,7 @@ Early. Done so far:
   searches.
 - Builds, releases and keeping up with YouTube's changes, all in GitHub Actions (below).
 
-Next: playlists (YouTube's and your own), then animation
-polish.
+Next: animation polish.
 
 ## Building
 

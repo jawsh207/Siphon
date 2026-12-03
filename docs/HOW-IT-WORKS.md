@@ -32,7 +32,7 @@ its scroll position and typed text.
 | Shorts tab | Shorts from subscribed channels as a grid (shown when Shorts aren't in the feed) | `ui/shorts/ShortsTab.kt` |
 | Shorts viewer | Full-screen Shorts, swiping up and down | `ui/shorts/ShortsViewer.kt` |
 | Subs tab | Subscribed channels as a list or grid | `ui/subscriptions/SubscriptionsTab.kt` |
-| History tab | (Watched and Playlists) Watched videos by day, with how far each got | `ui/history/HistoryTab.kt` |
+| History tab | Watched videos by day, with how far each got; your playlists under Playlists | `ui/history/HistoryTab.kt` |
 | Search | Typing with suggestions, then results with filters | `ui/search/SearchScreen.kt`, `ui/search/SearchState.kt` |
 | Channel | A channel's header, Subscribe button and tabs | `ui/channel/ChannelScreen.kt`, `ui/channel/ChannelState.kt` |
 | Video | The player, pinned at the top, with details, comments and Up next under it | `ui/video/VideoScreen.kt`, `ui/video/VideoState.kt`, `ui/video/Comments.kt`, `ui/video/PlayerControls.kt` |
