@@ -124,6 +124,14 @@ dependencies {
     // Refreshing the subscription feed in the background.
     implementation(libs.androidx.work.runtime)
 
+    // Playing videos: ExoPlayer, HLS for live streams, a media session for the notification,
+    // lock screen and background play, the player view, and fetching over the app's OkHttp.
+    implementation(libs.androidx.media3.exoplayer)
+    implementation(libs.androidx.media3.exoplayer.hls)
+    implementation(libs.androidx.media3.session)
+    implementation(libs.androidx.media3.ui)
+    implementation(libs.androidx.media3.datasource.okhttp)
+
     // Reading YouTube's pages: the extractor parses them, OkHttp fetches them.
     if (extractorCommit != null) {
         implementation("com.github.teamnewpipe:NewPipeExtractor:$extractorCommit")

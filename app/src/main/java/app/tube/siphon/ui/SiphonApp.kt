@@ -55,6 +55,10 @@ import app.tube.siphon.data.FeedVideo
 import app.tube.siphon.ui.feed.FeedTab
 import app.tube.siphon.extract.ChannelSummary
 import app.tube.siphon.extract.ListItem
+import app.tube.siphon.extract.Video
+import app.tube.siphon.player.LocalPlayer
+import app.tube.siphon.player.rememberPlayer
+import app.tube.siphon.ui.video.VideoScreen
 import androidx.compose.runtime.CompositionLocalProvider
 
 /** The three tabs along the bottom, each with its outlined and filled (selected) icon. */
@@ -86,15 +90,18 @@ fun SiphonApp() {
     }
     BackHandler(enabled = stack.size > 1, onBack = back)
     val notYet = stringResource(R.string.not_yet)
-    // Channels open their page; video and playlist pages are later build steps.
+    // Videos and channels open their page; playlist pages are a later build step.
     val openItem: (ListItem) -> Unit = { item ->
         when (item) {
             is ChannelSummary -> open(Screen.Channel(item.url))
+            is Video -> open(Screen.Video(item.url))
             else -> messenger.show(notYet)
         }
     }
+    // One connection to the playback service for the whole app.
+    val player = rememberPlayer()
 
-    CompositionLocalProvider(LocalMessenger provides messenger) {
+    CompositionLocalProvider(LocalMessenger provides messenger, LocalPlayer provides player) {
         Box(Modifier.fillMaxSize()) {
             saved.SaveableStateProvider(stack.lastIndex) {
                 when (val screen = stack.last()) {
@@ -102,13 +109,21 @@ fun SiphonApp() {
                         app = app,
                         onSearch = { open(Screen.Search) },
                         onOpenChannel = { open(Screen.Channel(it)) },
-                        onOpenVideo = { messenger.show(notYet) },
+                        onOpenVideo = { open(Screen.Video(it.url)) },
                     )
                     Screen.Search -> SearchScreen(
                         source = app.source,
                         history = app.database.searches(),
                         onBack = back,
                         onOpen = openItem,
+                    )
+                    is Screen.Video -> VideoScreen(
+                        url = screen.url,
+                        app = app,
+                        onBack = back,
+                        onOpenItem = openItem,
+                        onOpenChannel = { open(Screen.Channel(it)) },
+                        onOpenVideo = { open(Screen.Video(it)) },
                     )
                     is Screen.Channel -> ChannelScreen(
                         url = screen.url,

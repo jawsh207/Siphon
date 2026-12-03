@@ -83,9 +83,13 @@ data class Channel(
 /** What sort of search to run, matching YouTube's own search filters. */
 enum class SearchFilter { All, Videos, Channels, Playlists }
 
+/** What an audio track is: the video's own sound, a dub in another language, or a described version. */
+enum class AudioKind { Original, Dubbed, Descriptive, Other }
+
 /**
  * One way to play a video. [height] is 0 for audio. Video-only and audio-only streams are
- * combined by the player; [isVideoOnly] marks the former.
+ * combined by the player; [isVideoOnly] marks the former. For audio, [audioKind] and
+ * [audioLanguage] tell a video's own sound from dubs (null when YouTube gives one track only).
  */
 data class StreamOption(
     val url: String,
@@ -97,6 +101,8 @@ data class StreamOption(
     val isVideoOnly: Boolean,
     val isAudioOnly: Boolean,
     val label: String,
+    val audioKind: AudioKind? = null,
+    val audioLanguage: String? = null,
 )
 
 /**
@@ -114,7 +120,10 @@ data class Streams(
 /** A chapter of a video, from its description's timestamps. */
 data class Chapter(val title: String, val startSeconds: Int)
 
-/** A video's own page: details, ways to play it, chapters and related videos. */
+/**
+ * A video's own page: details, ways to play it, chapters and related videos. [likeCount] is -1
+ * when the uploader hides it. YouTube no longer gives dislikes; see [VoteCounts].
+ */
 data class VideoDetails(
     val video: Video,
     val description: String,
@@ -144,3 +153,10 @@ data class Comment(
     val replyCount: Int,
     val replies: NextPage?,
 )
+
+/**
+ * Likes and dislikes for a video from Return YouTube Dislike, a community service: YouTube stopped
+ * showing dislikes in 2021, so these are estimates from its archive and its users' votes. -1 when
+ * not known.
+ */
+data class VoteCounts(val likes: Long, val dislikes: Long)

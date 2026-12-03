@@ -18,6 +18,9 @@ sealed interface Screen {
 
     /** A channel's page, by its YouTube address. */
     data class Channel(val url: String) : Screen
+
+    /** A video's page and player, by its YouTube address. */
+    data class Video(val url: String) : Screen
 }
 
 /** [Screen] as text, for saving the back stack. */
@@ -26,6 +29,7 @@ fun Screen.encode(): String = when (this) {
     Screen.Search -> "search"
     // Encoded, so an address can't contain the "|" that separates the parts.
     is Screen.Channel -> "channel|" + URLEncoder.encode(url, "UTF-8")
+    is Screen.Video -> "video|" + URLEncoder.encode(url, "UTF-8")
 }
 
 /** The [Screen] [text] was saved as (see [Screen.encode]), or null if it can't be read. */
@@ -35,6 +39,7 @@ fun decodeScreen(text: String): Screen? {
         "home" -> Screen.Home
         "search" -> Screen.Search
         "channel" -> parts.getOrNull(1)?.let { Screen.Channel(URLDecoder.decode(it, "UTF-8")) }
+        "video" -> parts.getOrNull(1)?.let { Screen.Video(URLDecoder.decode(it, "UTF-8")) }
         else -> null
     }
 }

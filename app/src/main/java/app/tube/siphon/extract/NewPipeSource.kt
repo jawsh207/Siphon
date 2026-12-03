@@ -119,16 +119,10 @@ class NewPipeSource private constructor(private val youtube: StreamingService) :
     /** Sets up the extractor once and makes the source. */
     companion object {
         /**
-         * Starts the extractor with an OkHttp client and the phone's language and country, which
-         * YouTube uses for titles, "3 days ago" wording and what it recommends. Thumbnails and
-         * other cacheable replies are kept in a small cache under [cacheDir].
+         * Starts the extractor with the app's OkHttp [client] and the phone's language and
+         * country, which YouTube uses for titles, "3 days ago" wording and what it recommends.
          */
-        fun start(cacheDir: File, locale: Locale): NewPipeSource {
-            val client = OkHttpClient.Builder()
-                .connectTimeout(15, TimeUnit.SECONDS)
-                .readTimeout(30, TimeUnit.SECONDS)
-                .cache(Cache(File(cacheDir, "http"), 16L * 1024 * 1024))
-                .build()
+        fun start(client: OkHttpClient, locale: Locale): NewPipeSource {
             NewPipe.init(
                 HttpDownloader(client),
                 Localization.fromLocale(locale),
@@ -136,6 +130,19 @@ class NewPipeSource private constructor(private val youtube: StreamingService) :
             )
             return NewPipeSource(ServiceList.YouTube)
         }
+
+        /**
+         * The app's one HTTP client: pages for the extractor, thumbnails, and the player's video
+         * requests (shaped by [StreamRequests]). Cacheable replies are kept in a small cache under
+         * [cacheDir].
+         */
+        fun httpClient(cacheDir: File): OkHttpClient = OkHttpClient.Builder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .cache(Cache(File(cacheDir, "http"), 16L * 1024 * 1024))
+            // A network interceptor, so redirects between video servers are shaped too.
+            .addNetworkInterceptor(StreamRequests())
+            .build()
 
         /**
          * Runs [block] off the main thread and turns what the extractor throws into a

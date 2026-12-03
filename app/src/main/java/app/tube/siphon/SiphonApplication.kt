@@ -12,6 +12,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import app.tube.siphon.extract.NewPipeSource
 import app.tube.siphon.extract.VideoSource
+import app.tube.siphon.extract.VoteSource
+import okhttp3.OkHttpClient
+import app.tube.siphon.player.PlayerPrefs
 import java.util.Locale
 
 /**
@@ -44,6 +47,15 @@ class SiphonApplication : Application() {
         FeedWorker.schedule(this)
     }
 
+    /** The app's one HTTP client, shared by the extractor, the player and Return YouTube Dislike. */
+    val httpClient: OkHttpClient by lazy { NewPipeSource.httpClient(cacheDir) }
+
     /** YouTube, read through NewPipe Extractor in the phone's language and country. */
-    val source: VideoSource by lazy { NewPipeSource.start(cacheDir, Locale.getDefault()) }
+    val source: VideoSource by lazy { NewPipeSource.start(httpClient, Locale.getDefault()) }
+
+    /** The player's remembered choices (quality). */
+    val playerPrefs: PlayerPrefs by lazy { PlayerPrefs(this) }
+
+    /** Likes and dislikes from Return YouTube Dislike. */
+    val votes: VoteSource by lazy { VoteSource(httpClient) }
 }

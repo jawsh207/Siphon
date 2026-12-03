@@ -8,7 +8,7 @@
     <string name="feed_empty">Videos from channels you subscribe to show up here.</string>
     <string name="subscriptions_empty">Channels you subscribe to show up here.</string>
     <string name="library_empty">Your history and playlists show up here.</string>
-    <string name="not_yet">Opening videos and playlists is coming in a later update.</string>
+    <string name="not_yet">Opening playlists is coming in a later update.</string>
 
     <!-- Search -->
     <string name="search_youtube">Search YouTube</string>
@@ -95,6 +95,32 @@
         <item quantity="one">Couldn\'t check %1$d channel</item>
         <item quantity="other">Couldn\'t check %1$d channels</item>
     </plurals>
+
+    <!-- Video -->
+    <string name="close">Close</string>
+    <string name="likes">Likes</string>
+    <string name="dislikes">Dislikes</string>
+    <string name="quality">Quality</string>
+    <string name="audio_only">Audio only</string>
+    <string name="play_in_background">Background</string>
+    <string name="share">Share</string>
+    <string name="up_next">Up next</string>
+    <string name="comments">Comments</string>
+    <string name="replies_title">Replies</string>
+    <string name="comments_loading">Loading comments…</string>
+    <string name="comments_failed">Couldn\'t load comments. Tap to try again.</string>
+    <string name="comments_none_title">No comments</string>
+    <string name="comments_none_body">Comments are turned off for this video, or nobody has commented yet.</string>
+    <string name="show_replies">Replies</string>
+    <string name="pinned">Pinned</string>
+    <string name="hearted">Liked by the creator</string>
+    <plurals name="replies">
+        <item quantity="one">%1$d reply</item>
+        <item quantity="other">%1$d replies</item>
+    </plurals>
+    <string name="votes_source">Dislikes are estimates from Return YouTube Dislike.</string>
+    <string name="play_failed">Couldn\'t play this video</string>
+    <string name="play_no_streams">YouTube gave no way to play this video</string>
 
     <!-- Errors -->
     <string name="try_again">Try again</string>

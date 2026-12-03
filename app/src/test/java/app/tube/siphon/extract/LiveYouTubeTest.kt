@@ -3,7 +3,6 @@ package app.tube.siphon.extract
 import java.nio.file.Files
 import java.util.Locale
 import kotlinx.coroutines.runBlocking
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -34,7 +33,7 @@ class LiveYouTubeTest {
         @BeforeClass
         fun setUp() {
             assumeTrue("live YouTube tests run with -Plive", System.getProperty("siphon.live") == "true")
-            source = NewPipeSource.start(Files.createTempDirectory("siphon-live").toFile(), Locale.US)
+            source = NewPipeSource.start(NewPipeSource.httpClient(Files.createTempDirectory("siphon-live").toFile()), Locale.US)
         }
 
         /** YouTube's first upload: short, old and unlikely to be taken down. */
@@ -85,9 +84,8 @@ class LiveYouTubeTest {
         // YouTube can hand out addresses that then refuse to play (HTTP 403), so fetch the
         // first bytes of one to be sure.
         val audio = streams.audio.first().url
-        val reply = OkHttpClient().newCall(
-            Request.Builder().url(audio).header("Range", "bytes=0-1023")
-                .header("User-Agent", HttpDownloader.USER_AGENT).build(),
+        val reply = NewPipeSource.httpClient(Files.createTempDirectory("siphon-live").toFile()).newCall(
+            Request.Builder().url(audio).header("Range", "bytes=0-1023").build(),
         ).execute()
         reply.use { assertTrue("audio stream refused: HTTP ${it.code}", it.code == 200 || it.code == 206) }
     }

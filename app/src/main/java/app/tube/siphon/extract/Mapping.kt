@@ -10,6 +10,8 @@ import org.schabi.newpipe.extractor.comments.CommentsInfoItem
 import org.schabi.newpipe.extractor.linkhandler.ListLinkHandler
 import org.schabi.newpipe.extractor.playlist.PlaylistInfoItem
 import org.schabi.newpipe.extractor.stream.AudioStream
+import org.schabi.newpipe.extractor.stream.AudioTrackType
+import org.schabi.newpipe.extractor.stream.DeliveryMethod
 import org.schabi.newpipe.extractor.stream.Description
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
@@ -140,9 +142,11 @@ internal fun StreamInfo.toDetails(): VideoDetails {
         streams = Streams(
             dashMpdUrl = dashMpdUrl?.ifEmpty { null },
             hlsUrl = hlsUrl?.ifEmpty { null },
-            muxed = videoStreams.filter { it.isUrl }.map { it.toOption(videoOnly = false) },
-            videoOnly = videoOnlyStreams.filter { it.isUrl }.map { it.toOption(videoOnly = true) },
-            audio = audioStreams.filter { it.isUrl }.map { it.toOption() },
+            // Only streams fetched as plain files; YouTube's segmented ("OTF") ones need a
+            // manifest built for them, which the player doesn't do.
+            muxed = videoStreams.filter { it.isUrl && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP }.map { it.toOption(videoOnly = false) },
+            videoOnly = videoOnlyStreams.filter { it.isUrl && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP }.map { it.toOption(videoOnly = true) },
+            audio = audioStreams.filter { it.isUrl && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP }.map { it.toOption() },
         ),
         chapters = streamSegments.map { Chapter(it.title, it.startTimeSeconds) },
         related = relatedItems.mapNotNull { it.toListItem() },
@@ -174,4 +178,12 @@ private fun AudioStream.toOption() = StreamOption(
     isVideoOnly = false,
     isAudioOnly = true,
     label = if (averageBitrate > 0) "$averageBitrate kbps" else audioTrackName.orEmpty(),
+    audioKind = when (audioTrackType) {
+        null -> null
+        AudioTrackType.ORIGINAL -> AudioKind.Original
+        AudioTrackType.DUBBED -> AudioKind.Dubbed
+        AudioTrackType.DESCRIPTIVE -> AudioKind.Descriptive
+        else -> AudioKind.Other
+    },
+    audioLanguage = audioLocale?.toLanguageTag(),
 )

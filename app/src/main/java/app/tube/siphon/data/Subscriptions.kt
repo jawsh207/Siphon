@@ -17,8 +17,11 @@ class Subscriptions(private val dao: SubscriptionDao, private val onAdded: (List
     fun observeIsSubscribed(channelId: String): Flow<Boolean> = dao.observeIsSubscribed(channelId)
 
     /** Subscribes to a channel from its page. */
-    suspend fun subscribe(channel: Channel) {
-        val sub = Subscription(channel.id, channel.url, channel.name, channel.avatarUrl, System.currentTimeMillis())
+    suspend fun subscribe(channel: Channel) = subscribe(channel.id, channel.url, channel.name, channel.avatarUrl)
+
+    /** Subscribes to a channel known by its id, address, name and picture (as on a video's page). */
+    suspend fun subscribe(channelId: String, url: String, name: String, avatarUrl: String?) {
+        val sub = Subscription(channelId, url, name, avatarUrl, System.currentTimeMillis())
         dao.upsert(listOf(sub))
         onAdded(listOf(sub))
     }

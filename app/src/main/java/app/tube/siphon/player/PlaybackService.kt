@@ -1,0 +1,87 @@
+package app.tube.siphon.player
+
+import android.app.PendingIntent
+import android.content.Intent
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.session.MediaSession
+import androidx.media3.session.MediaSessionService
+import app.tube.siphon.MainActivity
+import app.tube.siphon.SiphonApplication
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
+
+/**
+ * Plays videos, on screen or in the background. Running as a media session service is what lets
+ * playback carry on with the screen off or the app in the background, with controls in the
+ * notification, on the lock screen and on headphones and watches; Android shows the
+ * notification by itself while something plays. The app's screens control it through a
+ * MediaController (see rememberPlayer).
+ *
+ * Video requests go through the app's own OkHttp client, so they get the shaping YouTube's video
+ * servers expect (StreamRequests). Audio pauses when headphones are unplugged and for calls.
+ */
+class PlaybackService : MediaSessionService() {
+    private var session: MediaSession? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        val app = application as SiphonApplication
+        val player = ExoPlayer.Builder(this)
+            .setMediaSourceFactory(StreamSourceFactory(OkHttpDataSource.Factory(app.httpClient)))
+            .setAudioAttributes(
+                AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),
+                /* handleAudioFocus = */ true,
+            )
+            .setHandleAudioBecomingNoisy(true)
+            .setWakeMode(C.WAKE_MODE_NETWORK)
+            .build()
+        // Tapping the notification brings the app back where it was.
+        val open = PendingIntent.getActivity(
+            this,
+            0,
+            Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        session = MediaSession.Builder(this, player)
+            .setSessionActivity(open)
+            .setCallback(Callback())
+            .build()
+    }
+
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+
+    /** Swiping the app away from recents stops playback, unless it's playing in the background on purpose. */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        val player = session?.player
+        if (player == null || !player.playWhenReady || player.mediaItemCount == 0) stopSelf()
+    }
+
+    override fun onDestroy() {
+        session?.run {
+            player.release()
+            release()
+        }
+        session = null
+        super.onDestroy()
+    }
+
+    /**
+     * Accepts the app's MediaItems. Media3 strips the address from items a controller sends, for
+     * safety, so it's put back from the request metadata the app filled in (see [mediaItemFor]).
+     */
+    private class Callback : MediaSession.Callback {
+        override fun onAddMediaItems(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            mediaItems: MutableList<MediaItem>,
+        ): ListenableFuture<MutableList<MediaItem>> = Futures.immediateFuture(
+            mediaItems.map { item ->
+                item.buildUpon().setUri(item.requestMetadata.mediaUri ?: android.net.Uri.parse(item.mediaId)).build()
+            }.toMutableList(),
+        )
+    }
+}
