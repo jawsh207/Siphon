@@ -93,6 +93,10 @@ if tap "Search YouTube"; then
       echo "The video's page opened."
     else
       echo "::warning title=Walk-through::A result was tapped, but the video's page didn't show its channel line."
+      # What was on screen instead, to tell a page YouTube refused from one that didn't open.
+      echo "On screen:"
+      python3 -c 'import sys,xml.etree.ElementTree as E; [print("  ", t) for t in dict.fromkeys(n.get("text") or n.get("content-desc") for n in E.parse(sys.argv[1]).iter("node")) if t][:40]' "$OUT/ui.xml" 2>/dev/null \
+        || echo "  (the screen couldn't be read)"
     fi
     adb shell input swipe 540 1800 540 900 300
     sleep 3
