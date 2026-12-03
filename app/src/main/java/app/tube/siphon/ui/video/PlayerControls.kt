@@ -1,5 +1,7 @@
 package app.tube.siphon.ui.video
 
+import androidx.compose.runtime.SideEffect
+import androidx.compose.material3.SliderState
 import app.tube.siphon.extract.chapterIndexAt
 import app.tube.siphon.extract.Chapter
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -278,6 +280,7 @@ private fun SeekBar(player: Player, state: PlaybackState, chapters: List<Chapter
     val colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color.White, inactiveTrackColor = Color.White.copy(alpha = 0.3f))
     val interaction = remember { MutableInteractionSource() }
     val enabled = state.durationMs > 0
+    val durationMs = state.durationMs
     Column {
         if (dragging && chapters.isNotEmpty()) {
             chapters.getOrNull(chapterIndexAt(chapters, (dragValue * duration / 1000).toLong()))?.let {
@@ -291,11 +294,15 @@ private fun SeekBar(player: Player, state: PlaybackState, chapters: List<Chapter
                 )
             }
         }
+        // A SliderState (rather than a plain value) so the track can be drawn here, split at chapters.
+        val slider = remember { SliderState() }
+        SideEffect { slider.value = value.coerceIn(0f, 1f) }
         Slider(
-            value = value.coerceIn(0f, 1f),
+            state = slider,
             onValueChange = {
                 dragging = true
                 dragValue = it
+                slider.value = it
                 onTouch()
             },
             onValueChangeFinished = {
@@ -306,11 +313,11 @@ private fun SeekBar(player: Player, state: PlaybackState, chapters: List<Chapter
             colors = colors,
             interactionSource = interaction,
             thumb = { SliderDefaults.Thumb(interaction, colors = colors, enabled = enabled) },
-            track = { slider ->
-                if (chapters.size > 1 && state.durationMs > 0) {
-                    ChapterTrack(chapters, state.durationMs / 1000, slider.value, Color.White, Color.White.copy(alpha = 0.3f))
+            track = { state ->
+                if (chapters.size > 1 && durationMs > 0) {
+                    ChapterTrack(chapters, durationMs / 1000, state.value, Color.White, Color.White.copy(alpha = 0.3f))
                 } else {
-                    SliderDefaults.Track(slider, colors = colors, enabled = enabled)
+                    SliderDefaults.Track(state, colors = colors, enabled = enabled)
                 }
             },
         )
