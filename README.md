@@ -1,0 +1,63 @@
+# Siphon
+
+A YouTube app for Android 16 and up, built with Jetpack Compose and Material 3 Expressive, with
+the same look as Gallery, Contacts and Dialtone: wallpaper colours, Google Sans Flex and the
+same bottom bar.
+
+No account and no Google services. Siphon reads YouTube the way a browser does, through
+[NewPipe Extractor](https://github.com/TeamNewPipe/NewPipeExtractor), and keeps subscriptions,
+history and playlists in a database on the phone. There's no sync between devices; the database
+is included in Android's backups.
+
+## Status
+
+Early. Done so far:
+
+- The app's frame and theme (the tabs are placeholders).
+- Reading YouTube: search and suggestions, channels and their tabs, each channel's latest
+  uploads (from its RSS feed), video details and streams, comments and replies.
+- The database: subscriptions, feed, watch history with resume positions, playlists and past
+  searches.
+- Builds, releases and keeping up with YouTube's changes, all in GitHub Actions (below).
+
+Next: search screen, channel pages, subscribing and import/export, the feed, the player (with
+background play and picture-in-picture), the video page with comments, history and playlists,
+then animation polish.
+
+## Building
+
+There's no need to build locally: every push to `main` builds a test APK ("Siphon Dev",
+app id `app.tube.siphon.dev`) in GitHub Actions. To build yourself, use JDK 21 and the Android
+SDK, then `./gradlew :app:assembleDev`. Unit tests: `./gradlew :app:testDebugUnitTest`. The live
+YouTube tests: add `-Plive`.
+
+Signing uses four repository secrets: `DEV_KEYSTORE_BASE64` and `DEV_KEYSTORE_PASSWORD` (key
+alias `siphon-dev`) for test builds, `RELEASE_KEYSTORE_BASE64` and `RELEASE_KEYSTORE_PASSWORD`
+(alias `siphon`) for releases. Without the dev key, test builds use a throwaway key; releases
+refuse to build without the release key.
+
+## Keeping up with YouTube
+
+YouTube changes its pages often, and NewPipe Extractor releases a fix each time. Siphon picks
+these up by itself:
+
+- **Updates:** Renovate (install the Renovate GitHub app on this repository) checks for new
+  extractor releases every hour. Each one is built, unit-tested and run against the real
+  YouTube; if everything passes, Renovate merges it and a release goes out. If it fails, the
+  pull request stays open with a comment pointing at what changed.
+- **Nightly check:** every night the latest release is run against YouTube. If it's broken and
+  the extractor's development branch already has a fix that passes, Siphon ships that commit as
+  a hotfix release. If nothing passes, it opens a "YouTube support is broken" issue.
+- **Other libraries:** Renovate updates them weekly and merges minor and patch updates that
+  pass; they ship with the next release. Major updates wait for a person.
+
+Releases only happen when the live YouTube tests pass and the release APK opens on an emulator
+without crashing. Earlier releases stay on the Releases page. CONTRIBUTING.md has the details.
+
+## Permissions
+
+- **Internet:** to reach YouTube.
+
+## License
+
+GPL-3.0-or-later, because NewPipe Extractor is GPL. See LICENSE and NOTICE.

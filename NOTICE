@@ -1,0 +1,11 @@
+Siphon
+
+Copyright 2026 jawsh207
+Licensed under the GNU General Public License, version 3 or later (see LICENSE).
+
+Siphon uses NewPipe Extractor (https://github.com/TeamNewPipe/NewPipeExtractor),
+GPL-3.0-or-later, which is why Siphon is GPL as well. Code reused from Gallery, Contacts and
+Dialtone (same owner, Apache 2.0) is included under GPL-3.0's terms, which Apache 2.0 allows.
+
+Google Sans Flex is licensed under the SIL Open Font License 1.1
+(app/src/main/assets/licenses/google_sans_flex_OFL.txt).

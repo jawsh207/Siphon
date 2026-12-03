@@ -1,0 +1,165 @@
+name: Nightly YouTube check
+
+# Every night, checks that the released app still works with YouTube by running the live
+# YouTube tests against the latest release's code.
+#
+#  - Still works: nothing to do, except releasing an extractor update that reached main but
+#    wasn't released (say, YouTube refused a request during its release run), and closing an
+#    open "YouTube support is broken" issue.
+#  - Broken: tries the newest commit on NewPipe Extractor's dev branch, where fixes usually land
+#    days before a tagged release. If the live tests pass with it, pins main to that commit
+#    (extractor-hotfix.txt) and releases. If not, opens an issue (once) so the owner knows before
+#    users report it. auto-release.yml drops the pin once a tagged extractor includes it.
+
+on:
+  schedule:
+    - cron: '17 7 * * *'   # 02:17 in New York (03:17 in summer)
+  workflow_dispatch:
+
+concurrency:
+  group: youtube-check
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    outputs:
+      released_works: ${{ steps.released.outcome == 'success' }}
+      pending: ${{ steps.pending.outputs.pending }}
+      hotfix: ${{ steps.hotfix.outputs.hash }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Find the latest release
+        id: tag
+        run: |
+          LAST=$(git tag --list 'v*' --sort=-v:refname | head -1)
+          echo "tag=${LAST:-main}" >> "$GITHUB_OUTPUT"
+          echo "Checking ${LAST:-main (no release yet)}."
+          git checkout -q "${LAST:-main}"
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Check Android SDK
+        run: |
+          SDKMANAGER=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | head -1)
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Live YouTube tests on the release
+        id: released
+        continue-on-error: true
+        run: scripts/ci/live-tests.sh
+
+      - name: Is an extractor change waiting to be released?
+        id: pending
+        if: steps.released.outcome == 'success'
+        run: |
+          TAG=${{ steps.tag.outputs.tag }}
+          if [ "$TAG" = "main" ]; then echo "pending=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          ON_MAIN=$(scripts/ci/extractor-at.sh origin/main)
+          RELEASED=$(scripts/ci/extractor-at.sh "$TAG")
+          if [ "$ON_MAIN" != "$RELEASED" ]; then
+            echo "Main uses extractor $ON_MAIN but $TAG shipped $RELEASED."
+            echo "pending=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "pending=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Broken: try the extractor's dev branch on main's code.
+      - name: Try the extractor's newest commit
+        id: hotfix
+        if: steps.released.outcome != 'success'
+        run: |
+          git checkout -q origin/main
+          DEV=$(git ls-remote https://github.com/TeamNewPipe/NewPipeExtractor refs/heads/dev | cut -c1-10)
+          CURRENT=$(scripts/ci/extractor-at.sh origin/main)
+          echo "Extractor dev branch is at $DEV; main uses $CURRENT."
+          if [ "$DEV" = "$CURRENT" ]; then
+            echo "Main already uses the newest extractor commit; nothing newer to try."
+            exit 0
+          fi
+          scripts/ci/warm-jitpack.sh "$DEV" || exit 0
+          if scripts/ci/live-tests.sh -PextractorCommit="$DEV"; then
+            echo "hash=$DEV" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Close the "broken" issue
+        if: steps.released.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for n in $(gh issue list --label youtube-broken --state open --json number --jq '.[].number'); do
+            gh issue close "$n" --comment "The nightly check passes again with the latest release."
+          done
+
+      - name: Open a "broken" issue
+        if: steps.released.outcome != 'success' && steps.hotfix.outputs.hash == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh label create youtube-broken --color B60205 --description "The nightly YouTube check is failing" 2>/dev/null || true
+          OPEN=$(gh issue list --label youtube-broken --state open --json number --jq '.[0].number')
+          BODY="The live YouTube tests fail with ${{ steps.tag.outputs.tag }}, and the newest NewPipe Extractor commit didn't fix it (or JitPack couldn't build it). Run: $RUN
+
+          Where to look: https://github.com/TeamNewPipe/NewPipeExtractor/issues and https://github.com/TeamNewPipe/NewPipeExtractor/pulls. Once a fix is released, Renovate updates and releases it; the next nightly run closes this issue."
+          if [ -n "$OPEN" ]; then
+            gh issue comment "$OPEN" --body "Still failing: $RUN"
+          else
+            gh issue create --title "YouTube support is broken" --label youtube-broken --body "$BODY"
+          fi
+
+  # Pins main to the working extractor commit, then releases.
+  pin-hotfix:
+    needs: check
+    if: needs.check.outputs.hotfix != ''
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - env:
+          HASH: ${{ needs.check.outputs.hotfix }}
+        run: |
+          {
+            echo "# NewPipe Extractor commit used instead of the release in gradle/libs.versions.toml,"
+            echo "# because YouTube broke and this commit fixes it. Written by the nightly YouTube check;"
+            echo "# removed automatically once a tagged extractor release includes it."
+            echo "$HASH"
+          } > extractor-hotfix.txt
+          git config user.name jawsh207
+          git config user.email 76641448+jawsh207@users.noreply.github.com
+          git add extractor-hotfix.txt
+          git commit -m "Use NewPipe Extractor commit $HASH to fix YouTube"
+          git push origin HEAD:main
+
+  release-hotfix:
+    needs: [check, pin-hotfix]
+    uses: ./.github/workflows/release.yml
+    with:
+      bump: patch
+      automatic: true
+      notes: "Fixes YouTube after a change on YouTube's side, using an unreleased NewPipe Extractor fix (${{ needs.check.outputs.hotfix }})."
+    secrets: inherit
+
+  release-pending:
+    needs: check
+    if: needs.check.outputs.released_works == 'true' && needs.check.outputs.pending == 'true'
+    uses: ./.github/workflows/release.yml
+    with:
+      bump: patch
+      automatic: true
+      notes: "Updates YouTube support."
+    secrets: inherit

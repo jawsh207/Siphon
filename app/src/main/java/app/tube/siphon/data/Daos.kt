@@ -1,0 +1,169 @@
+package app.tube.siphon.data
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.Query
+import androidx.room.Transaction
+import androidx.room.Upsert
+import kotlinx.coroutines.flow.Flow
+
+/** Subscribing, unsubscribing and listing channels. */
+@Dao
+interface SubscriptionDao {
+    /** Every subscription, by name, updating as they change. */
+    @Query("SELECT * FROM subscriptions ORDER BY name COLLATE NOCASE")
+    fun observeAll(): Flow<List<Subscription>>
+
+    /** Every subscription, once; the feed refresher walks this list. */
+    @Query("SELECT * FROM subscriptions")
+    suspend fun all(): List<Subscription>
+
+    /** Whether the user subscribes to [channelId], updating as that changes. */
+    @Query("SELECT EXISTS(SELECT 1 FROM subscriptions WHERE channelId = :channelId)")
+    fun observeIsSubscribed(channelId: String): Flow<Boolean>
+
+    /** Adds subscriptions, or updates their name and avatar if already there. */
+    @Upsert
+    suspend fun upsert(subscriptions: List<Subscription>)
+
+    /** Unsubscribes; the channel's feed videos go with it. */
+    @Query("DELETE FROM subscriptions WHERE channelId = :channelId")
+    suspend fun delete(channelId: String)
+
+    /** Records that [channelId]'s uploads were fetched at [at]. */
+    @Query("UPDATE subscriptions SET lastCheckedAt = :at WHERE channelId = :channelId")
+    suspend fun markChecked(channelId: String, at: Long)
+}
+
+/** The subscription feed. */
+@Dao
+interface FeedDao {
+    /** The feed, newest first, with or without Shorts, updating as it changes. */
+    @Query("SELECT * FROM feed WHERE (:includeShorts OR NOT isShort) ORDER BY uploadedAt DESC LIMIT :limit")
+    fun observe(includeShorts: Boolean, limit: Int): Flow<List<FeedVideo>>
+
+    /** One channel's videos in the feed, for merging with freshly fetched ones. */
+    @Query("SELECT * FROM feed WHERE channelId = :channelId")
+    suspend fun forChannel(channelId: String): List<FeedVideo>
+
+    /** Adds or updates feed videos. */
+    @Upsert
+    suspend fun upsert(videos: List<FeedVideo>)
+
+    /** Drops videos uploaded before [cutoff], so the feed doesn't grow forever. */
+    @Query("DELETE FROM feed WHERE uploadedAt < :cutoff")
+    suspend fun deleteOlderThan(cutoff: Long)
+}
+
+/** Watch history and resume positions. */
+@Dao
+interface HistoryDao {
+    /** Watched videos, most recent first, updating as they change. */
+    @Query("SELECT * FROM history ORDER BY lastWatchedAt DESC")
+    fun observe(): Flow<List<WatchEntry>>
+
+    /** The history entry for [videoId], to resume from, or null if never watched. */
+    @Query("SELECT * FROM history WHERE videoId = :videoId")
+    suspend fun get(videoId: String): WatchEntry?
+
+    /** Resume positions for the given videos, for progress bars on thumbnails. */
+    @Query("SELECT * FROM history WHERE videoId IN (:videoIds)")
+    fun observeFor(videoIds: List<String>): Flow<List<WatchEntry>>
+
+    /** Records watching a video, or updates where it was left. */
+    @Upsert
+    suspend fun upsert(entry: WatchEntry)
+
+    /** Removes one video from the history. */
+    @Query("DELETE FROM history WHERE videoId = :videoId")
+    suspend fun delete(videoId: String)
+
+    /** Clears the whole history. */
+    @Query("DELETE FROM history")
+    suspend fun clear()
+}
+
+/** The user's own playlists. */
+@Dao
+interface PlaylistDao {
+    /** Every playlist with its size and cover, most recently changed first. */
+    @Query(
+        """
+        SELECT p.id, p.name, p.updatedAt,
+               (SELECT COUNT(*) FROM playlist_videos v WHERE v.playlistId = p.id) AS videoCount,
+               (SELECT v.thumbnailUrl FROM playlist_videos v WHERE v.playlistId = p.id ORDER BY v.position LIMIT 1) AS thumbnailUrl
+        FROM playlists p ORDER BY p.updatedAt DESC
+        """,
+    )
+    fun observeSummaries(): Flow<List<PlaylistSummaryRow>>
+
+    /** One playlist's videos in order, updating as they change. */
+    @Query("SELECT * FROM playlist_videos WHERE playlistId = :playlistId ORDER BY position")
+    fun observeVideos(playlistId: Long): Flow<List<PlaylistVideo>>
+
+    /** Makes a playlist and returns its id. */
+    @Insert
+    suspend fun insert(playlist: Playlist): Long
+
+    /** Renames a playlist. */
+    @Query("UPDATE playlists SET name = :name, updatedAt = :at WHERE id = :id")
+    suspend fun rename(id: Long, name: String, at: Long)
+
+    /** Deletes a playlist and its videos. */
+    @Query("DELETE FROM playlists WHERE id = :id")
+    suspend fun delete(id: Long)
+
+    /** The position after the last video, where a new one goes. */
+    @Query("SELECT COALESCE(MAX(position) + 1, 0) FROM playlist_videos WHERE playlistId = :playlistId")
+    suspend fun nextPosition(playlistId: Long): Int
+
+    /** Inserts a playlist row as given. */
+    @Insert
+    suspend fun insertVideo(video: PlaylistVideo): Long
+
+    /** Marks a playlist as changed, so it moves to the top of the list. */
+    @Query("UPDATE playlists SET updatedAt = :at WHERE id = :id")
+    suspend fun touch(id: Long, at: Long)
+
+    /** Adds a video to the end of a playlist. */
+    @Transaction
+    suspend fun append(video: PlaylistVideo) {
+        insertVideo(video.copy(id = 0, position = nextPosition(video.playlistId)))
+        touch(video.playlistId, video.addedAt)
+    }
+
+    /** Takes one entry out of a playlist. Positions keep their gaps; order is all they're for. */
+    @Query("DELETE FROM playlist_videos WHERE id = :rowId")
+    suspend fun removeVideo(rowId: Long)
+
+    /** Sets one entry's position, for reordering. */
+    @Query("UPDATE playlist_videos SET position = :position WHERE id = :rowId")
+    suspend fun setPosition(rowId: Long, position: Int)
+
+    /** Saves a new order for a playlist: [rowIds] from first to last. */
+    @Transaction
+    suspend fun reorder(playlistId: Long, rowIds: List<Long>, at: Long) {
+        rowIds.forEachIndexed { index, rowId -> setPosition(rowId, index) }
+        touch(playlistId, at)
+    }
+}
+
+/** Past searches. */
+@Dao
+interface SearchDao {
+    /** Recent searches starting with [prefix] (all of them for ""), newest first. */
+    @Query("SELECT * FROM searches WHERE `query` LIKE :prefix || '%' ORDER BY searchedAt DESC LIMIT :limit")
+    fun observeMatching(prefix: String, limit: Int): Flow<List<PastSearch>>
+
+    /** Records a search, or moves it back to the top. */
+    @Upsert
+    suspend fun upsert(search: PastSearch)
+
+    /** Forgets one search. */
+    @Query("DELETE FROM searches WHERE `query` = :query")
+    suspend fun delete(query: String)
+
+    /** Forgets every search. */
+    @Query("DELETE FROM searches")
+    suspend fun clear()
+}

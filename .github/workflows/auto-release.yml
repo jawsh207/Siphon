@@ -1,0 +1,83 @@
+name: Release extractor update
+
+# When a NewPipe Extractor update lands on main (Renovate merges it once the build and the live
+# YouTube tests pass), releases it straight away, since extractor updates are how YouTube
+# breakages get fixed. Other dependency updates wait for the next release.
+#
+# If main was running on an unreleased extractor commit (extractor-hotfix.txt, see
+# youtube-check.yml) and the new release already includes that commit, the hotfix pin is removed
+# first so Renovate's tagged version is used again.
+
+on:
+  push:
+    branches: [main]
+    paths: [gradle/libs.versions.toml]
+
+concurrency:
+  group: auto-release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  decide:
+    runs-on: ubuntu-24.04
+    outputs:
+      release: ${{ steps.compare.outputs.release }}
+      version: ${{ steps.compare.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Compare with the last release
+        id: compare
+        run: |
+          LAST=$(git tag --list 'v*' --sort=-v:refname | head -1)
+          VERSION=$(grep -E '^newpipeExtractor *=' gradle/libs.versions.toml | sed -E 's/.*"(.*)".*/\1/')
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          if [ -z "$LAST" ]; then
+            echo "No release yet; the first one is made by hand."
+            echo "release=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          RELEASED=$(git show "$LAST:gradle/libs.versions.toml" | grep -E '^newpipeExtractor *=' | sed -E 's/.*"(.*)".*/\1/')
+          if [ "$VERSION" = "$RELEASED" ]; then
+            echo "The extractor is still $VERSION, as in $LAST; nothing to release."
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Extractor $RELEASED → $VERSION since $LAST."
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # A hotfix pin is only dropped when the new release contains the pinned commit; otherwise
+      # the pin stays (it's newer) and the release still ships the fix.
+      - name: Drop a hotfix pin the release has caught up with
+        if: steps.compare.outputs.release == 'true' && hashFiles('extractor-hotfix.txt') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.compare.outputs.version }}
+        run: |
+          HASH=$(grep -v '^#' extractor-hotfix.txt | grep -m1 -E '[0-9a-f]{7,}' | tr -d '[:space:]')
+          STATUS=$(gh api "repos/TeamNewPipe/NewPipeExtractor/compare/${VERSION}...${HASH}" --jq .status || echo unknown)
+          if [ "$STATUS" = "behind" ] || [ "$STATUS" = "identical" ]; then
+            git config user.name jawsh207
+            git config user.email 76641448+jawsh207@users.noreply.github.com
+            git rm -q extractor-hotfix.txt
+            git commit -m "Use NewPipe Extractor ${VERSION} again instead of the hotfix commit"
+            git push origin HEAD:main
+          else
+            echo "Extractor ${VERSION} doesn't include hotfix commit ${HASH} (${STATUS}); keeping the pin."
+          fi
+
+  release:
+    needs: decide
+    if: needs.decide.outputs.release == 'true'
+    uses: ./.github/workflows/release.yml
+    with:
+      bump: patch
+      automatic: true
+      notes: "Updates YouTube support (NewPipe Extractor ${{ needs.decide.outputs.version }})."
+    secrets: inherit

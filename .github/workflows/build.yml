@@ -1,0 +1,269 @@
+name: Build APK
+
+# Two kinds of build, each with its own signing key:
+#   - Test builds: every push to main, every pull request (including Renovate's), and manual
+#     runs. The `dev` variant ("Siphon Dev", app id app.tube.siphon.dev), signed with the dev key
+#     so each one installs over the last.
+#   - Releases: called by release.yml (by hand, or automatically when YouTube support needs
+#     updating), a push to the `release` branch, or a version tag such as v1.0. The `release`
+#     variant, signed with the release key, published as a GitHub Release tagged
+#     v<version name from version.txt>, with that version's CHANGELOG.md section as its notes.
+
+on:
+  push:
+    branches: [main, release]
+    tags: ['v*']
+  pull_request:
+  # Run by hand. "Shrunk test build" builds the release variant (shrunk by R8, like a real
+  # release) but signs it with the dev key and publishes nothing.
+  workflow_dispatch:
+    inputs:
+      shrunk:
+        description: Shrunk test build (release variant with the dev key, not published)
+        type: boolean
+        default: false
+  # Called by release.yml once it has committed the new version.
+  workflow_call:
+    inputs:
+      release:
+        type: boolean
+        default: false
+      ref:
+        description: Commit to build
+        type: string
+        default: ''
+
+concurrency:
+  group: build-${{ github.workflow }}-${{ github.ref }}-${{ inputs.release }}
+  cancel-in-progress: ${{ !inputs.release }}
+
+jobs:
+  build:
+    # Pinned: ubuntu-24.04 ships the Android SDK preinstalled.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: write        # to publish GitHub Releases
+      pull-requests: write   # to comment on a Renovate update that breaks the build
+    env:
+      IS_RELEASE: ${{ inputs.release || startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/release' }}
+      SHRUNK_TEST: ${{ github.event_name == 'workflow_dispatch' && inputs.shrunk }}
+      # Renovate's NewPipe Extractor updates also run the live YouTube tests, so one is only
+      # merged (and released) if YouTube really works with it.
+      EXTRACTOR_UPDATE: ${{ github.event_name == 'pull_request' && startsWith(github.head_ref, 'renovate/') && contains(github.head_ref, 'newpipeextractor') }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      # Every class and function must have a plain-language description (CONTRIBUTING.md).
+      - name: Check code descriptions
+        run: python3 scripts/check-docs.py
+
+      # NewPipe Extractor is only used inside the extract package, so an extractor release
+      # that changes its API only ever needs fixing there.
+      - name: Check extractor stays in its package
+        run: |
+          if grep -rln 'org\.schabi\.newpipe' app/src/main/java | grep -v '/app/tube/siphon/extract/'; then
+            echo "::error::These files use NewPipe Extractor directly; go through VideoSource (extract/) instead."
+            exit 1
+          fi
+
+      # An extractor update is tested as itself, even while main runs on a hotfix commit.
+      - name: Test the updated extractor, not the hotfix pin
+        if: env.EXTRACTOR_UPDATE == 'true'
+        run: rm -f extractor-hotfix.txt
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Check Android SDK
+        run: |
+          echo "ANDROID_HOME=${ANDROID_HOME:?Android SDK not found on this runner}"
+          SDKMANAGER=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | head -1)
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      # Picks the key for this kind of build. A release must have its key; a test build
+      # without the dev key falls back to a throwaway one and says so.
+      - name: Set up signing
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          DEV_KEYSTORE_BASE64: ${{ secrets.DEV_KEYSTORE_BASE64 }}
+          DEV_KEYSTORE_PASSWORD: ${{ secrets.DEV_KEYSTORE_PASSWORD }}
+        run: |
+          if [ "$IS_RELEASE" = "true" ]; then
+            KEY="$RELEASE_KEYSTORE_BASE64"; PASS="$RELEASE_KEYSTORE_PASSWORD"; ALIAS=siphon
+            if [ -z "$KEY" ]; then
+              echo "::error::RELEASE_KEYSTORE_BASE64 is not set; refusing to publish an unsigned release."
+              exit 1
+            fi
+            echo "VARIANT=release" >> "$GITHUB_ENV"
+          else
+            KEY="$DEV_KEYSTORE_BASE64"; PASS="$DEV_KEYSTORE_PASSWORD"; ALIAS=siphon-dev
+            if [ "$SHRUNK_TEST" = "true" ]; then
+              echo "VARIANT=release" >> "$GITHUB_ENV"
+            else
+              echo "VARIANT=dev" >> "$GITHUB_ENV"
+            fi
+          fi
+          if [ -n "$KEY" ]; then
+            # Copying from a phone can add spaces, line breaks and invisible marks to a pasted
+            # secret. Only base64's own characters are kept from the key, and only visible
+            # ASCII from the password.
+            KEY=$(printf '%s' "$KEY" | LC_ALL=C tr -cd 'A-Za-z0-9+/=')
+            PASS=$(printf '%s' "$PASS" | LC_ALL=C tr -cd '\041-\176')
+            if ! printf '%s' "$KEY" | base64 -d > "$RUNNER_TEMP/signing.jks" 2>/dev/null; then
+              echo "::error::The keystore secret isn't valid base64 (${#KEY} characters); paste it again from the file."
+              exit 1
+            fi
+            if ! keytool -list -keystore "$RUNNER_TEMP/signing.jks" -storepass "$PASS" -alias "$ALIAS" > /dev/null 2>&1; then
+              echo "::error::The keystore secret decodes, but keytool can't open it with its password and alias $ALIAS; check both secrets were pasted whole."
+              exit 1
+            fi
+            {
+              echo "ORG_GRADLE_PROJECT_RELEASE_STORE_FILE=$RUNNER_TEMP/signing.jks"
+              echo "ORG_GRADLE_PROJECT_RELEASE_STORE_PASSWORD=$PASS"
+              echo "ORG_GRADLE_PROJECT_RELEASE_KEY_ALIAS=$ALIAS"
+              echo "ORG_GRADLE_PROJECT_RELEASE_KEY_PASSWORD=$PASS"
+            } >> "$GITHUB_ENV"
+          else
+            echo "::warning::No DEV_KEYSTORE_BASE64 secret set; this test build is signed with a throwaway key."
+          fi
+
+      # Runs the unit tests (app/src/test), then builds. A failing test stops the build.
+      # On failure, failed tests, Gradle's error summary and compiler errors are re-emitted
+      # as annotations so they show on the run page without opening the full log.
+      - name: Test and build APK
+        run: |
+          set -o pipefail
+          if ./gradlew :app:testDebugUnitTest ":app:assemble${VARIANT^}" --console=plain 2>&1 | tee build.log; then
+            exit 0
+          fi
+          grep -E ' > .* FAILED$' build.log | head -20 | while IFS= read -r line; do
+            echo "::error title=Test failed::${line}"
+          done
+          grep -E '^e: |^ERROR|Error: |error: |Exception at |expected:<' build.log | head -20 | while IFS= read -r line; do
+            echo "::error::${line}"
+          done
+          summary=$(awk '/What went wrong:/{f=1} /\* Try:/{f=0} f' build.log | head -40 | sed ':a;N;$!ba;s/\n/%0A/g')
+          [ -n "$summary" ] && echo "::error title=Gradle failure::${summary}"
+          exit 1
+
+      # Releases made by release.yml have already passed these before their version was committed.
+      - name: Live YouTube tests
+        if: env.EXTRACTOR_UPDATE == 'true' || (env.IS_RELEASE == 'true' && !inputs.release)
+        run: scripts/ci/live-tests.sh
+
+      # When an extractor update doesn't build or doesn't work, says on the pull request where
+      # to look for what changed. Renovate leaves the update open until it's fixed.
+      - name: Point a broken extractor update at its changes
+        if: failure() && env.EXTRACTOR_UPDATE == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          VERSION=$(grep -E '^newpipeExtractor *=' gradle/libs.versions.toml | sed -E 's/.*"(.*)".*/\1/')
+          gh pr comment "$PR" --body "This extractor update didn't pass (see the failed run above), so it won't be merged or released.
+
+          - What changed in the extractor: https://github.com/TeamNewPipe/NewPipeExtractor/releases/tag/${VERSION}
+          - How NewPipe adapted its app: https://github.com/TeamNewPipe/NewPipe/pulls?q=is%3Apr+${VERSION}
+          - Siphon's code that talks to the extractor is all in \`app/src/main/java/app/tube/siphon/extract/\` (mostly \`Mapping.kt\` and \`NewPipeSource.kt\`).
+
+          Push a fix to this branch and the checks run again."
+
+      # Prints the signing certificate's SHA-256 on the run page, so it is easy to confirm
+      # every build of a kind is signed with the same key.
+      - name: Show signing certificate
+        run: |
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          APK=$(ls app/build/outputs/apk/$VARIANT/*.apk | head -1)
+          FP=$("$APKSIGNER" verify --print-certs "$APK" | grep -m1 'SHA-256 digest' | sed 's/.*: //')
+          echo "::notice title=${VARIANT} signing certificate SHA-256::$FP"
+          echo "::notice title=APK size::$(du -h "$APK" | cut -f1) ($(stat -c %s "$APK") bytes)"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: siphon-${{ env.VARIANT }}-apk
+          path: app/build/outputs/apk/${{ env.VARIANT }}/*.apk
+          if-no-files-found: error
+
+      # Room's record of the database layout. Commit it to app/schemas when the layout changes,
+      # so later versions can be checked against it.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: database-schema
+          path: app/schemas
+          if-no-files-found: ignore
+
+      # Launch check: installs the release APK on an Android emulator and opens it. If it
+      # crashes or isn't running 15 seconds later, the release is not published. Release
+      # builds are shrunk by R8, which test builds skip, so this catches what testing the
+      # dev build can't (such as a class the extractor loads by name being stripped).
+      - name: Enable KVM for the emulator
+        if: env.IS_RELEASE == 'true' || env.SHRUNK_TEST == 'true'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+
+      # The real APK is arm64 only, which the emulator can't install, so the check uses a
+      # second build that also carries x86_64; the real APK is put back after.
+      - name: Build for the emulator
+        if: env.IS_RELEASE == 'true' || env.SHRUNK_TEST == 'true'
+        run: |
+          cp -r app/build/outputs/apk "$RUNNER_TEMP/apk-kept"
+          ./gradlew :app:assembleRelease -PemulatorAbi --console=plain
+          cp app/build/outputs/apk/release/*.apk "$RUNNER_TEMP/emulator.apk"
+          rm -rf app/build/outputs/apk && cp -r "$RUNNER_TEMP/apk-kept" app/build/outputs/apk
+
+      - name: Launch check
+        if: env.IS_RELEASE == 'true' || env.SHRUNK_TEST == 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          arch: x86_64
+          target: default
+          disable-animations: true
+          script: |
+            adb install "$RUNNER_TEMP/emulator.apk" || touch "$RUNNER_TEMP/launch-failed"; adb logcat -c; adb shell am start -W -n app.tube.siphon/.MainActivity; sleep 15; adb logcat -d -b crash > "$RUNNER_TEMP/crash.txt" || true; if adb shell pidof app.tube.siphon > /dev/null && ! grep -q 'Process: app.tube.siphon' "$RUNNER_TEMP/crash.txt"; then echo "Siphon opened and is still running."; else echo "Siphon did not stay open."; touch "$RUNNER_TEMP/launch-failed"; adb logcat -d -b main,system,crash | grep -iE 'app\.tube\.siphon|AndroidRuntime|FATAL' | tail -60 >> "$RUNNER_TEMP/crash.txt"; fi
+
+      - name: Report launch failure
+        if: env.IS_RELEASE == 'true' || env.SHRUNK_TEST == 'true'
+        run: |
+          [ -e "$RUNNER_TEMP/launch-failed" ] || exit 0
+          RETRACE=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/retrace | head -1)
+          "$RETRACE" "$(ls app/build/outputs/mapping/release/mapping.txt | head -1)" "$RUNNER_TEMP/crash.txt" > "$RUNNER_TEMP/trace.txt" 2>&1 \
+            || cp "$RUNNER_TEMP/crash.txt" "$RUNNER_TEMP/trace.txt"
+          trace=$(grep -E 'Exception|Error|Caused by|^\s*at |\sat ' "$RUNNER_TEMP/trace.txt" | head -40 | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
+          [ -z "$trace" ] && trace=$(tail -40 "$RUNNER_TEMP/trace.txt" | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
+          echo "::error title=Release crashes on launch; not publishing::${trace:-The app was not running 15 seconds after opening.}"
+          exit 1
+
+      - name: Read version
+        if: env.IS_RELEASE == 'true'
+        run: |
+          VERSION=$(sed -n 2p version.txt | tr -d '[:space:]')
+          echo "RELEASE_TAG=v$VERSION" >> "$GITHUB_ENV"
+          # This version's section of CHANGELOG.md becomes the release notes.
+          awk -v h="## $VERSION" '$0==h{f=1;next} /^## /{f=0} f' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          if [ ! -s "$RUNNER_TEMP/notes.md" ]; then
+            echo "::error::CHANGELOG.md has no '## $VERSION' section for this release."
+            exit 1
+          fi
+
+      # Creates the tag when it doesn't exist yet. Earlier releases (and their APKs) stay on the
+      # Releases page, so going back to one is a download away.
+      - name: Publish GitHub Release
+        if: env.IS_RELEASE == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          target_commitish: ${{ inputs.ref || github.sha }}
+          name: Siphon ${{ env.RELEASE_TAG }}
+          files: app/build/outputs/apk/release/*.apk
+          body_path: ${{ runner.temp }}/notes.md

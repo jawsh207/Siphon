@@ -1,0 +1,89 @@
+package app.tube.siphon.extract
+
+import java.nio.file.Files
+import java.util.Locale
+import kotlinx.coroutines.runBlocking
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.BeforeClass
+import org.junit.Test
+
+/**
+ * Checks against the real YouTube that everything the app needs still works with the current
+ * extractor: search, suggestions, a channel and its tabs, the RSS feed, a video's streams
+ * (including that a stream actually downloads) and comments.
+ *
+ * Skipped unless Gradle runs with -Plive. CI runs it before every release, on every extractor
+ * update, and nightly; a failure there means YouTube has changed something.
+ */
+class LiveYouTubeTest {
+    /** Sets up the source once for all the checks. */
+    companion object {
+        private lateinit var source: VideoSource
+
+        /** Skips everything unless live tests were asked for. */
+        @JvmStatic
+        @BeforeClass
+        fun setUp() {
+            assumeTrue("live YouTube tests run with -Plive", System.getProperty("siphon.live") == "true")
+            source = NewPipeSource.start(Files.createTempDirectory("siphon-live").toFile(), Locale.US)
+        }
+
+        /** YouTube's first upload: short, old and unlikely to be taken down. */
+        const val VIDEO = "https://www.youtube.com/watch?v=jNQXAC9IVRw"
+    }
+
+    @Test fun search() = runBlocking {
+        val results = source.search("blender tutorial", SearchFilter.Videos)
+        assertTrue("no search results", results.items.filterIsInstance<Video>().isNotEmpty())
+        assertTrue("search has no next page", results.next != null)
+        val more = source.moreSearch("blender tutorial", SearchFilter.Videos, results.next!!)
+        assertTrue("second page of search is empty", more.items.isNotEmpty())
+    }
+
+    @Test fun searchChannels() = runBlocking {
+        val results = source.search("blender", SearchFilter.Channels)
+        assertTrue("no channels found", results.items.filterIsInstance<ChannelSummary>().isNotEmpty())
+    }
+
+    @Test fun suggestions() = runBlocking {
+        assertTrue("no suggestions", source.suggestions("how to").isNotEmpty())
+    }
+
+    @Test fun channelTabsAndFeed() = runBlocking {
+        val channelUrl = source.video(VIDEO).video.channelUrl
+        assertTrue("video has no channel", channelUrl != null)
+        val channel = source.channel(channelUrl!!)
+        assertTrue("channel has no name", channel.name.isNotBlank())
+        val videosTab = channel.tabs.firstOrNull { it.kind == ChannelTabKind.Videos }
+        assertTrue("channel has no Videos tab", videosTab != null)
+        assertTrue("Videos tab is empty", source.channelTab(videosTab!!).items.isNotEmpty())
+        assertTrue("RSS feed is empty", source.latestUploads(channel.url).isNotEmpty())
+    }
+
+    @Test fun videoStreamsDownload() = runBlocking {
+        val details = source.video(VIDEO)
+        assertTrue("video has no title", details.video.title.isNotBlank())
+        val streams = details.streams
+        assertTrue("no audio streams", streams.audio.isNotEmpty())
+        assertTrue(
+            "no video streams",
+            streams.muxed.isNotEmpty() || streams.videoOnly.isNotEmpty() || streams.dashMpdUrl != null,
+        )
+        // YouTube can hand out addresses that then refuse to play (HTTP 403), so fetch the
+        // first bytes of one to be sure.
+        val audio = streams.audio.first().url
+        val reply = OkHttpClient().newCall(
+            Request.Builder().url(audio).header("Range", "bytes=0-1023")
+                .header("User-Agent", HttpDownloader.USER_AGENT).build(),
+        ).execute()
+        reply.use { assertTrue("audio stream refused: HTTP ${it.code}", it.code == 200 || it.code == 206) }
+    }
+
+    @Test fun comments() = runBlocking {
+        val comments = source.comments(VIDEO)
+        assertTrue("no comments", comments.items.isNotEmpty())
+    }
+}
