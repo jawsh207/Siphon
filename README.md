@@ -13,16 +13,21 @@ is included in Android's backups.
 
 Early. Done so far:
 
-- The app's frame and theme (the tabs are placeholders).
+- The app's frame and theme, with the search bar above the tabs (the tabs themselves are
+  placeholders).
+- **Search:** suggestions from YouTube and from your past searches while you type, results for
+  videos, channels and playlists with All / Videos / Channels / Playlists filters, and more
+  results as you scroll. Past searches can be removed one by one or all at once. Opening a
+  result isn't there yet.
 - Reading YouTube: search and suggestions, channels and their tabs, each channel's latest
   uploads (from its RSS feed), video details and streams, comments and replies.
 - The database: subscriptions, feed, watch history with resume positions, playlists and past
   searches.
 - Builds, releases and keeping up with YouTube's changes, all in GitHub Actions (below).
 
-Next: search screen, channel pages, subscribing and import/export, the feed, the player (with
-background play and picture-in-picture), the video page with comments, history and playlists,
-then animation polish.
+Next: channel pages, subscribing and import/export, the feed, the player (with background play
+and picture-in-picture), the video page with comments, history and playlists, then animation
+polish.
 
 ## Building
 

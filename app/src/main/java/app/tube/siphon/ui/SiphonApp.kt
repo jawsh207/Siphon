@@ -1,9 +1,18 @@
 package app.tube.siphon.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Subscriptions
 import androidx.compose.material.icons.filled.VideoLibrary
@@ -15,20 +24,30 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ShortNavigationBarItem
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.tube.siphon.R
+import app.tube.siphon.SiphonApplication
 import app.tube.siphon.ui.components.BottomBar
+import app.tube.siphon.ui.components.SearchPill
+import app.tube.siphon.ui.search.SearchScreen
+import kotlinx.coroutines.launch
 
 /** The three tabs along the bottom, each with its outlined and filled (selected) icon. */
 enum class Tab(@StringRes val label: Int, val icon: ImageVector, val selectedIcon: ImageVector, @StringRes val empty: Int) {
@@ -38,14 +57,61 @@ enum class Tab(@StringRes val label: Int, val icon: ImageVector, val selectedIco
 }
 
 /**
- * The app's frame: the current tab above the bottom bar. The tabs are placeholders for now,
- * each saying what will appear there; the screens arrive in later build steps.
+ * The app's frame: a back stack of screens, Home at the bottom. Each screen's scroll position and
+ * typed text are kept while another screen covers it, and dropped when it's closed.
  */
 @Composable
 fun SiphonApp() {
+    val app = LocalContext.current.applicationContext as SiphonApplication
+    val stack = rememberBackStack()
+    val saved = rememberSaveableStateHolder()
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val open: (Screen) -> Unit = { stack.add(it) }
+    val back: () -> Unit = {
+        if (stack.size > 1) {
+            saved.removeState(stack.lastIndex)
+            stack.removeAt(stack.lastIndex)
+        }
+    }
+    BackHandler(enabled = stack.size > 1, onBack = back)
+    val notYet = stringResource(R.string.not_yet)
+
+    Box(Modifier.fillMaxSize()) {
+        saved.SaveableStateProvider(stack.lastIndex) {
+            when (stack.last()) {
+                Screen.Home -> Home(onSearch = { open(Screen.Search) })
+                Screen.Search -> SearchScreen(
+                    source = app.source,
+                    history = app.database.searches(),
+                    onBack = back,
+                    // Video, channel and playlist pages are the next build steps.
+                    onOpen = { scope.launch { snackbar.currentSnackbarData?.dismiss(); snackbar.showSnackbar(notYet) } },
+                )
+            }
+        }
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp))
+    }
+}
+
+/**
+ * The main screen: the search bar pinned above the current tab, and the tabs along the bottom.
+ * The tabs are placeholders for now, each saying what will appear there.
+ */
+@Composable
+private fun Home(onSearch: () -> Unit) {
     var tab by rememberSaveable { mutableStateOf(Tab.Feed) }
+    // Back from another tab returns to the Feed before leaving the app.
+    BackHandler(enabled = tab != Tab.Feed) { tab = Tab.Feed }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        topBar = {
+            // Pinned above the tabs, as in Gallery and Contacts. The strip is opaque in the
+            // background colour (status bar included) so nothing shows around the pill.
+            Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
+                SearchPill(onClick = onSearch, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+            }
+        },
         bottomBar = {
             BottomBar {
                 Tab.entries.forEach { entry ->
@@ -59,14 +125,15 @@ fun SiphonApp() {
             }
         },
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding).padding(32.dp), contentAlignment = Alignment.Center) {
-            Text(
-                stringResource(tab.empty),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
+        AnimatedContent(targetState = tab, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "tab") { shown ->
+            Box(Modifier.fillMaxSize().padding(padding).padding(32.dp), contentAlignment = Alignment.Center) {
+                Text(
+                    stringResource(shown.empty),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            }
         }
     }
 }
-

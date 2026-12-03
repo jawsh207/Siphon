@@ -1,9 +1,53 @@
 <resources>
     <string name="app_name">Siphon</string>
+
+    <!-- Tabs -->
     <string name="tab_feed">Feed</string>
     <string name="tab_subscriptions">Subscriptions</string>
     <string name="tab_library">Library</string>
     <string name="feed_empty">Videos from channels you subscribe to show up here.</string>
     <string name="subscriptions_empty">Channels you subscribe to show up here.</string>
     <string name="library_empty">Your history and playlists show up here.</string>
+    <string name="not_yet">Opening videos, channels and playlists is coming in a later update.</string>
+
+    <!-- Search -->
+    <string name="search_youtube">Search YouTube</string>
+    <string name="back">Back</string>
+    <string name="clear_search">Clear</string>
+    <string name="forget_search">Remove from history</string>
+    <string name="fill_search">Edit this search</string>
+    <string name="clear_history">Clear search history</string>
+    <string name="filter_all">All</string>
+    <string name="filter_videos">Videos</string>
+    <string name="filter_channels">Channels</string>
+    <string name="filter_playlists">Playlists</string>
+    <string name="search_no_results_title">No results</string>
+    <string name="search_no_results_body">YouTube found nothing for “%1$s”. Try other words or another filter.</string>
+    <string name="load_more_failed">Couldn\'t load more. Tap to try again.</string>
+
+    <!-- Lists -->
+    <string name="live">LIVE</string>
+    <string name="verified">Verified</string>
+    <plurals name="views">
+        <item quantity="one">%1$s view</item>
+        <item quantity="other">%1$s views</item>
+    </plurals>
+    <plurals name="subscribers">
+        <item quantity="one">%1$s subscriber</item>
+        <item quantity="other">%1$s subscribers</item>
+    </plurals>
+    <plurals name="video_count">
+        <item quantity="one">%1$s video</item>
+        <item quantity="other">%1$s videos</item>
+    </plurals>
+
+    <!-- Errors -->
+    <string name="try_again">Try again</string>
+    <string name="error_offline_title">No connection</string>
+    <string name="error_offline_body">Check that your phone is online, then try again.</string>
+    <string name="error_blocked_title">YouTube is blocking requests</string>
+    <string name="error_blocked_body">YouTube wants to check you\'re not a bot. This usually passes after a while, or on another network.</string>
+    <string name="error_unavailable_title">Can\'t be watched</string>
+    <string name="error_broken_title">YouTube changed something</string>
+    <string name="error_broken_body">Siphon couldn\'t read YouTube\'s page. A fix usually arrives in an update within a few days.</string>
 </resources>

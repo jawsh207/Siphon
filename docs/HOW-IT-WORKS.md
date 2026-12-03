@@ -20,15 +20,40 @@ so they don't sync between devices, but they are included in Android's backups.
 
 ## Screens
 
+The app keeps a stack of screens, with Home at the bottom (`ui/Navigation.kt`, shown by
+`ui/SiphonApp.kt`). Opening a screen puts it on top; Back takes it off. A covered screen keeps
+its scroll position and typed text.
+
 | Screen | What it's for | File |
 | --- | --- | --- |
+| Home | The search bar above the three tabs | `ui/SiphonApp.kt`, `ui/components/SearchPill.kt` |
 | Feed tab | Placeholder: will list new videos from subscribed channels | `ui/SiphonApp.kt` |
 | Subscriptions tab | Placeholder: will list subscribed channels | `ui/SiphonApp.kt` |
 | Library tab | Placeholder: will hold history and playlists | `ui/SiphonApp.kt` |
+| Search | Typing with suggestions, then results with filters | `ui/search/SearchScreen.kt`, `ui/search/SearchState.kt` |
 
 The look (wallpaper colours, Google Sans Flex, page and card colours) is in `ui/theme/Theme.kt`
 and the bottom bar in `ui/components/BottomBar.kt`, both the same as in Gallery, Contacts and
 Dialtone.
+
+### Search
+
+While you type, the list under the field shows your own past searches that match first (each
+with a button to remove it), then YouTube's suggestions, which are asked for a quarter of a
+second after you stop typing. With nothing typed, it shows your recent searches and a button to
+clear them all. The arrow at the end of a row copies it into the field to keep editing.
+
+Searching saves the words to your history, then shows results with chips to narrow them to
+videos, channels or playlists. More results load as you near the end of the list. If YouTube
+can't be reached or refuses, the screen says which (no connection, blocked for a while, the page
+changed) with a Try again button. Tapping the field brings the suggestions back; Back returns to
+the results.
+
+Result rows (`ui/components/ItemRows.kt`) show a video's thumbnail with its length or LIVE, its
+title, channel, views and age; a channel's picture, name and subscribers; a playlist's
+thumbnail with its number of videos. Thumbnails are loaded and cached by Coil. Numbers are
+shortened the phone's way ("1.2M", "34K"; `ui/components/Counts.kt`), and lengths written as
+"4:13" (`data/Formatting.kt`, which also merges the suggestions).
 
 ## Reading YouTube
 

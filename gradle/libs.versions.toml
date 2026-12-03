@@ -13,6 +13,7 @@ material3 = "1.5.0-beta01"
 materialIcons = "1.7.8"
 room = "2.8.4"
 okhttp = "5.5.1"
+coil = "3.3.0"
 # YouTube support. Updated by Renovate from the extractor's GitHub releases (renovate.json);
 # a new version is released automatically once the live YouTube tests pass. A commit can
 # override this for a hotfix: see CONTRIBUTING.md, Automatic releases.
@@ -34,6 +35,8 @@ androidx-room-runtime = { group = "androidx.room", name = "room-runtime", versio
 androidx-room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = "room" }
 androidx-room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "room" }
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
+coil-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref = "coil" }
+coil-network-okhttp = { group = "io.coil-kt.coil3", name = "coil-network-okhttp", version.ref = "coil" }
 newpipe-extractor = { group = "com.github.teamnewpipe", name = "NewPipeExtractor", version.ref = "newpipeExtractor" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 

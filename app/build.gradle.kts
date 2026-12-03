@@ -125,6 +125,9 @@ dependencies {
         implementation(libs.newpipe.extractor)
     }
     implementation(libs.okhttp)
+    // Loading and caching thumbnails and avatars, over the same OkHttp.
+    implementation(libs.coil.compose)
+    implementation(libs.coil.network.okhttp)
 
     testImplementation(libs.junit)
 }
