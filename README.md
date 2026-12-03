@@ -47,11 +47,13 @@ Early. Done so far:
 - **Player:** the app's own controls (double-tap to skip 10 seconds) with a settings sheet for
   quality (and audio only), speed and audio track; autoplay of Up next; resume where you left off; a mini player
   that keeps the video going while you browse; captions (CC); background play with notification and
-  lock-screen controls; picture-in-picture when leaving the app; full screen sideways.
+  lock-screen controls; picture-in-picture when leaving the app; full screen sideways. Swipe down
+  on the video to shrink it to the mini player (or leave full screen). Captions are fetched only
+  when turned on, and if YouTube won't give them a message says why.
 - The database: subscriptions, feed, watch history with resume positions, playlists and past
   searches.
-- **Motion:** screens slide and fade on springs (a video's page rises from below), tabs fade
-  through, the back gesture shrinks the screen as you drag (predictive back), titles on
+- **Motion:** screens slide and fade on springs (a video's page rises from below), the tabs
+  can be swiped between, the back gesture shrinks the screen as you drag (predictive back), titles on
   Settings and playlists start large and shrink as you scroll, list rows slide when they move,
   the mini player springs in and out, and buttons change shape when pressed.
 - Builds, releases and keeping up with YouTube's changes, all in GitHub Actions (below).

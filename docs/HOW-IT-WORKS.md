@@ -49,8 +49,9 @@ and the bottom bar in `ui/components/BottomBar.kt`, both the same as in Gallery,
 Dialtone.
 
 Moving between screens is animated in `ui/SiphonApp.kt`: a new screen slides in from the side
-(a video's page rises from below) and the closed one goes back the way it came, on springs, and
-the tabs fade through one another. Android's back gesture shrinks the current screen as it's
+(a video's page rises from below) and the closed one goes back the way it came, on springs. The
+tabs sit side by side: swipe left or right to move between them, or tap one in the bar and the
+pager slides there. Android's back gesture shrinks the current screen as it's
 dragged and closes it when let go; letting go early puts it back. Settings and both kinds of
 playlist page have a large title that shrinks into the top bar as the list scrolls up. Rows in
 the feed, History, Subs and playlists slide to their new places when the list changes, the mini
@@ -205,19 +206,24 @@ with a back arrow (`ui/video/Comments.kt`).
 
 **Controls** (`ui/video/PlayerControls.kt`) are the app's own. Tap the video to show or hide
 them; they hide by themselves after a few seconds of playing. A double tap on the left or right
-half jumps back or ahead 10 seconds. They hold: the arrow that shrinks the video to the mini
+half jumps back or ahead 10 seconds, and swiping down on the video does what the arrow at its top
+left does (shrinks the page to the mini player, or leaves full screen). They hold: the arrow that shrinks the video to the mini
 player, back 10 / play-pause / ahead 10 (a spinner while waiting for data), the time, a seek bar,
 **CC** (when the video has captions), **settings** and full screen. Settings opens a sheet with
 **Quality** (every height the video has, and Audio only), **Speed** (0.25× to 2×), **Captions**
 (Off or any of the video's tracks; auto-generated ones are marked "(auto)") and, for videos dubbed
 into other languages, **Audio track**.
 
-**Captions** come with the video's details as YouTube's caption files (WebVTT), loaded alongside
-the video. A caption file YouTube refuses (its caption server often answers apps with "too many
-requests") becomes an empty track rather than stopping the video (`player/ForgivingDataSource.kt`). Each video starts with captions on or off as set in Settings (on means in the phone's
-language, when the video has it). CC turns them off, or on in the phone's language, preferring
-captions a person wrote over auto-generated ones; that and the sheet's choice last for the
-current video only (`player/Captions.kt`).
+**Captions** are listed with the video's details, but only the track chosen is fetched, when it's
+chosen, in YouTube's json3 form (`extract/CaptionFiles.kt`); the app draws it over the video
+itself, white on a dark box, also in picture-in-picture (`ui/video/Captions.kt`). Fetching one
+track at a time avoids the bursts YouTube's caption server turns away; a "too many requests"
+answer is tried again twice. When a track can't be shown, a message says why: YouTube sent
+nothing, YouTube wants a token only its own website can make, the request failed (with its HTTP
+code), or YouTube couldn't be reached. Each video starts with captions on or off as set in
+Settings (on means in the phone's language, when the video has it). CC turns them off, or on in
+the phone's language, preferring captions a person wrote over auto-generated ones
+(`player/Captions.kt`); that and the sheet's choice last for the current video only.
 
 Which streams play is decided in `extract/StreamChoice.kt`: YouTube serves most videos as
 separate picture and sound files, so the player plays one of each together. The picture is the

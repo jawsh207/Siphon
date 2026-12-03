@@ -3,7 +3,6 @@
 package app.tube.siphon.player
 
 import androidx.media3.common.C
-import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import android.net.Uri
@@ -16,21 +15,17 @@ import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
-import androidx.media3.extractor.ExtractorsFactory
-import androidx.media3.extractor.text.DefaultSubtitleParserFactory
-import androidx.media3.extractor.text.SubtitleExtractor
 
 /**
  * Turns a video's MediaItem (see [mediaItemFor]) into what ExoPlayer loads: separate video and
  * audio files played together, one combined file, a live HLS playlist, or audio alone. Separate
  * files are played through their DASH manifests when they have one, so they're fetched in small
- * ranges the way YouTube's servers require; otherwise as plain files. Caption tracks are added
- * alongside. Each part keeps the item's title and artwork, so the notification shows them
+ * ranges the way YouTube's servers require; otherwise as plain files. Captions aren't loaded
+ * here: the video page fetches the one chosen and draws it itself (ui/video/Captions.kt). Each
+ * part keeps the item's title and artwork, so the notification shows them
  * whichever part ExoPlayer reports as current.
  */
 class StreamSourceFactory(private val dataSourceFactory: DataSource.Factory) : MediaSource.Factory {
-    private val subtitleParsers = DefaultSubtitleParserFactory()
-    private val captionDataSources = ForgivingDataSource.Factory(dataSourceFactory)
     // Waits and tries again when YouTube says "too many requests" (YouTubeRetryPolicy).
     private val retry = YouTubeRetryPolicy()
     private val progressive = ProgressiveMediaSource.Factory(dataSourceFactory).setLoadErrorHandlingPolicy(retry)
@@ -69,26 +64,7 @@ class StreamSourceFactory(private val dataSourceFactory: DataSource.Factory) : M
             StreamKind.Muxed -> listOf(progressive.createMediaSource(part(request.first)))
             StreamKind.Hls -> listOf(hls.createMediaSource(part(request.first).buildUpon().setMimeType(MimeTypes.APPLICATION_M3U8).build()))
         }
-        // Captions don't matter when only sound plays.
-        val captions = if (request.kind == StreamKind.AudioOnly) emptyList() else request.captions.mapIndexed(::captionSource)
-        val all = main + captions
         // Offsets adjusted, since the files' timestamps needn't start at the same point.
-        return if (all.size == 1) all.single() else MergingMediaSource(/* adjustPeriodTimeOffsets = */ true, *all.toTypedArray())
-    }
-
-    /**
-     * A caption track as its own source, parsed into captions as it's read (the way ExoPlayer's
-     * own factory adds caption files), labelled so the settings sheet can list it.
-     */
-    private fun captionSource(index: Int, caption: CaptionRequest): MediaSource {
-        val format = Format.Builder()
-            .setId("caption:$index")
-            .setSampleMimeType(MimeTypes.TEXT_VTT)
-            .setLanguage(caption.language.ifEmpty { null })
-            .setLabel(caption.label.ifEmpty { null })
-            .build()
-        val extractors = ExtractorsFactory { arrayOf(SubtitleExtractor(subtitleParsers.create(format), format)) }
-        // A caption file that can't be fetched becomes an empty one rather than stopping playback.
-        return ProgressiveMediaSource.Factory(captionDataSources, extractors).createMediaSource(MediaItem.fromUri(caption.url))
+        return if (main.size == 1) main.single() else MergingMediaSource(/* adjustPeriodTimeOffsets = */ true, *main.toTypedArray())
     }
 }

@@ -80,6 +80,9 @@ class SiphonApplication : Application() {
     /** Likes and dislikes from Return YouTube Dislike. */
     val votes: VoteSource by lazy { VoteSource(httpClient) }
 
+    /** Caption files, fetched one track at a time when the user turns captions on. */
+    val captionSource: app.tube.siphon.extract.CaptionSource by lazy { app.tube.siphon.extract.CaptionSource(httpClient) }
+
     /** Where to skip in videos, from SponsorBlock. */
     val sponsors: SponsorSource by lazy { SponsorSource(httpClient) }
 

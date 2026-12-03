@@ -1,5 +1,6 @@
 package app.tube.siphon.ui.video
 
+import app.tube.siphon.extract.CaptionFetch
 import app.tube.siphon.extract.chapterIndexAt
 import app.tube.siphon.extract.Chapter
 import androidx.compose.material3.ButtonDefaults
@@ -189,6 +190,16 @@ fun VideoScreen(
     var panel by remember { mutableStateOf<Panel>(Panel.Details) }
     var showChapters by remember { mutableStateOf(false) }
     val skips by app.skipSegments.collectAsState()
+    val captions = rememberCaptions(url, details?.captions.orEmpty(), app)
+    // When captions can't be shown, say why rather than showing nothing.
+    val messenger = LocalMessenger.current
+    val captionProblem = when (val result = captions.result) {
+        CaptionFetch.Empty -> stringResource(R.string.captions_empty)
+        CaptionFetch.NeedsToken -> stringResource(R.string.captions_token)
+        is CaptionFetch.Failed -> if (result.code == 0) stringResource(R.string.captions_offline) else stringResource(R.string.captions_failed, result.code)
+        else -> null
+    }
+    LaunchedEffect(captions.result) { captionProblem?.let { messenger.show(it) } }
     var maxHeight by remember { mutableStateOf(app.playerPrefs.maxHeight) }
     var audioOnly by rememberSaveable { mutableStateOf(playingThis?.audioOnly ?: false) }
     var audioTrack by rememberSaveable { mutableStateOf(playingThis?.audioTrack) }
@@ -372,6 +383,7 @@ fun VideoScreen(
                         onOpenChapters = { showChapters = true },
                         segments = skips?.takeIf { it.first == details?.video?.id }?.second.orEmpty(),
                         autoSkip = app.playerPrefs.sponsorAutoSkip,
+                        captions = captions,
                     )
                 }
                 val error = playError

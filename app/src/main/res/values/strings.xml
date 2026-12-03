@@ -139,6 +139,11 @@
     <string name="captions_none">Off</string>
     <string name="captions_on">Turn captions on</string>
     <string name="captions_off">Turn captions off</string>
+    <string name="captions_auto">%1$s (auto)</string>
+    <string name="captions_empty">YouTube sent no captions for this track.</string>
+    <string name="captions_token">YouTube is holding this video\'s captions back from apps right now.</string>
+    <string name="captions_failed">Couldn\'t load captions (HTTP %1$d). Try again in a minute.</string>
+    <string name="captions_offline">Couldn\'t reach YouTube for captions.</string>
     <string name="audio_original">original</string>
     <string name="audio_dubbed">dubbed</string>
     <string name="audio_described">described</string>

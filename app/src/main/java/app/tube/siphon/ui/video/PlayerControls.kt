@@ -1,5 +1,13 @@
 package app.tube.siphon.ui.video
 
+import kotlinx.coroutines.launch
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.Animatable
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material3.FilledTonalButton
@@ -74,9 +82,6 @@ import app.tube.siphon.R
 import app.tube.siphon.data.formatDuration
 import app.tube.siphon.player.PlaybackState
 import app.tube.siphon.player.PlayerPrefs
-import app.tube.siphon.player.captionTracks
-import app.tube.siphon.player.chooseCaptions
-import app.tube.siphon.player.toggleCaptions
 import androidx.compose.material.icons.rounded.ClosedCaption
 import androidx.compose.material.icons.rounded.ClosedCaptionDisabled
 import kotlinx.coroutines.delay
@@ -134,7 +139,8 @@ fun VideoSurface(player: Player, modifier: Modifier = Modifier) {
  * has captions), settings (quality, speed, captions, audio track) and full screen. When playback
  * is inside one of SponsorBlock's [segments] and [autoSkip] is off, a Skip button shows (even with
  * the other controls hidden) that jumps to its end. In
- * picture-in-picture only the picture shows.
+ * picture-in-picture only the picture (and captions) shows. Swiping down on the video does what
+ * the top-left chevron does.
  */
 @Composable
 fun VideoPlayer(
@@ -150,6 +156,7 @@ fun VideoPlayer(
     onOpenChapters: () -> Unit = {},
     segments: List<SkipSegment> = emptyList(),
     autoSkip: Boolean = true,
+    captions: CaptionsState? = null,
 ) {
     var visible by remember { mutableStateOf(true) }
     var touched by remember { mutableIntStateOf(0) }
@@ -162,8 +169,35 @@ fun VideoPlayer(
         }
     }
 
+    // Swiping down on the video does what the chevron does: leaves full screen, or shrinks the
+    // page to the mini player. The picture follows the finger and springs back if let go early.
+    val dismiss = if (fullScreen) onToggleFullScreen else onMinimize
+    val currentDismiss by rememberUpdatedState(dismiss)
+    val pull = remember { Animatable(0f) }
+    val pullScope = rememberCoroutineScope()
     Box(
-        modifier.background(Color.Black).pointerInput(player) {
+        modifier.background(Color.Black)
+            .graphicsLayer { translationY = pull.value }
+            .pointerInput(inPip) {
+                if (inPip) return@pointerInput
+                val far = 96.dp.toPx()
+                detectVerticalDragGestures(
+                    onDragEnd = {
+                        val gone = pull.value > far
+                        pullScope.launch {
+                            if (gone) currentDismiss()
+                            pull.animateTo(0f, spring(dampingRatio = Spring.DampingRatioMediumBouncy))
+                        }
+                    },
+                    onDragCancel = { pullScope.launch { pull.animateTo(0f, spring()) } },
+                    onVerticalDrag = { change, amount ->
+                        change.consume()
+                        // Down only, and with some resistance so it feels attached.
+                        pullScope.launch { pull.snapTo((pull.value + amount * 0.6f).coerceAtLeast(0f)) }
+                    },
+                )
+            }
+            .pointerInput(player) {
             detectTapGestures(
                 onTap = {
                     visible = !visible
@@ -178,6 +212,9 @@ fun VideoPlayer(
         },
     ) {
         VideoSurface(player, Modifier.fillMaxSize())
+        captions?.let {
+            CaptionOverlay(player, it.cues, raised = !inPip && (visible || !state.playWhenReady), compact = inPip, modifier = Modifier.align(Alignment.BottomCenter))
+        }
         if (inPip) return@Box
         AnimatedVisibility(visible || !state.playWhenReady, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f))) {
@@ -244,10 +281,9 @@ fun VideoPlayer(
                                 }
                             }
                         }
-                        val captions = captionTracks(state.tracks)
-                        if (captions.isNotEmpty()) {
-                            val on = captions.any { it.selected }
-                            IconButton(onClick = { toggleCaptions(player, captions); touched++ }) {
+                        if (captions != null && captions.tracks.isNotEmpty()) {
+                            val on = captions.selected != null
+                            IconButton(onClick = { captions.toggle(); touched++ }) {
                                 Icon(
                                     if (on) Icons.Rounded.ClosedCaption else Icons.Rounded.ClosedCaptionDisabled,
                                     stringResource(if (on) R.string.captions_off else R.string.captions_on),
@@ -289,7 +325,7 @@ fun VideoPlayer(
     }
 
     if (showSettings) {
-        SettingsSheet(player, state, settings, onDismiss = { showSettings = false })
+        SettingsSheet(player, state, settings, captions, onDismiss = { showSettings = false })
     }
 }
 
@@ -353,7 +389,7 @@ private fun SeekBar(player: Player, state: PlaybackState, chapters: List<Chapter
 
 /** Quality, speed and (when the video has several) audio track, as rows of chips in a sheet. */
 @Composable
-private fun SettingsSheet(player: Player, state: PlaybackState, settings: PlayerSettings, onDismiss: () -> Unit) {
+private fun SettingsSheet(player: Player, state: PlaybackState, settings: PlayerSettings, captions: CaptionsState?, onDismiss: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 24.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SheetSection(stringResource(R.string.quality)) {
@@ -371,16 +407,21 @@ private fun SettingsSheet(player: Player, state: PlaybackState, settings: Player
                     )
                 }
             }
-            val captions = captionTracks(state.tracks)
-            if (captions.isNotEmpty()) {
+            if (captions != null && captions.tracks.isNotEmpty()) {
                 SheetSection(stringResource(R.string.captions)) {
                     FilterChip(
-                        selected = captions.none { it.selected },
-                        onClick = { chooseCaptions(player, null) },
+                        selected = captions.selected == null,
+                        onClick = { captions.choose(null) },
                         label = { Text(stringResource(R.string.captions_none)) },
                     )
-                    captions.forEach { track ->
-                        FilterChip(selected = track.selected, onClick = { chooseCaptions(player, track) }, label = { Text(track.label) })
+                    captions.tracks.forEach { track ->
+                        val name = if (track.autoGenerated) stringResource(R.string.captions_auto, track.label) else track.label
+                        val chosen = captions.selected == track
+                        FilterChip(
+                            selected = chosen,
+                            onClick = { captions.choose(track) },
+                            label = { Text(if (chosen && captions.loading) "$name…" else name) },
+                        )
                     }
                 }
             }

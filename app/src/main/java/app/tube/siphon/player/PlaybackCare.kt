@@ -35,8 +35,6 @@ private const val RELOAD_GAP_MS = 120_000L
  *
  * - **History:** saves where the video is every few seconds while it plays, and whenever it
  *   pauses or changes, so it resumes from there (unless history is turned off in Settings).
- * - **Captions:** each new video starts with captions on or off as set in Settings; a choice made
- *   in the player lasts only for that video.
  * - **Stuck playback:** if it waits for data for [STALL_MS] while meant to be playing, or YouTube
  *   refuses a request (stream addresses expire after some hours), it fetches fresh addresses for
  *   the same video and carries on from the same point, with the same quality and audio choices.
@@ -120,14 +118,7 @@ fun PlaybackCare(player: Player?, app: SiphonApplication, onSkipped: (SkipSegmen
         }
     }
 
-    // Captions start as Settings says for each new video; a choice in the player lasts for that
-    // video only. Restarting the same video (a quality change) keeps the choice.
-    val lastVideo = remember { arrayOfNulls<String>(1) }
-    LaunchedEffect(player) {
-        lastVideo[0] = player.currentMediaItem?.mediaId
-        applyCaptionDefault(player, app.playerPrefs)
-        loadSegments()
-    }
+    LaunchedEffect(player) { loadSegments() }
 
     // Jumping past marked parts, checked four times a second so little of one plays first.
     LaunchedEffect(player) {
@@ -204,12 +195,10 @@ fun PlaybackCare(player: Player?, app: SiphonApplication, onSkipped: (SkipSegmen
 
             override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
                 val id = mediaItem?.mediaId
-                if (id != null && id != lastVideo[0]) applyCaptionDefault(player, app.playerPrefs)
                 loadSegments()
                 // Any video that isn't the queue's own ends the queue.
                 val queue = app.queue.value
                 if (id != null && queue != null && !queue.isCurrent(id)) app.queue.value = null
-                lastVideo[0] = id
             }
 
             override fun onPlayerError(error: PlaybackException) {

@@ -1,5 +1,9 @@
 package app.tube.siphon.ui
 
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.pager.HorizontalPager
 import app.tube.siphon.ui.video.categoryLabel
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
@@ -256,8 +260,8 @@ fun SiphonApp() {
 
 /**
  * The main screen: the search bar pinned above the current tab, and the tabs along the bottom:
- * Home, Feed, Shorts, Subs and History.
- * The search bar ends with Settings, and on the Subscriptions tab a list/grid switch too.
+ * Home, Feed, Shorts, Subs and History, which can also be swiped between. The search bar ends
+ * with Settings, and on the Subscriptions tab a list/grid switch too.
  */
 @Composable
 private fun Home(
@@ -293,6 +297,19 @@ private fun Home(
     LaunchedEffect(shortsInFeed) { if (shortsInFeed && tab == Tab.Shorts) tab = Tab.Feed }
     // Back from another tab returns Home before leaving the app.
     BackHandler(enabled = tab != Tab.Home) { tab = Tab.Home }
+    // The tabs sit side by side and can be swiped between. [tab] follows a swipe once it settles;
+    // a tap on the bar (or Back) slides the pager to the tab chosen.
+    val pager = rememberPagerState(initialPage = tabs.indexOf(tab).coerceAtLeast(0)) { tabs.size }
+    val currentTabs by rememberUpdatedState(tabs)
+    LaunchedEffect(pager) {
+        snapshotFlow { pager.settledPage }.collect { page -> currentTabs.getOrNull(page)?.let { tab = it } }
+    }
+    LaunchedEffect(tab, tabs) {
+        val page = tabs.indexOf(tab)
+        if (page >= 0 && page != pager.currentPage) pager.animateScrollToPage(page)
+    }
+    // While a swipe is under way, the bar already shows where it's heading.
+    val shownTab = if (pager.isScrollInProgress) tabs.getOrElse(pager.targetPage) { tab } else tab
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
         topBar = {
@@ -312,9 +329,9 @@ private fun Home(
                 BottomBar {
                     tabs.forEach { entry ->
                         ShortNavigationBarItem(
-                            selected = tab == entry,
+                            selected = shownTab == entry,
                             onClick = { tab = entry },
-                            icon = { Icon(if (tab == entry) entry.selectedIcon else entry.icon, contentDescription = null) },
+                            icon = { Icon(if (shownTab == entry) entry.selectedIcon else entry.icon, contentDescription = null) },
                             label = { Text(stringResource(entry.label)) },
                         )
                     }
@@ -322,16 +339,8 @@ private fun Home(
             }
         },
     ) { padding ->
-        // Tabs fade through: the new one fades in growing slightly, as Material's fade-through does.
-        AnimatedContent(
-            targetState = tab,
-            transitionSpec = {
-                (fadeIn(spring(stiffness = Spring.StiffnessMedium)) + scaleIn(spring(stiffness = Spring.StiffnessMediumLow), initialScale = 0.96f)) togetherWith
-                    fadeOut(spring(stiffness = Spring.StiffnessHigh))
-            },
-            label = "tab",
-        ) { shown ->
-            when (shown) {
+        HorizontalPager(state = pager, key = { tabs[it] }, modifier = Modifier.fillMaxSize()) { page ->
+            when (tabs[page]) {
                 Tab.Home -> HomeTab(
                     state = homeState,
                     onOpenVideo = { onOpenItemUrl(it, onOpenItem) },

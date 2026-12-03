@@ -70,8 +70,6 @@ import app.tube.siphon.BuildConfig
 import app.tube.siphon.R
 import app.tube.siphon.SiphonApplication
 import app.tube.siphon.data.FeedWorker
-import app.tube.siphon.player.LocalPlayer
-import app.tube.siphon.player.applyCaptionDefault
 import app.tube.siphon.ui.LocalMessenger
 import app.tube.siphon.ui.components.ListRow
 import app.tube.siphon.ui.components.SEGMENT_GAP
@@ -107,8 +105,6 @@ fun SettingsScreen(app: SiphonApplication, files: SubscriptionFiles, onBack: () 
     val scope = rememberCoroutineScope()
     val messenger = LocalMessenger.current
     val uriHandler = LocalUriHandler.current
-    val livePlayer = LocalPlayer.current
-    // Caption changes apply to what's playing too, not just what plays next.
     var dialog by remember { mutableStateOf<Dialog?>(null) }
     var maxHeight by remember { mutableStateOf(player.maxHeight) }
     var captionsOn by remember { mutableStateOf(player.captionsOn) }
@@ -163,18 +159,8 @@ fun SettingsScreen(app: SiphonApplication, files: SubscriptionFiles, onBack: () 
                 ListRow(
                     Icons.Outlined.ClosedCaption, stringResource(R.string.settings_captions), segmentShape(1, 5), row,
                     summary = stringResource(R.string.settings_captions_summary, captionLanguage),
-                    onClick = {
-                        captionsOn = !captionsOn
-                        player.captionsOn = captionsOn
-                        livePlayer?.let { applyCaptionDefault(it, player) }
-                    },
-                    trailing = {
-                        Switch(checked = captionsOn, onCheckedChange = {
-                            captionsOn = it
-                            player.captionsOn = it
-                            livePlayer?.let { p -> applyCaptionDefault(p, player) }
-                        })
-                    },
+                    onClick = { captionsOn = !captionsOn; player.captionsOn = captionsOn },
+                    trailing = { Switch(checked = captionsOn, onCheckedChange = { captionsOn = it; player.captionsOn = it }) },
                 )
             }
             item(key = "autoplay") {
