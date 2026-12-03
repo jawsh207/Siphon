@@ -82,6 +82,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.ui.PlayerView
 import app.tube.siphon.LocalInPictureInPicture
 import app.tube.siphon.MainActivity
@@ -224,7 +225,10 @@ fun VideoScreen(
             }
 
             override fun onPlayerError(error: PlaybackException) {
-                playError = "$failed (${error.errorCodeName})"
+                // The server's status (403, 404…) says much more than the error's category.
+                val http = generateSequence(error as Throwable) { it.cause }
+                    .filterIsInstance<HttpDataSource.InvalidResponseCodeException>().firstOrNull()
+                playError = "$failed (${http?.let { "HTTP ${it.responseCode}" } ?: error.errorCodeName})"
             }
         }
         p.addListener(listener)
