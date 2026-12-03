@@ -32,7 +32,18 @@ echo "Live tests failed; trying once more in 60 seconds."
 sleep 60
 if run "$@"; then report; exit 0; fi
 
-grep -E ' > .* FAILED$|AssertionError|SourceException|Exception: ' live.log | head -20 | while IFS= read -r line; do
+grep -E ' > .* FAILED$' live.log | head -20 | while IFS= read -r line; do
   echo "::error title=Live YouTube test failed::${line}"
 done
+# The full reasons (including the extractor's own message, such as where YouTube redirected).
+if [ -f "$RESULTS" ]; then
+  python3 - "$RESULTS" <<'PY'
+import sys, xml.etree.ElementTree as ET
+for case in ET.parse(sys.argv[1]).getroot().iter("testcase"):
+    for failure in case.iter("failure"):
+        causes = [l.strip() for l in (failure.text or "").splitlines() if l.strip().startswith("Caused by") or l.strip().startswith("app.tube")]
+        text = (failure.get("message") or "") + " | " + " | ".join(causes[:4])
+        print(f"::error title={case.get('name')}::{text[:900]}")
+PY
+fi
 exit 1
