@@ -19,7 +19,7 @@ DUMP=/sdcard/ui.xml
 fail() { touch "$OUT/launch-failed"; }
 
 # Prints the centre of the first on-screen element whose text or description is exactly $1 (or,
-# with "clickable-below Y", the first clickable element lower than Y pixels), as "x y".
+# with "containing TEXT", whose text contains TEXT), as "x y".
 find_node() {
   adb shell uiautomator dump "$DUMP" > /dev/null 2>&1 || return 1
   adb exec-out cat "$DUMP" > "$OUT/ui.xml" 2> /dev/null || return 1
@@ -40,8 +40,8 @@ for n in nodes:
     c = centre(n)
     if c is None:
         continue
-    if mode == "clickable-below":
-        if n.get("clickable") == "true" and c[1] > int(sys.argv[3]):
+    if mode == "containing":
+        if sys.argv[3] in (n.get("text") or ""):
             print(c[2], c[3]); sys.exit(0)
     elif mode in (n.get("text"), n.get("content-desc")):
         print(c[2], c[3]); sys.exit(0)
@@ -85,10 +85,15 @@ if tap "Search YouTube"; then
   adb shell input text nasa
   adb shell input keyevent KEYCODE_ENTER
   sleep 10
-  # The first result: the first clickable thing under the search field.
-  if tap clickable-below 400; then
+  # The first video in the results: the first line with a view count.
+  if tap containing views; then
     # The video's page: details, comments and the player (playback itself may be refused).
     sleep 15
+    if find_node Subscribe > /dev/null || find_node Subscribed > /dev/null; then
+      echo "The video's page opened."
+    else
+      echo "::warning title=Walk-through::A result was tapped, but the video's page didn't show its channel line."
+    fi
     adb shell input swipe 540 1800 540 900 300
     sleep 3
     adb shell input keyevent KEYCODE_BACK
