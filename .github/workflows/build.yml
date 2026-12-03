@@ -22,6 +22,10 @@ on:
         description: Shrunk test build (release variant with the dev key, not published)
         type: boolean
         default: false
+      live:
+        description: Also run the live YouTube tests
+        type: boolean
+        default: false
   # Called by release.yml once it has committed the new version.
   workflow_call:
     inputs:
@@ -157,7 +161,7 @@ jobs:
 
       # Releases made by release.yml have already passed these before their version was committed.
       - name: Live YouTube tests
-        if: env.EXTRACTOR_UPDATE == 'true' || (env.IS_RELEASE == 'true' && !inputs.release)
+        if: env.EXTRACTOR_UPDATE == 'true' || (env.IS_RELEASE == 'true' && !inputs.release) || (github.event_name == 'workflow_dispatch' && inputs.live)
         run: scripts/ci/live-tests.sh
 
       # When an extractor update doesn't build or doesn't work, says on the pull request where

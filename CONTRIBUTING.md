@@ -93,3 +93,7 @@ pass and the release opens on the emulator:
   with the next release. Major updates wait for review.
 
 Automatic releases say "Automatic release." at the top of their notes.
+
+To check by hand, run the **Build APK** workflow from the Actions tab: tick "Also run the live
+YouTube tests" to test against YouTube, or "Shrunk test build" to build the release variant
+with the dev key and open it on an emulator, without publishing anything.
