@@ -134,8 +134,8 @@ class LiveYouTubeTest {
             fun panel(v: String?): String {
                 val answer = post("get_panel", """{"context":${context(v)},"panelId":"PAmodern_transcript_view","params":"$panelParams"}""", v)
                 val keys = Regex("\"([A-Za-z]+)\":").findAll(answer).map { it.groupValues[1] }.distinct().drop(40).take(60).joinToString(",")
-                val at = answer.indexOf("macroMarkersPanelItemViewModel").coerceAtLeast(0)
-                return "sample=${answer.substring(at, (at + 1500).coerceAtMost(answer.length))}"
+                val at = answer.indexOf("\"timelineItemViewModel\":{").coerceAtLeast(0)
+                return "sample=${answer.substring(at, (at + 1200).coerceAtMost(answer.length))}"
             }
             fun transcript(v: String?) = post("get_transcript", """{"context":${context(v)},"params":"${transcriptParams("jNQXAC9IVRw", "en", false)}"}""", v).take(200)
             val reply = panel(null)
