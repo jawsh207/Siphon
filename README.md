@@ -15,7 +15,7 @@ Early. Done so far:
 
 - The app's frame and theme, with the search bar above five tabs: **Home** (continue watching,
   suggestions from what you've watched, and YouTube's music, gaming, podcast, movie and live
-  lists), **Feed**, **Shorts** (from your subscriptions, with a full-screen swipe viewer),
+  lists), **Feed**, **Shorts** (from your subscriptions, with a full-screen swipe viewer; or in the feed instead, set in Settings),
   **Subs** and **History**.
 - **Search:** suggestions from YouTube and from your past searches while you type, results for
   videos, channels and playlists with All / Videos / Channels / Playlists filters, and more
@@ -29,7 +29,7 @@ Early. Done so far:
 - **Feed:** uploads from every subscribed channel in the last 90 days, newest first, grouped
   into Today, Yesterday, This week, This month and Older, with New on videos found since you
   last looked, and video lengths. Pull down to refresh; it also refreshes when opened (if it's been half an hour)
-  and in the background about every 3 hours. Shorts can be hidden.
+  and in the background about every 3 hours. Shows each video's views.
 - **Video page:** the video stays pinned at the top while the title, views, likes and dislikes
   (dislikes estimated by Return YouTube Dislike), date, channel with Subscribe, description,
   comments and Up next scroll under it. Comments and replies open in place of the details.

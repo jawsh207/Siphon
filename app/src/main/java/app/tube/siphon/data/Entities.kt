@@ -1,5 +1,6 @@
 package app.tube.siphon.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -24,7 +25,7 @@ data class Subscription(
 
 /**
  * A video in the subscription feed. Removed with its channel when the user unsubscribes.
- * [durationSeconds] is -1 until known (the RSS feed doesn't give it). [firstSeenAt] is when the
+ * [durationSeconds] is -1 until known (the RSS feed doesn't give it); [viewCount] -1 likewise. [firstSeenAt] is when the
  * app first found it, which marks videos as new.
  */
 @Entity(tableName = "feed", foreignKeys = [ForeignKey(Subscription::class, ["channelId"], ["channelId"], onDelete = ForeignKey.CASCADE)], indices = [Index("channelId"), Index("uploadedAt")])
@@ -40,6 +41,7 @@ data class FeedVideo(
     val isShort: Boolean,
     val isLive: Boolean,
     val firstSeenAt: Long,
+    @ColumnInfo(defaultValue = "-1") val viewCount: Long = -1,
 )
 
 /**

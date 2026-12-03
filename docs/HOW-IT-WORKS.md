@@ -28,8 +28,8 @@ its scroll position and typed text.
 | --- | --- | --- |
 | Home screen | The search bar (with Settings at its end) above the five tabs | `ui/SiphonApp.kt`, `ui/components/SearchPill.kt` |
 | Home tab | Continue watching, For you, and YouTube's public lists | `ui/home/HomeTab.kt`, `ui/home/HomeState.kt` |
-| Feed tab | New videos from subscribed channels, by date | `ui/feed/FeedTab.kt` |
-| Shorts tab | Shorts from subscribed channels as a grid | `ui/shorts/ShortsTab.kt` |
+| Feed tab | New videos from subscribed channels, by date (Shorts too, if set) | `ui/feed/FeedTab.kt` |
+| Shorts tab | Shorts from subscribed channels as a grid (shown when Shorts aren't in the feed) | `ui/shorts/ShortsTab.kt` |
 | Shorts viewer | Full-screen Shorts, swiping up and down | `ui/shorts/ShortsViewer.kt` |
 | Subs tab | Subscribed channels as a list or grid | `ui/subscriptions/SubscriptionsTab.kt` |
 | History tab | Watched videos by day, with how far each got | `ui/history/HistoryTab.kt` |
@@ -122,10 +122,13 @@ The rules for subscribing, unsubscribing, importing and exporting are in
 
 The Feed tab lists every subscribed channel's uploads from the last 90 days, newest first,
 under Today, Yesterday, This week, This month and Older (`data/FeedSections.kt`, by calendar
-day). Each video shows a full-width thumbnail, its title, channel and age ("3 hr. ago", in the
-phone's language). Videos found since the feed was last looked at carry a **New** label; leaving
-the tab marks everything as seen. A **Shorts** chip at the top hides or shows Shorts, and is
-remembered.
+day). Each video shows a full-width thumbnail, its title, channel, views (from the RSS feed,
+refreshed each time) and age ("3 hr. ago", in the phone's language). Videos found since the feed
+was last looked at carry a **New** label; leaving the tab marks everything as seen.
+
+Where Shorts go is set in Settings → **Show Shorts in feed**: on, they're in the feed with
+everything else and there's no Shorts tab; off (the default), they're left out of the feed and
+shown in their own Shorts tab instead.
 
 The feed is filled by `data/FeedRefresher.kt`, which fetches each subscribed channel's RSS feed,
 four channels at a time, and merges the result with what's saved. It runs:
@@ -239,7 +242,7 @@ The gear at the end of the search bar opens Settings (`ui/settings/SettingsScree
   whether videos start with captions on (the player's CC changes it for one video only),
   autoplay, picture-in-picture when leaving the app from a video's page, and
   dislike estimates from Return YouTube Dislike (turning these off stops sending video IDs to it).
-- **Feed:** show Shorts (the same as the chip on the feed), and how often it refreshes in the
+- **Feed:** show Shorts in the feed (on) or in their own tab (off), and how often it refreshes in the
   background: off, or about every 1, 3 (the default), 6 or 12 hours.
 - **Subscriptions:** import from NewPipe, export.
 - **History:** keep watch history (off stops saving what's watched and where it was left), clear

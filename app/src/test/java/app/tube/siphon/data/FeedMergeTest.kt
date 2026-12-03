@@ -78,4 +78,11 @@ class FeedMergeTest {
         val marked = markShorts(rows, setOf("bbbbbbbbbbb"))
         assertEquals(listOf(false, true), marked.map { it.isShort })
     }
+
+    @Test fun viewCountsTakenFreshOrKept() {
+        val first = mergeFeed(channel, emptyList(), listOf(video("aaaaaaaaaaa").copy(viewCount = 100)), now)
+        assertEquals(100L, first.single().viewCount)
+        assertEquals(250L, mergeFeed(channel, first, listOf(video("aaaaaaaaaaa").copy(viewCount = 250)), now).single().viewCount)
+        assertEquals(100L, mergeFeed(channel, first, listOf(video("aaaaaaaaaaa").copy(viewCount = -1)), now).single().viewCount)
+    }
 }

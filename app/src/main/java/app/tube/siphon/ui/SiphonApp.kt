@@ -20,6 +20,8 @@ import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.SmartDisplay
 import androidx.compose.material.icons.outlined.Subscriptions
+import androidx.compose.material.icons.outlined.RecentActors
+import androidx.compose.material.icons.filled.RecentActors
 import androidx.compose.material.icons.outlined.DynamicFeed
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Home
@@ -32,6 +34,8 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -82,9 +86,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 /** The tabs along the bottom, each with its outlined and filled (selected) icon. */
 enum class Tab(@StringRes val label: Int, val icon: ImageVector, val selectedIcon: ImageVector) {
     Home(R.string.tab_home, Icons.Outlined.Home, Icons.Filled.Home),
-    Feed(R.string.tab_feed, Icons.Outlined.DynamicFeed, Icons.Filled.DynamicFeed),
+    Feed(R.string.tab_feed, Icons.Outlined.Subscriptions, Icons.Filled.Subscriptions),
     Shorts(R.string.tab_shorts, Icons.Outlined.SmartDisplay, Icons.Filled.SmartDisplay),
-    Subscriptions(R.string.tab_subscriptions_short, Icons.Outlined.Subscriptions, Icons.Filled.Subscriptions),
+    Subscriptions(R.string.tab_subscriptions_short, Icons.Outlined.RecentActors, Icons.Filled.RecentActors),
     History(R.string.tab_history, Icons.Outlined.History, Icons.Filled.History),
 }
 
@@ -218,6 +222,10 @@ private fun Home(
         }
         IconButton(onClick = onSettings) { Icon(Icons.Rounded.Settings, stringResource(R.string.settings)) }
     }
+    // The Shorts tab shows only when Shorts are kept out of the feed (Settings).
+    val shortsInFeed by app.feedPrefs.showShortsFlow.collectAsState()
+    val tabs = Tab.entries.filter { it != Tab.Shorts || !shortsInFeed }
+    LaunchedEffect(shortsInFeed) { if (shortsInFeed && tab == Tab.Shorts) tab = Tab.Feed }
     // Back from another tab returns Home before leaving the app.
     BackHandler(enabled = tab != Tab.Home) { tab = Tab.Home }
     Scaffold(
@@ -237,7 +245,7 @@ private fun Home(
             Column {
                 miniPlayer()
                 BottomBar {
-                    Tab.entries.forEach { entry ->
+                    tabs.forEach { entry ->
                         ShortNavigationBarItem(
                             selected = tab == entry,
                             onClick = { tab = entry },

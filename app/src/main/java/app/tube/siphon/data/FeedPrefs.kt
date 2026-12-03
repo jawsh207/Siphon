@@ -1,6 +1,9 @@
 package app.tube.siphon.data
 
 import android.content.Context
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * The feed's small settings and bookkeeping, kept in the app's preferences (backed up with the
@@ -21,10 +24,21 @@ class FeedPrefs(context: Context) {
         get() = prefs.getLong("seenUntil", 0)
         set(value) = prefs.edit().putLong("seenUntil", value).apply()
 
-    /** Whether Shorts appear in the feed. */
+    private val _showShorts = MutableStateFlow(prefs.getBoolean("showShorts", false))
+
+    /**
+     * Where Shorts go: in the feed with everything else (true), or in their own Shorts tab
+     * (false, the default), which is shown only then.
+     */
+    val showShortsFlow: StateFlow<Boolean> = _showShorts.asStateFlow()
+
+    /** The current value of [showShortsFlow]; setting it updates the feed and tabs at once. */
     var showShorts: Boolean
-        get() = prefs.getBoolean("showShorts", true)
-        set(value) = prefs.edit().putBoolean("showShorts", value).apply()
+        get() = _showShorts.value
+        set(value) {
+            prefs.edit().putBoolean("showShorts", value).apply()
+            _showShorts.value = value
+        }
 
     /** How often the feed refreshes in the background, in hours; 0 turns it off. */
     var refreshHours: Int

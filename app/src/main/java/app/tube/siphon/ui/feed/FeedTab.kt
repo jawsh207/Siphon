@@ -18,7 +18,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Subscriptions
 import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
@@ -55,6 +54,7 @@ import app.tube.siphon.ui.components.Badge
 import app.tube.siphon.ui.components.EmptyState
 import app.tube.siphon.ui.components.SectionHeader
 import app.tube.siphon.ui.components.Thumbnail
+import app.tube.siphon.ui.components.viewsText
 import java.time.ZoneId
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -69,7 +69,9 @@ private const val FEED_LIMIT = 500
  * The Feed tab: every subscribed channel's uploads from the last 90 days, newest first, under
  * Today, Yesterday, This week, This month and Older. Videos found since the feed was last looked
  * at are marked New. Pull down to refresh; it also refreshes by itself when opened if it hasn't
- * for half an hour (and in the background, see FeedWorker). A chip hides or shows Shorts.
+ * for half an hour (and in the background, see FeedWorker). Shorts are included only when
+ * Settings → Show Shorts in feed is on; otherwise they have their own tab. Each video shows its
+ * channel, views and age.
  */
 @Composable
 fun FeedTab(
@@ -84,7 +86,7 @@ fun FeedTab(
     val scope = rememberCoroutineScope()
     val messenger = LocalMessenger.current
     val resources = LocalContext.current.resources
-    var showShorts by remember { mutableStateOf(prefs.showShorts) }
+    val showShorts by prefs.showShortsFlow.collectAsState()
     val videosFlow = remember(showShorts) { feed.observe(showShorts, FEED_LIMIT) }
     val videos by videosFlow.collectAsState(initial = null)
     val subscriptionCount by remember { subscriptions.observeAll().map { it.size } }.collectAsState(initial = null)
@@ -123,14 +125,6 @@ fun FeedTab(
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
                 item(key = "top") {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                        FilterChip(
-                            selected = showShorts,
-                            onClick = {
-                                showShorts = !showShorts
-                                prefs.showShorts = showShorts
-                            },
-                            label = { Text(stringResource(R.string.feed_shorts)) },
-                        )
                         progress?.let { p ->
                             Text(
                                 stringResource(R.string.feed_checking, p.done, p.total),
@@ -191,7 +185,7 @@ private fun FeedCard(video: FeedVideo, isNew: Boolean, now: Long, onClick: () ->
             Column(Modifier.weight(1f)) {
                 Text(video.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(
-                    "${video.channelName} · $age",
+                    listOfNotNull(video.channelName, viewsText(video.viewCount), age.toString()).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,

@@ -34,6 +34,7 @@ fun mergeFeed(channelId: String, existing: List<FeedVideo>, fresh: List<Video>, 
             isShort = video.isShort || old?.isShort == true,
             isLive = video.isLive,
             firstSeenAt = old?.firstSeenAt ?: now,
+            viewCount = if (video.viewCount >= 0) video.viewCount else old?.viewCount ?: -1,
         )
     }
 }
