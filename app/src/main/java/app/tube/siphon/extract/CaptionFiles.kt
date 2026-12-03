@@ -1,5 +1,17 @@
 package app.tube.siphon.extract
 
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resumeWithException
+import kotlin.coroutines.resume
+import java.util.concurrent.Executors
+import java.util.Locale
+import java.nio.ByteBuffer
+import java.io.ByteArrayOutputStream
+import android.net.http.UrlResponseInfo
+import android.net.http.UrlRequest
+import android.net.http.HttpException
+import android.net.http.HttpEngine
+import android.content.Context
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -37,29 +49,35 @@ sealed interface CaptionFetch {
 
 /**
  * Fetches a video's caption track from YouTube's caption server (the [Caption.url] the extractor
- * gave, in YouTube's "json3" form) when the user turns it on, one track at a time. That server
- * often answers apps with HTTP 429 ("too many requests"), so a 429 is tried again twice, after 2
- * and then 5 seconds, before giving up. The answer says plainly what happened, so the player can
+ * gave, in YouTube's "json3" form) when the user turns it on, one track at a time.
+ *
+ * That server answers "too many requests" (HTTP 429) to connections that don't look like a web
+ * browser's, judging by how the secure connection is opened rather than by any header. So the
+ * request goes through Android's own copy of Chrome's network stack (HttpEngine, part of Android
+ * since 14), which opens connections the way Chrome does, with a Chrome user agent to match; the
+ * app's usual client (OkHttp) is used only if that isn't available. A 429 is still tried again
+ * twice, after 2 and then 5 seconds. The answer says plainly what happened, so the player can
  * tell the user why nothing shows.
  */
-class CaptionSource(private val client: OkHttpClient) {
+class CaptionSource(private val context: Context, private val client: OkHttpClient) {
+    private val engine: HttpEngine? by lazy { runCatching { HttpEngine.Builder(context).build() }.getOrNull() }
+    private val executor = Executors.newSingleThreadExecutor()
+
     /** The captions at [url]. */
     suspend fun fetch(url: String): CaptionFetch = withContext(Dispatchers.IO) {
         var result: CaptionFetch = CaptionFetch.Failed(0)
         for (wait in listOf(0L, 2_000L, 5_000L)) {
             delay(wait)
             result = try {
-                val request = Request.Builder().url(url).header("User-Agent", HttpDownloader.USER_AGENT).build()
-                client.newCall(request).execute().use { reply ->
-                    if (!reply.isSuccessful) {
-                        CaptionFetch.Failed(reply.code)
-                    } else {
-                        val cues = parseJson3(reply.body.string())
-                        when {
-                            cues.isNotEmpty() -> CaptionFetch.Loaded(cues)
-                            needsToken(url) -> CaptionFetch.NeedsToken
-                            else -> CaptionFetch.Empty
-                        }
+                val (code, body) = engine?.let { get(it, url) } ?: getWithOkHttp(url)
+                if (code !in 200..299) {
+                    CaptionFetch.Failed(code)
+                } else {
+                    val cues = parseJson3(body)
+                    when {
+                        cues.isNotEmpty() -> CaptionFetch.Loaded(cues)
+                        needsToken(url) -> CaptionFetch.NeedsToken
+                        else -> CaptionFetch.Empty
                     }
                 }
             } catch (_: IOException) {
@@ -68,6 +86,55 @@ class CaptionSource(private val client: OkHttpClient) {
             if (result !is CaptionFetch.Failed || result.code != 429) break
         }
         result
+    }
+
+    /** GETs [url] through HttpEngine: the status code and the body as text. */
+    private suspend fun get(engine: HttpEngine, url: String): Pair<Int, String> = suspendCancellableCoroutine { done ->
+        val body = ByteArrayOutputStream()
+        val callback = object : UrlRequest.Callback {
+            override fun onRedirectReceived(request: UrlRequest, info: UrlResponseInfo, newLocationUrl: String) = request.followRedirect()
+
+            override fun onResponseStarted(request: UrlRequest, info: UrlResponseInfo) = request.read(ByteBuffer.allocateDirect(32 * 1024))
+
+            override fun onReadCompleted(request: UrlRequest, info: UrlResponseInfo, buffer: ByteBuffer) {
+                buffer.flip()
+                val bytes = ByteArray(buffer.remaining())
+                buffer.get(bytes)
+                body.write(bytes)
+                buffer.clear()
+                request.read(buffer)
+            }
+
+            override fun onSucceeded(request: UrlRequest, info: UrlResponseInfo) {
+                if (done.isActive) done.resume(info.httpStatusCode to body.toString(Charsets.UTF_8))
+            }
+
+            override fun onFailed(request: UrlRequest, info: UrlResponseInfo?, error: HttpException) {
+                if (done.isActive) done.resumeWithException(IOException(error))
+            }
+
+            override fun onCanceled(request: UrlRequest, info: UrlResponseInfo?) {
+                if (done.isActive) done.resumeWithException(IOException("cancelled"))
+            }
+        }
+        val request = engine.newUrlRequestBuilder(url, executor, callback)
+            .addHeader("User-Agent", CHROME_USER_AGENT)
+            .addHeader("Referer", "https://www.youtube.com/")
+            .addHeader("Accept-Language", "${Locale.getDefault().toLanguageTag()},en;q=0.8")
+            .build()
+        done.invokeOnCancellation { request.cancel() }
+        request.start()
+    }
+
+    /** GETs [url] with OkHttp, for when HttpEngine isn't there. */
+    private fun getWithOkHttp(url: String): Pair<Int, String> {
+        val request = Request.Builder().url(url).header("User-Agent", HttpDownloader.USER_AGENT).build()
+        return client.newCall(request).execute().use { it.code to it.body.string() }
+    }
+
+    private companion object {
+        /** Chrome on Android, in the shortened form Chrome itself now sends. */
+        const val CHROME_USER_AGENT = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Mobile Safari/537.36"
     }
 }
 

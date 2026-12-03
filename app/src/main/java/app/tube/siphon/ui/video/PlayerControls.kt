@@ -1,5 +1,6 @@
 package app.tube.siphon.ui.video
 
+import app.tube.siphon.ui.LocalScreenPull
 import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.rememberCoroutineScope
@@ -169,8 +170,11 @@ fun VideoPlayer(
         }
     }
 
-    // Swiping down on the video does what the chevron does: leaves full screen, or shrinks the
-    // page to the mini player. The picture follows the finger and springs back if let go early.
+    // Swiping down on the video does what the chevron does. On the page, the whole page follows
+    // the finger, showing the screen it was opened from underneath (LocalScreenPull), and closes
+    // if pulled far enough. In full screen, or where there's no screen underneath, the picture
+    // alone follows the finger and leaving full screen (or the page) happens past the same point.
+    val pagePull = LocalScreenPull.current.takeIf { !fullScreen }
     val dismiss = if (fullScreen) onToggleFullScreen else onMinimize
     val currentDismiss by rememberUpdatedState(dismiss)
     val pull = remember { Animatable(0f) }
@@ -178,22 +182,32 @@ fun VideoPlayer(
     Box(
         modifier.background(Color.Black)
             .graphicsLayer { translationY = pull.value }
-            .pointerInput(inPip) {
+            .pointerInput(inPip, pagePull) {
                 if (inPip) return@pointerInput
                 val far = 96.dp.toPx()
                 detectVerticalDragGestures(
                     onDragEnd = {
-                        val gone = pull.value > far
-                        pullScope.launch {
-                            if (gone) currentDismiss()
-                            pull.animateTo(0f, spring(dampingRatio = Spring.DampingRatioMediumBouncy))
+                        if (pagePull != null) {
+                            pagePull.release(far) { currentDismiss() }
+                        } else {
+                            val gone = pull.value > far
+                            pullScope.launch {
+                                if (gone) currentDismiss()
+                                pull.animateTo(0f, spring(dampingRatio = Spring.DampingRatioMediumBouncy))
+                            }
                         }
                     },
-                    onDragCancel = { pullScope.launch { pull.animateTo(0f, spring()) } },
+                    onDragCancel = {
+                        if (pagePull != null) pagePull.release(Float.MAX_VALUE) {} else pullScope.launch { pull.animateTo(0f, spring()) }
+                    },
                     onVerticalDrag = { change, amount ->
                         change.consume()
-                        // Down only, and with some resistance so it feels attached.
-                        pullScope.launch { pull.snapTo((pull.value + amount * 0.6f).coerceAtLeast(0f)) }
+                        if (pagePull != null) {
+                            pagePull.drag(amount)
+                        } else {
+                            // Down only, with some resistance so it feels attached.
+                            pullScope.launch { pull.snapTo((pull.value + amount * 0.6f).coerceAtLeast(0f)) }
+                        }
                     },
                 )
             }

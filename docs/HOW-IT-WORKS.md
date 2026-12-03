@@ -206,8 +206,10 @@ with a back arrow (`ui/video/Comments.kt`).
 
 **Controls** (`ui/video/PlayerControls.kt`) are the app's own. Tap the video to show or hide
 them; they hide by themselves after a few seconds of playing. A double tap on the left or right
-half jumps back or ahead 10 seconds, and swiping down on the video does what the arrow at its top
-left does (shrinks the page to the mini player, or leaves full screen). They hold: the arrow that shrinks the video to the mini
+half jumps back or ahead 10 seconds. Swiping down on the video drags the whole page down,
+showing the screen it was opened from underneath (kept drawn below the page for this), and
+closes the page if pulled far enough; the back gesture shows that screen too. In full screen,
+swiping down leaves full screen. They hold: the arrow that shrinks the video to the mini
 player, back 10 / play-pause / ahead 10 (a spinner while waiting for data), the time, a seek bar,
 **CC** (when the video has captions), **settings** and full screen. Settings opens a sheet with
 **Quality** (every height the video has, and Audio only), **Speed** (0.25× to 2×), **Captions**
@@ -216,9 +218,10 @@ into other languages, **Audio track**.
 
 **Captions** are listed with the video's details, but only the track chosen is fetched, when it's
 chosen, in YouTube's json3 form (`extract/CaptionFiles.kt`); the app draws it over the video
-itself, white on a dark box, also in picture-in-picture (`ui/video/Captions.kt`). Fetching one
-track at a time avoids the bursts YouTube's caption server turns away; a "too many requests"
-answer is tried again twice. When a track can't be shown, a message says why: YouTube sent
+itself, white on a dark box, also in picture-in-picture (`ui/video/Captions.kt`). YouTube's
+caption server answers "too many requests" to connections that don't look like a browser's, so
+captions are fetched through Android's built-in copy of Chrome's network stack (HttpEngine),
+which connects the way Chrome does; a "too many requests" answer is still tried again twice. When a track can't be shown, a message says why: YouTube sent
 nothing, YouTube wants a token only its own website can make, the request failed (with its HTTP
 code), or YouTube couldn't be reached. Each video starts with captions on or off as set in
 Settings (on means in the phone's language, when the video has it). CC turns them off, or on in

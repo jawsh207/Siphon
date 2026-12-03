@@ -1,5 +1,6 @@
 package app.tube.siphon.ui.video
 
+import app.tube.siphon.ui.LocalOnTop
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Spring
@@ -84,7 +85,9 @@ private fun MiniPlayerBar(player: Player, state: PlaybackState, now: NowPlaying,
     ) {
         Column {
             Row(Modifier.height(64.dp).padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (now.audioOnly) {
+                // Under a video's page (shown while it's dragged down) the picture belongs to the
+                // page: a player draws on one surface at a time.
+                if (now.audioOnly || !LocalOnTop.current) {
                     app.tube.siphon.ui.components.Thumbnail(now.thumbnailUrl, Modifier.height(48.dp).aspectRatio(16f / 9f))
                 } else {
                     VideoSurface(player, Modifier.height(48.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp)))

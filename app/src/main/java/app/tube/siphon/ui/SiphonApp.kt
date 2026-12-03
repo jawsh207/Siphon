@@ -1,5 +1,11 @@
 package app.tube.siphon.ui
 
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.SideEffect
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.EnterTransition
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.foundation.pager.rememberPagerState
@@ -172,78 +178,115 @@ fun SiphonApp() {
         MiniPlayer(player, playback, onOpen = { open(Screen.Video(it)) })
     }
 
+    val pull = remember { ScreenPull(scope) }
+    // What each kind of screen shows.
+    val screenContent: @Composable (Int, Screen) -> Unit = { _, screen ->
+        when (screen) {
+            Screen.Home -> Home(
+                app = app,
+                homeState = homeState,
+                miniPlayer = miniPlayer,
+                onSettings = { open(Screen.Settings) },
+                onOpenItem = openItem,
+                onOpenShorts = { ids, index -> open(Screen.Shorts(ids, index)) },
+                onSearch = { open(Screen.Search) },
+                onOpenChannel = { open(Screen.Channel(it)) },
+                onOpenVideo = { open(Screen.Video(it.url)) },
+                onOpenMyPlaylist = { open(Screen.MyPlaylist(it)) },
+            )
+            Screen.Search -> SearchScreen(
+                source = app.source,
+                history = app.database.searches(),
+                onBack = back,
+                onOpen = openItem,
+            )
+            Screen.Settings -> SettingsScreen(app, rememberSubscriptionFiles(app.subscriptions), onBack = back)
+            is Screen.Shorts -> ShortsViewer(screen.ids, screen.index, app, onBack = back, onOpenChannel = { open(Screen.Channel(it)) })
+            is Screen.Video -> VideoScreen(
+                url = screen.url,
+                app = app,
+                onBack = back,
+                onFollow = { next ->
+                    // Autoplay moved on: the next video's page takes this one's place.
+                    saved.removeState(entryKey(stack.lastIndex, stack.last()))
+                    stack[stack.lastIndex] = Screen.Video(next)
+                },
+                onOpenItem = openItem,
+                onOpenChannel = { open(Screen.Channel(it)) },
+                onOpenVideo = { open(Screen.Video(it)) },
+            )
+            is Screen.Playlist -> PlaylistScreen(
+                url = screen.url,
+                app = app,
+                onBack = back,
+                onOpenVideo = { open(Screen.Video(it)) },
+                onOpenChannel = { open(Screen.Channel(it)) },
+            )
+            is Screen.MyPlaylist -> MyPlaylistScreen(screen.id, app, onBack = back, onOpenVideo = { open(Screen.Video(it)) })
+            is Screen.Channel -> ChannelScreen(
+                url = screen.url,
+                source = app.source,
+                subscriptions = app.subscriptions,
+                onBack = back,
+                onOpen = openItem,
+            )
+        }
+    }
+
     CompositionLocalProvider(LocalMessenger provides messenger, LocalPlayer provides player) {
         Box(Modifier.fillMaxSize()) {
+            // A video's page opened from another screen is drawn over that screen, which stays
+            // underneath: dragging the page down (or the back gesture) shows it, as YouTube does.
+            // A video under another video or a Short isn't kept below, since it would play too.
+            val under = stack.getOrNull(stack.lastIndex - 1)
+            val overlay = stack.last() is Screen.Video && under != null && under !is Screen.Video && under !is Screen.Shorts
+            val baseIndex = if (overlay) stack.lastIndex - 1 else stack.lastIndex
+            pull.height = with(LocalDensity.current) { LocalConfiguration.current.screenHeightDp.dp.toPx() }
             // Screens slide and fade on springs: a new one in from the side (a video's page up from
             // below), the closed one back out the way it came.
             AnimatedContent(
-                targetState = stack.lastIndex to stack.last(),
+                targetState = baseIndex to stack[baseIndex],
                 contentKey = { (index, screen) -> entryKey(index, screen) },
                 transitionSpec = { screenTransition(initialState, targetState) },
                 label = "screen",
             ) { (index, screen) ->
+                Box(Modifier.fillMaxSize().followBack(if (index == stack.lastIndex) backProgress else 0f)) {
+                    CompositionLocalProvider(LocalOnTop provides (index == stack.lastIndex)) {
+                        saved.SaveableStateProvider(entryKey(index, screen)) { screenContent(index, screen) }
+                    }
+                }
+            }
+            // The video's page over it: rises from below when opened, drops away when closed,
+            // and follows a drag or the back gesture.
+            var lastSize by remember { mutableIntStateOf(stack.size) }
+            val grew = stack.size > lastSize
+            SideEffect { lastSize = stack.size }
+            AnimatedContent(
+                targetState = if (overlay) stack.lastIndex to stack.last() else null,
+                contentKey = { entry -> entry?.let { (index, screen) -> entryKey(index, screen) } },
+                transitionSpec = {
+                    val slide = spring<IntOffset>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
+                    val fade = spring<Float>(stiffness = Spring.StiffnessMedium)
+                    when {
+                        // Dragged away: already off screen.
+                        pull.closing -> EnterTransition.None togetherWith ExitTransition.None
+                        initialState == null && grew -> (slideInVertically(slide) { it / 4 } + fadeIn(fade)) togetherWith ExitTransition.None
+                        initialState == null -> fadeIn(fade) togetherWith ExitTransition.None
+                        targetState == null && !grew -> EnterTransition.None togetherWith (slideOutVertically(slide) { it / 4 } + fadeOut(fade))
+                        // Another screen opened from the page, or autoplay's next video.
+                        else -> fadeIn(fade) togetherWith fadeOut(fade)
+                    }.using(SizeTransform(clip = false))
+                },
+                label = "videoPage",
+            ) { entry ->
+                val (index, screen) = entry ?: return@AnimatedContent
                 Box(
-                    Modifier.fillMaxSize().graphicsLayer {
-                        // Following the back gesture: a little smaller and to the side, with rounded corners.
-                        val p = if (index == stack.lastIndex) backProgress else 0f
-                        scaleX = 1f - 0.08f * p
-                        scaleY = 1f - 0.08f * p
-                        translationX = 24.dp.toPx() * p
-                        shape = RoundedCornerShape(32.dp * p)
-                        clip = p > 0f
-                    },
+                    Modifier.fillMaxSize()
+                        .graphicsLayer { translationY = pull.offset.value }
+                        .followBack(if (index == stack.lastIndex) backProgress else 0f),
                 ) {
-                saved.SaveableStateProvider(entryKey(index, screen)) {
-                    when (screen) {
-                            Screen.Home -> Home(
-                                app = app,
-                                homeState = homeState,
-                                miniPlayer = miniPlayer,
-                                onSettings = { open(Screen.Settings) },
-                                onOpenItem = openItem,
-                                onOpenShorts = { ids, index -> open(Screen.Shorts(ids, index)) },
-                                onSearch = { open(Screen.Search) },
-                                onOpenChannel = { open(Screen.Channel(it)) },
-                                onOpenVideo = { open(Screen.Video(it.url)) },
-                                onOpenMyPlaylist = { open(Screen.MyPlaylist(it)) },
-                            )
-                            Screen.Search -> SearchScreen(
-                                source = app.source,
-                                history = app.database.searches(),
-                                onBack = back,
-                                onOpen = openItem,
-                            )
-                            Screen.Settings -> SettingsScreen(app, rememberSubscriptionFiles(app.subscriptions), onBack = back)
-                            is Screen.Shorts -> ShortsViewer(screen.ids, screen.index, app, onBack = back, onOpenChannel = { open(Screen.Channel(it)) })
-                            is Screen.Video -> VideoScreen(
-                                url = screen.url,
-                                app = app,
-                                onBack = back,
-                                onFollow = { next ->
-                                    // Autoplay moved on: the next video's page takes this one's place.
-                                    saved.removeState(entryKey(stack.lastIndex, stack.last()))
-                                    stack[stack.lastIndex] = Screen.Video(next)
-                                },
-                                onOpenItem = openItem,
-                                onOpenChannel = { open(Screen.Channel(it)) },
-                                onOpenVideo = { open(Screen.Video(it)) },
-                            )
-                            is Screen.Playlist -> PlaylistScreen(
-                                url = screen.url,
-                                app = app,
-                                onBack = back,
-                                onOpenVideo = { open(Screen.Video(it)) },
-                                onOpenChannel = { open(Screen.Channel(it)) },
-                            )
-                            is Screen.MyPlaylist -> MyPlaylistScreen(screen.id, app, onBack = back, onOpenVideo = { open(Screen.Video(it)) })
-                            is Screen.Channel -> ChannelScreen(
-                                url = screen.url,
-                                source = app.source,
-                                subscriptions = app.subscriptions,
-                                onBack = back,
-                                onOpen = openItem,
-                            )
-                        }
+                    CompositionLocalProvider(LocalScreenPull provides pull) {
+                        saved.SaveableStateProvider(entryKey(index, screen)) { screenContent(index, screen) }
                     }
                 }
             }
@@ -296,7 +339,7 @@ private fun Home(
     val tabs = Tab.entries.filter { it != Tab.Shorts || !shortsInFeed }
     LaunchedEffect(shortsInFeed) { if (shortsInFeed && tab == Tab.Shorts) tab = Tab.Feed }
     // Back from another tab returns Home before leaving the app.
-    BackHandler(enabled = tab != Tab.Home) { tab = Tab.Home }
+    BackHandler(enabled = tab != Tab.Home && LocalOnTop.current) { tab = Tab.Home }
     // The tabs sit side by side and can be swiped between. [tab] follows a swipe once it settles;
     // a tap on the bar (or Back) slides the pager to the tab chosen.
     val pager = rememberPagerState(initialPage = tabs.indexOf(tab).coerceAtLeast(0)) { tabs.size }
@@ -413,3 +456,15 @@ private fun AnimatedContentTransitionScope<Pair<Int, Screen>>.screenTransition(
  * while both show during the cross-fade.
  */
 private fun entryKey(index: Int, screen: Screen): String = "$index|${screen.encode()}"
+
+/**
+ * Follows the back gesture while it's dragged ([progress] 0 to 1): a little smaller and to the
+ * side, with rounded corners.
+ */
+private fun Modifier.followBack(progress: Float): Modifier = graphicsLayer {
+    scaleX = 1f - 0.08f * progress
+    scaleY = 1f - 0.08f * progress
+    translationX = 24.dp.toPx() * progress
+    shape = RoundedCornerShape(32.dp * progress)
+    clip = progress > 0f
+}

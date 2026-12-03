@@ -1,5 +1,6 @@
 package app.tube.siphon.ui.search
 
+import app.tube.siphon.ui.LocalOnTop
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -111,7 +112,7 @@ fun SearchScreen(source: VideoSource, history: SearchDao, onBack: () -> Unit, on
         state.search(query, filter)
     }
 
-    BackHandler(enabled = editing && submitted != null) {
+    BackHandler(enabled = editing && submitted != null && LocalOnTop.current) {
         editing = false
         query = submitted.orEmpty()
         focusManager.clearFocus()
