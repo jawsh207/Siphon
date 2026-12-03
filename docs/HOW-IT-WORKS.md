@@ -32,11 +32,13 @@ its scroll position and typed text.
 | Shorts tab | Shorts from subscribed channels as a grid (shown when Shorts aren't in the feed) | `ui/shorts/ShortsTab.kt` |
 | Shorts viewer | Full-screen Shorts, swiping up and down | `ui/shorts/ShortsViewer.kt` |
 | Subs tab | Subscribed channels as a list or grid | `ui/subscriptions/SubscriptionsTab.kt` |
-| History tab | Watched videos by day, with how far each got | `ui/history/HistoryTab.kt` |
+| History tab | (Watched and Playlists) Watched videos by day, with how far each got | `ui/history/HistoryTab.kt` |
 | Search | Typing with suggestions, then results with filters | `ui/search/SearchScreen.kt`, `ui/search/SearchState.kt` |
 | Channel | A channel's header, Subscribe button and tabs | `ui/channel/ChannelScreen.kt`, `ui/channel/ChannelState.kt` |
 | Video | The player, pinned at the top, with details, comments and Up next under it | `ui/video/VideoScreen.kt`, `ui/video/VideoState.kt`, `ui/video/Comments.kt`, `ui/video/PlayerControls.kt` |
 | Mini player | The playing video as a bar over the tabs and other screens | `ui/video/MiniPlayer.kt` |
+| Playlist | A YouTube playlist: its videos, Play all and Shuffle | `ui/playlist/PlaylistScreen.kt` |
+| Your playlist | One of your playlists: play, reorder, remove, rename, delete | `ui/playlist/MyPlaylistScreen.kt` |
 | Settings | Playback, feed, subscriptions, history and about | `ui/settings/SettingsScreen.kt` |
 
 Messages at the bottom of the screen (such as "Unsubscribed" with Undo) come from
@@ -233,6 +235,25 @@ request for a whole file is refused. So each separate video and audio file is de
 player as a DASH stream (a manifest built on the phone from what the extractor knows about the
 file), which makes it fetch the file in pieces, and `extract/StreamRequests.kt` shapes every
 request the player makes.
+
+### Playlists
+
+**YouTube's playlists** open from search, channel pages and links: the picture, name, who made
+it (tap to open the channel) and how many videos, **Play all** and **Shuffle**, then the videos,
+loading more as you scroll (`ui/playlist/PlaylistScreen.kt`).
+
+**Your own playlists** are kept on the phone (`data/Playlists.kt`, the playlist tables). On a
+video's page, **Save** opens a sheet listing your playlists with a tick on those that hold the
+video; tap one to add or take it out, or make a **New playlist** with the video in it
+(`ui/playlist/SaveToPlaylist.kt`). The History tab's **Playlists** chip lists them, most recently
+changed first, with New playlist. A playlist's page has Play all and Shuffle; each video's menu
+moves it to the top, up, down or to the bottom, or removes it; the top bar's menu renames or
+deletes the playlist (only the list; the videos stay on YouTube).
+
+**Playing through:** Play all and Shuffle play the videos one after another (`player/PlayQueue.kt`),
+wherever you are in the app, before autoplay is considered; at the end, autoplay may carry on.
+While a playlist plays, the video page shows its name, where you are in it ("3 of 20"), what's
+next and a skip button. Opening any other video ends it.
 
 ### Settings
 

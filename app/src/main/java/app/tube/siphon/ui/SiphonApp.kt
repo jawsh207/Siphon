@@ -73,6 +73,9 @@ import app.tube.siphon.ui.shorts.ShortsViewer
 import app.tube.siphon.extract.videoIdOf
 import app.tube.siphon.extract.ChannelSummary
 import app.tube.siphon.extract.ListItem
+import app.tube.siphon.extract.PlaylistSummary
+import app.tube.siphon.ui.playlist.MyPlaylistScreen
+import app.tube.siphon.ui.playlist.PlaylistScreen
 import app.tube.siphon.extract.Video
 import app.tube.siphon.player.LocalPlayer
 import app.tube.siphon.player.rememberPlayer
@@ -114,13 +117,12 @@ fun SiphonApp() {
         }
     }
     BackHandler(enabled = stack.size > 1, onBack = back)
-    val notYet = stringResource(R.string.not_yet)
-    // Videos and channels open their page; playlist pages are a later build step.
+    // Videos, channels and playlists open their page.
     val openItem: (ListItem) -> Unit = { item ->
         when (item) {
             is ChannelSummary -> open(Screen.Channel(item.url))
             is Video -> open(Screen.Video(item.url))
-            else -> messenger.show(notYet)
+            is PlaylistSummary -> open(Screen.Playlist(item.url))
         }
     }
     // Home's lists, kept while the app runs so switching tabs or screens doesn't reload them.
@@ -148,6 +150,7 @@ fun SiphonApp() {
                         onSearch = { open(Screen.Search) },
                         onOpenChannel = { open(Screen.Channel(it)) },
                         onOpenVideo = { open(Screen.Video(it.url)) },
+                        onOpenMyPlaylist = { open(Screen.MyPlaylist(it)) },
                     )
                     Screen.Search -> SearchScreen(
                         source = app.source,
@@ -170,6 +173,14 @@ fun SiphonApp() {
                         onOpenChannel = { open(Screen.Channel(it)) },
                         onOpenVideo = { open(Screen.Video(it)) },
                     )
+                    is Screen.Playlist -> PlaylistScreen(
+                        url = screen.url,
+                        app = app,
+                        onBack = back,
+                        onOpenVideo = { open(Screen.Video(it)) },
+                        onOpenChannel = { open(Screen.Channel(it)) },
+                    )
+                    is Screen.MyPlaylist -> MyPlaylistScreen(screen.id, app, onBack = back, onOpenVideo = { open(Screen.Video(it)) })
                     is Screen.Channel -> ChannelScreen(
                         url = screen.url,
                         source = app.source,
@@ -182,7 +193,7 @@ fun SiphonApp() {
             // The mini player floats at the bottom of other screens; Home has it above its tabs,
             // and the video page doesn't need it.
             val top = stack.last()
-            if (top is Screen.Search || top is Screen.Channel) {
+            if (top is Screen.Search || top is Screen.Channel || top is Screen.Playlist || top is Screen.MyPlaylist) {
                 Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding()) { miniPlayer() }
             }
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp))
@@ -206,6 +217,7 @@ private fun Home(
     onSearch: () -> Unit,
     onOpenChannel: (String) -> Unit,
     onOpenVideo: (FeedVideo) -> Unit,
+    onOpenMyPlaylist: (Long) -> Unit,
 ) {
     var tab by rememberSaveable { mutableStateOf(Tab.Home) }
     val subscriptions = app.subscriptions
@@ -285,7 +297,9 @@ private fun Home(
                 Tab.History -> HistoryTab(
                     history = app.database.history(),
                     keepingHistory = app.playerPrefs.keepHistory,
+                    playlists = app.playlists,
                     onOpen = { onOpenItemUrl(it, onOpenItem) },
+                    onOpenPlaylist = onOpenMyPlaylist,
                     modifier = Modifier.padding(padding),
                 )
             }

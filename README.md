@@ -24,6 +24,8 @@ Early. Done so far:
   Playlists tabs that load more as you scroll. Subscribe and unsubscribe (with Undo).
 - **Subs tab:** your channels as a list or a grid. Import from NewPipe and export (in
   Settings), both in NewPipe's file format, so subscriptions move between the two apps either way.
+- **Playlists:** YouTube playlists with Play all and Shuffle; your own playlists (Save on a
+  video's page, listed under History → Playlists) to play, reorder, rename and delete.
 - **Settings:** default quality, captions, picture-in-picture, dislikes, Shorts, background
   refresh interval, import/export, watch and search history, about.
 - **Feed:** uploads from every subscribed channel in the last 90 days, newest first, grouped
@@ -42,7 +44,7 @@ Early. Done so far:
   searches.
 - Builds, releases and keeping up with YouTube's changes, all in GitHub Actions (below).
 
-Opening a playlist isn't there yet. Next: playlists (YouTube's and your own), then animation
+Next: playlists (YouTube's and your own), then animation
 polish.
 
 ## Building

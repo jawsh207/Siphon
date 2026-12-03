@@ -43,3 +43,17 @@ private val CHANNEL_ID = Regex("UC[A-Za-z0-9_-]{22}")
 
 private fun queryParameter(rawQuery: String?, name: String): String? =
     rawQuery?.split('&')?.firstOrNull { it.substringBefore('=') == name }?.substringAfter('=', "")
+
+/**
+ * The playlist id in a playlist address ("…/playlist?list=PL…", or a watch address with
+ * "&list="), or null. Mixes YouTube makes on the fly ("RD…") count too.
+ */
+fun playlistIdOf(url: String): String? {
+    val uri = runCatching { URI(url.trim()) }.getOrNull() ?: return null
+    val host = uri.host?.lowercase()?.removePrefix("www.")?.removePrefix("m.")?.removePrefix("music.") ?: return null
+    if (host != "youtube.com") return null
+    return queryParameter(uri.rawQuery, "list")?.takeIf { it.isNotBlank() && it.all { c -> c.isLetterOrDigit() || c == '_' || c == '-' } }
+}
+
+/** The address of a playlist's own page, from its id. */
+fun playlistUrlOf(id: String): String = "https://www.youtube.com/playlist?list=$id"

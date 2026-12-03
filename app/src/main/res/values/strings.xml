@@ -8,7 +8,6 @@
     <string name="tab_subscriptions">Subscriptions</string>
     <string name="tab_subscriptions_short">Subs</string>
     <string name="tab_history">History</string>
-    <string name="not_yet">Opening playlists is coming in a later update.</string>
 
     <!-- Search -->
     <string name="search_youtube">Search YouTube</string>
@@ -206,6 +205,32 @@
     <string name="history_empty_body">Videos you watch show up here, and pick up where you left off.</string>
     <string name="history_off_body">Watch history is turned off in Settings.</string>
     <string name="history_remove">Remove from history</string>
+
+    <!-- Playlists -->
+    <string name="save">Save</string>
+    <string name="save_to_playlist">Save to playlist</string>
+    <string name="playlist_new">New playlist</string>
+    <string name="playlist_name">Name</string>
+    <string name="playlist_rename">Rename</string>
+    <string name="playlist_delete">Delete playlist</string>
+    <string name="playlist_delete_body">Delete “%1$s”? The videos stay on YouTube; only this list goes.</string>
+    <string name="playlist_empty_title">No videos yet</string>
+    <string name="playlist_empty_body">Add videos with Save on a video\'s page.</string>
+    <string name="playlists_empty_title">No playlists yet</string>
+    <string name="playlists_empty_body">Make one here, or with Save on a video\'s page.</string>
+    <string name="playlist_remove">Remove from playlist</string>
+    <string name="move_top">Move to top</string>
+    <string name="move_up">Move up</string>
+    <string name="move_down">Move down</string>
+    <string name="move_bottom">Move to bottom</string>
+    <string name="play_all">Play all</string>
+    <string name="shuffle">Shuffle</string>
+    <string name="history_watched">Watched</string>
+    <string name="history_playlists">Playlists</string>
+    <string name="queue_position">%1$s · %2$d of %3$d</string>
+    <string name="queue_next">Next: %1$s</string>
+    <string name="queue_last">Last video in the playlist</string>
+    <string name="queue_skip">Skip to next</string>
 
     <!-- Errors -->
     <string name="try_again">Try again</string>

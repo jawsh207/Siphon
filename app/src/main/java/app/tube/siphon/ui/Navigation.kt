@@ -25,6 +25,12 @@ sealed interface Screen {
     /** A video's page and player, by its YouTube address. */
     data class Video(val url: String) : Screen
 
+    /** A YouTube playlist's page, by its address. */
+    data class Playlist(val url: String) : Screen
+
+    /** One of the user's own playlists, by its id. */
+    data class MyPlaylist(val id: Long) : Screen
+
     /** Full-screen Shorts, swiping through [ids] (video ids), starting at [index]. */
     data class Shorts(val ids: List<String>, val index: Int) : Screen
 }
@@ -37,6 +43,8 @@ fun Screen.encode(): String = when (this) {
     // Encoded, so an address can't contain the "|" that separates the parts.
     is Screen.Channel -> "channel|" + URLEncoder.encode(url, "UTF-8")
     is Screen.Video -> "video|" + URLEncoder.encode(url, "UTF-8")
+    is Screen.Playlist -> "playlist|" + URLEncoder.encode(url, "UTF-8")
+    is Screen.MyPlaylist -> "myplaylist|$id"
     is Screen.Shorts -> "shorts|${ids.joinToString(",")}|$index"
 }
 
@@ -49,6 +57,8 @@ fun decodeScreen(text: String): Screen? {
         "settings" -> Screen.Settings
         "channel" -> parts.getOrNull(1)?.let { Screen.Channel(URLDecoder.decode(it, "UTF-8")) }
         "video" -> parts.getOrNull(1)?.let { Screen.Video(URLDecoder.decode(it, "UTF-8")) }
+        "playlist" -> parts.getOrNull(1)?.let { Screen.Playlist(URLDecoder.decode(it, "UTF-8")) }
+        "myplaylist" -> parts.getOrNull(1)?.toLongOrNull()?.let { Screen.MyPlaylist(it) }
         "shorts" -> parts.getOrNull(1)?.split(',')?.filter { it.isNotEmpty() }?.takeIf { it.isNotEmpty() }
             ?.let { Screen.Shorts(it, parts.getOrNull(2)?.toIntOrNull() ?: 0) }
         else -> null

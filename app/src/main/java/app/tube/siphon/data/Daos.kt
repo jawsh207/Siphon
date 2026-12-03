@@ -121,6 +121,18 @@ interface PlaylistDao {
     )
     fun observeSummaries(): Flow<List<PlaylistSummaryRow>>
 
+    /** One playlist, updating as it changes (null once deleted). */
+    @Query("SELECT * FROM playlists WHERE id = :id")
+    fun observe(id: Long): Flow<Playlist?>
+
+    /** The playlists that hold [videoId], for ticks in the Save sheet. */
+    @Query("SELECT DISTINCT playlistId FROM playlist_videos WHERE videoId = :videoId")
+    fun observeContaining(videoId: String): Flow<List<Long>>
+
+    /** Takes every copy of [videoId] out of a playlist. */
+    @Query("DELETE FROM playlist_videos WHERE playlistId = :playlistId AND videoId = :videoId")
+    suspend fun removeFrom(playlistId: Long, videoId: String)
+
     /** One playlist's videos in order, updating as they change. */
     @Query("SELECT * FROM playlist_videos WHERE playlistId = :playlistId ORDER BY position")
     fun observeVideos(playlistId: Long): Flow<List<PlaylistVideo>>

@@ -42,17 +42,51 @@ import app.tube.siphon.ui.components.EmptyState
 import app.tube.siphon.ui.components.SectionHeader
 import app.tube.siphon.ui.components.Thumbnail
 import app.tube.siphon.ui.components.WatchedBar
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.pluralStringResource
+import app.tube.siphon.data.Playlists
+import app.tube.siphon.ui.playlist.NameDialog
 import java.time.ZoneId
 import kotlinx.coroutines.launch
 
 /**
- * The History tab: every video watched, most recent first, under Today, Yesterday, This week,
- * This month and Older (by when it was last watched). Each shows how far it got; tapping one
- * opens it (resuming where it was left), and the cross removes it from the history. Turning
- * history off or clearing it is in Settings.
+ * The History tab, with chips to switch between **Watched** and **Playlists**.
+ *
+ * Watched: every video watched, most recent first, under Today, Yesterday, This week, This
+ * month and Older (by when it was last watched). Each shows how far it got; tapping one opens it
+ * (resuming where it was left), and the cross removes it from the history. Turning history off
+ * or clearing it is in Settings.
+ *
+ * Playlists: the user's own playlists, most recently changed first, with New playlist.
  */
 @Composable
-fun HistoryTab(history: HistoryDao, keepingHistory: Boolean, onOpen: (String) -> Unit, modifier: Modifier = Modifier) {
+fun HistoryTab(
+    history: HistoryDao,
+    keepingHistory: Boolean,
+    playlists: Playlists,
+    onOpen: (String) -> Unit,
+    onOpenPlaylist: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var showPlaylists by rememberSaveable { mutableStateOf(false) }
+    Column(modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = !showPlaylists, onClick = { showPlaylists = false }, label = { Text(stringResource(R.string.history_watched)) })
+            FilterChip(selected = showPlaylists, onClick = { showPlaylists = true }, label = { Text(stringResource(R.string.history_playlists)) })
+        }
+        if (showPlaylists) PlaylistList(playlists, onOpenPlaylist) else Watched(history, keepingHistory, onOpen)
+    }
+}
+
+/** The watched videos, by day. */
+@Composable
+private fun Watched(history: HistoryDao, keepingHistory: Boolean, onOpen: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     val entries by remember { history.observe() }.collectAsState(initial = null)
     val list = entries ?: return
@@ -61,19 +95,70 @@ fun HistoryTab(history: HistoryDao, keepingHistory: Boolean, onOpen: (String) ->
             Icons.Rounded.History,
             stringResource(R.string.history_empty_title),
             stringResource(if (keepingHistory) R.string.history_empty_body else R.string.history_off_body),
-            modifier,
         )
         return
     }
     val now = remember(list) { System.currentTimeMillis() }
     val groups = remember(list, now) { groupFeed(list, now, ZoneId.systemDefault()) { it.lastWatchedAt } }
-    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
         groups.forEach { (section, items) ->
             item(key = "section:${section.name}") { SectionHeader(stringResource(sectionLabel(section))) }
             items(items, key = { it.videoId }) { entry ->
                 HistoryRow(entry, onClick = { onOpen(entry.url) }, onRemove = { scope.launch { history.delete(entry.videoId) } })
             }
         }
+    }
+}
+
+/** The user's playlists, with New playlist at the top. */
+@Composable
+private fun PlaylistList(playlists: Playlists, onOpen: (Long) -> Unit) {
+    val scope = rememberCoroutineScope()
+    val all by remember { playlists.observeAll() }.collectAsState(initial = null)
+    var naming by remember { mutableStateOf(false) }
+    val list = all ?: return
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
+        item(key = "new") {
+            TextButton(onClick = { naming = true }, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
+                Icon(Icons.Rounded.Add, null)
+                Text(stringResource(R.string.playlist_new), Modifier.padding(start = 8.dp))
+            }
+        }
+        if (list.isEmpty()) {
+            item(key = "empty") {
+                EmptyState(
+                    Icons.AutoMirrored.Rounded.PlaylistPlay,
+                    stringResource(R.string.playlists_empty_title),
+                    stringResource(R.string.playlists_empty_body),
+                    Modifier.padding(top = 16.dp),
+                )
+            }
+        }
+        items(list, key = { it.id }) { playlist ->
+            Row(
+                Modifier.fillMaxWidth().clickable { onOpen(playlist.id) }.padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.width(120.dp).aspectRatio(16f / 9f)) { Thumbnail(playlist.thumbnailUrl) }
+                Column(Modifier.weight(1f)) {
+                    Text(playlist.name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        pluralStringResource(R.plurals.video_count, playlist.videoCount, playlist.videoCount.toString()),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+    if (naming) {
+        NameDialog(
+            title = stringResource(R.string.playlist_new),
+            initial = "",
+            onConfirm = { name -> scope.launch { onOpen(playlists.create(name)) } },
+            onDismiss = { naming = false },
+        )
     }
 }
 

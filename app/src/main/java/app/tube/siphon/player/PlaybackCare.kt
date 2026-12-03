@@ -39,6 +39,8 @@ private const val RELOAD_GAP_MS = 120_000L
  *   refuses a request (stream addresses expire after some hours), it fetches fresh addresses for
  *   the same video and carries on from the same point, with the same quality and audio choices.
  *   It does this at most once every two minutes per video; after that the error stands.
+ * - **Playlists:** when a playlist is being played through (PlayQueue), its next video plays
+ *   when one ends; opening any other video ends the queue.
  * - **Autoplay:** when a video ends and autoplay is on (Settings), the first video in its Up next
  *   that isn't a Short, live, or the one just played starts, wherever the user is; the video page
  *   follows along ([SiphonApplication.autoplayed]).
@@ -114,15 +116,22 @@ fun PlaybackCare(player: Player?, app: SiphonApplication) {
 
     fun playNext() {
         val now = player.currentMediaItem?.nowPlaying() ?: return
+        // A playlist being played through comes first; at its end, autoplay may carry on.
+        val queue = app.queue.value?.takeIf { it.isCurrent(now.url) }
+        val queued = queue?.next
+        if (queue != null && queued == null) app.queue.value = null
+        if (queued == null && !app.playerPrefs.autoplay) return
         app.appScope.launch {
-            val related = app.relatedCache[now.url] ?: try {
-                app.source.video(now.url).related
-            } catch (_: SourceException) {
-                return@launch
-            }
-            val next = related.filterIsInstance<Video>().firstOrNull { !it.isShort && !it.isLive && it.url != now.url } ?: return@launch
+            val nextUrl = queued?.url ?: run {
+                val related = app.relatedCache[now.url] ?: try {
+                    app.source.video(now.url).related
+                } catch (_: SourceException) {
+                    return@launch
+                }
+                related.filterIsInstance<Video>().firstOrNull { !it.isShort && !it.isLive && it.url != now.url }?.url
+            } ?: return@launch
             val details = try {
-                app.source.video(next.url)
+                app.source.video(nextUrl)
             } catch (_: SourceException) {
                 return@launch
             }
@@ -131,6 +140,7 @@ fun PlaybackCare(player: Player?, app: SiphonApplication) {
             withContext(Dispatchers.Main) {
                 // Only if nothing else has been started since.
                 if (player.currentMediaItem?.mediaId != now.url || player.playbackState != Player.STATE_ENDED) return@withContext
+                if (queued != null) app.queue.value = queue.advanced()
                 player.setMediaItem(mediaItemFor(details, plan))
                 player.prepare()
                 player.play()
@@ -146,12 +156,15 @@ fun PlaybackCare(player: Player?, app: SiphonApplication) {
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
-                if (playbackState == Player.STATE_ENDED && app.playerPrefs.autoplay && player.repeatMode == Player.REPEAT_MODE_OFF) playNext()
+                if (playbackState == Player.STATE_ENDED && player.repeatMode == Player.REPEAT_MODE_OFF) playNext()
             }
 
             override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
                 val id = mediaItem?.mediaId
                 if (id != null && id != lastVideo[0]) applyCaptionDefault(player, app.playerPrefs)
+                // Any video that isn't the queue's own ends the queue.
+                val queue = app.queue.value
+                if (id != null && queue != null && !queue.isCurrent(id)) app.queue.value = null
                 lastVideo[0] = id
             }
 

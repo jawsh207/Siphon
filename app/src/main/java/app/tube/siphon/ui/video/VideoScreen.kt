@@ -82,6 +82,14 @@ import app.tube.siphon.MainActivity
 import app.tube.siphon.R
 import app.tube.siphon.SiphonApplication
 import app.tube.siphon.data.Subscriptions
+import app.tube.siphon.data.PlaylistEntry
+import app.tube.siphon.data.Playlists
+import app.tube.siphon.extract.PlaylistSummary
+import app.tube.siphon.extract.playlistIdOf
+import app.tube.siphon.player.PlayQueue
+import app.tube.siphon.ui.playlist.SaveToPlaylistSheet
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
+import androidx.compose.material.icons.rounded.SkipNext
 import app.tube.siphon.data.resumePositionMs
 import app.tube.siphon.data.timestampSeconds
 import app.tube.siphon.extract.Comment
@@ -292,8 +300,8 @@ fun VideoScreen(
         onDispose { insets?.show(WindowInsetsCompat.Type.systemBars()) }
     }
 
-    // Links in the description and comments: a time in this video seeks to it, another video or a
-    // channel opens in the app, anything else in the browser.
+    // Links in the description and comments: a time in this video seeks to it, another video, a
+    // channel or a playlist opens in the app, anything else in the browser.
     val onLink: (String) -> Unit = { link ->
         val id = details?.video?.id
         val seconds = id?.let { timestampSeconds(link, it) }
@@ -301,9 +309,13 @@ fun VideoScreen(
             seconds != null -> player?.seekTo(seconds * 1000)
             videoIdOf(link) != null -> onOpenVideo(link)
             channelIdOf(link) != null -> onOpenChannel(link)
+            playlistIdOf(link) != null -> onOpenItem(PlaylistSummary(link, "", null, null, -1))
             else -> runCatching { uriHandler.openUri(link) }
         }
     }
+
+    // The playlist being played through, shown above the details while this is its current video.
+    val queue by app.queue.collectAsState()
 
     val kindWords = mapOf(
         AudioKind.Original to stringResource(R.string.audio_original),
@@ -385,6 +397,9 @@ fun VideoScreen(
                                     activity?.setPictureInPictureParams(PictureInPictureParams.Builder().setAutoEnterEnabled(false).build())
                                     activity?.moveTaskToBack(true)
                                 },
+                                playlists = app.playlists,
+                                queue = queue?.takeIf { it.isCurrent(url) },
+                                onSkip = { player?.let { p -> p.seekTo(p.duration.coerceAtLeast(0)) } },
                                 onShare = {
                                     val send = Intent(Intent.ACTION_SEND).setType("text/plain")
                                         .putExtra(Intent.EXTRA_SUBJECT, details.video.title)
@@ -442,6 +457,9 @@ private fun Details(
     details: VideoDetails,
     state: VideoState,
     subscriptions: Subscriptions,
+    playlists: Playlists,
+    queue: PlayQueue?,
+    onSkip: () -> Unit,
     onBackground: () -> Unit,
     onShare: () -> Unit,
     onOpenChannel: (String) -> Unit,
@@ -458,7 +476,17 @@ private fun Details(
     val description = rememberRichText(details.description, details.descriptionIsHtml, onLink)
     val date = video.uploadedAt?.atZone(ZoneId.systemDefault())?.let { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale).format(it) }
 
+    var saving by remember { mutableStateOf(false) }
+    if (saving) {
+        SaveToPlaylistSheet(
+            playlists,
+            PlaylistEntry(video.id, video.url, video.title, video.channelName, video.thumbnailUrl, video.durationSeconds),
+            onDismiss = { saving = false },
+        )
+    }
+
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
+        if (queue != null) item(key = "queue") { QueueBanner(queue, onSkip) }
         item(key = "title") {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                 Text(video.title, style = MaterialTheme.typography.titleLarge)
@@ -488,6 +516,11 @@ private fun Details(
                     onClick = {},
                     label = { Text(if (dislikes >= 0) compactCount(dislikes, locale) else "–") },
                     leadingIcon = { Icon(Icons.Rounded.ThumbDown, stringResource(R.string.dislikes), Modifier.size(18.dp)) },
+                )
+                AssistChip(
+                    onClick = { saving = true },
+                    label = { Text(stringResource(R.string.save)) },
+                    leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, null, Modifier.size(18.dp)) },
                 )
                 AssistChip(
                     onClick = onBackground,
@@ -579,6 +612,39 @@ private fun ChannelLine(details: VideoDetails, subscriptions: Subscriptions, onO
                 Button(onClick = {
                     scope.launch { subscriptions.subscribe(channelId, channelUrl, video.channelName, details.channelAvatarUrl) }
                 }) { Text(stringResource(R.string.subscribe)) }
+            }
+        }
+    }
+}
+
+/**
+ * Shown while a playlist plays through: its name, where in it this video is, and what's next,
+ * with a button to skip to it.
+ */
+@Composable
+private fun QueueBanner(queue: PlayQueue, onSkip: () -> Unit) {
+    Surface(
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp),
+    ) {
+        Row(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    stringResource(R.string.queue_position, queue.title, queue.index + 1, queue.videos.size),
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    queue.next?.let { stringResource(R.string.queue_next, it.title) } ?: stringResource(R.string.queue_last),
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (queue.next != null) {
+                IconButton(onClick = onSkip) { Icon(Icons.Rounded.SkipNext, stringResource(R.string.queue_skip)) }
             }
         }
     }

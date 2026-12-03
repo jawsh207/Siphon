@@ -6,6 +6,7 @@ import app.tube.siphon.data.FeedPrefs
 import app.tube.siphon.data.FeedRefresher
 import app.tube.siphon.data.FeedWorker
 import app.tube.siphon.data.Subscriptions
+import app.tube.siphon.data.Playlists
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -34,6 +35,9 @@ class SiphonApplication : Application() {
         Subscriptions(database.subscriptions()) { added -> appScope.launch { feedRefresher.refreshChannels(added) } }
     }
 
+    /** The user's own playlists. */
+    val playlists: Playlists by lazy { Playlists(database.playlists()) }
+
     /** The feed's settings and bookkeeping. */
     val feedPrefs: FeedPrefs by lazy { FeedPrefs(this) }
 
@@ -51,6 +55,9 @@ class SiphonApplication : Application() {
      * it when it was showing the video that ended.
      */
     val autoplayed = kotlinx.coroutines.flow.MutableStateFlow<Pair<String, String>?>(null)
+
+    /** The playlist being played through, if any (see [app.tube.siphon.player.PlayQueue]). */
+    val queue = kotlinx.coroutines.flow.MutableStateFlow<app.tube.siphon.player.PlayQueue?>(null)
 
     /** Work that should finish even if the screen that started it closes, such as fetching a new subscription's uploads. */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)

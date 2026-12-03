@@ -42,6 +42,12 @@ interface VideoSource {
     /** One of YouTube's public lists ([Kiosk]); pass [page] to carry on. */
     suspend fun kiosk(kiosk: Kiosk, page: NextPage? = null): Results<ListItem>
 
+    /** A YouTube playlist's page, with the first part of its videos. */
+    suspend fun playlist(url: String): PlaylistPage
+
+    /** A later part of a playlist's videos. */
+    suspend fun morePlaylist(url: String, page: NextPage): Results<Video>
+
     /** A video's details and ways to play it. */
     suspend fun video(url: String): VideoDetails
 

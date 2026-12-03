@@ -41,4 +41,12 @@ class YouTubeIdsTest {
         assertEquals(id, videoIdOf(videoUrlOf(id)))
         assertEquals("UCuAXFkgsw1L7xaCfnd5JJOw", channelIdOf(channelUrlOf("UCuAXFkgsw1L7xaCfnd5JJOw")))
     }
+
+    @Test fun playlistIds() {
+        assertEquals("PLabc_123-x", playlistIdOf("https://www.youtube.com/playlist?list=PLabc_123-x"))
+        assertEquals("PLabc", playlistIdOf("https://m.youtube.com/watch?v=$id&list=PLabc&index=2"))
+        assertNull(playlistIdOf("https://www.youtube.com/watch?v=$id"))
+        assertNull(playlistIdOf("https://example.com/playlist?list=PLabc"))
+        assertEquals("https://www.youtube.com/playlist?list=PLabc", playlistUrlOf("PLabc"))
+    }
 }

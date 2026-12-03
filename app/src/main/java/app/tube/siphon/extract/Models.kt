@@ -80,6 +80,20 @@ data class Channel(
     val tabs: List<ChannelTab>,
 )
 
+/**
+ * A YouTube playlist's page: its name, who made it, its picture and size, and the first part of
+ * its videos ([first].next carries on).
+ */
+data class PlaylistPage(
+    val url: String,
+    val name: String,
+    val channelName: String?,
+    val channelUrl: String?,
+    val thumbnailUrl: String?,
+    val videoCount: Long,
+    val first: Results<Video>,
+)
+
 /** YouTube's public lists that need no account: what's trending in a few areas, and live now. */
 enum class Kiosk { Music, Gaming, Podcasts, Movies, Live }
 

@@ -124,4 +124,12 @@ class LiveYouTubeTest {
         assumeTrue("BLOCKED: YouTube asked this machine to sign in (${e.cause?.javaClass?.simpleName}); couldn't check", false)
         throw e
     }
+
+    @Test fun playlist() = runBlocking {
+        val found = source.search("blender tutorial", SearchFilter.Playlists).items.filterIsInstance<PlaylistSummary>()
+        assertTrue("no playlists found", found.isNotEmpty())
+        val page = source.playlist(found.first().url)
+        assertTrue("playlist has no name", page.name.isNotBlank())
+        assertTrue("playlist has no videos", page.first.items.isNotEmpty())
+    }
 }

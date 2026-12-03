@@ -17,6 +17,7 @@ import org.schabi.newpipe.extractor.channel.tabs.ChannelTabInfo
 import org.schabi.newpipe.extractor.channel.tabs.ChannelTabs
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.extractor.kiosk.KioskInfo
+import org.schabi.newpipe.extractor.playlist.PlaylistInfo
 import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeLiveLinkHandlerFactory
 import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeTrendingGamingVideosLinkHandlerFactory
 import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeTrendingMoviesAndShowsTrailersLinkHandlerFactory
@@ -115,6 +116,24 @@ class NewPipeSource private constructor(private val youtube: StreamingService) :
         } else {
             extractor.getPage(page.page).toResults()
         }
+    }
+
+    override suspend fun playlist(url: String) = call {
+        val info = PlaylistInfo.getInfo(youtube, url)
+        PlaylistPage(
+            url = info.url,
+            name = info.name,
+            channelName = info.uploaderName,
+            channelUrl = info.uploaderUrl,
+            thumbnailUrl = info.thumbnails.pick(480),
+            videoCount = info.streamCount,
+            first = Results(info.relatedItems.map { it.toVideo() }, info.nextPage.toNext()),
+        )
+    }
+
+    override suspend fun morePlaylist(url: String, page: NextPage) = call {
+        val part = PlaylistInfo.getMoreItems(youtube, url, page.page)
+        Results(part.items.map { it.toVideo() }, part.nextPage.toNext())
     }
 
     override suspend fun video(url: String) = call {
