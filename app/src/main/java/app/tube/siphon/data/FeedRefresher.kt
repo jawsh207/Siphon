@@ -8,6 +8,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
@@ -41,25 +42,59 @@ class FeedRefresher(
     private val prefs: FeedPrefs,
 ) {
     private val lock = Mutex()
+    private val avatarLock = Mutex()
     private val _progress = MutableStateFlow<FeedProgress?>(null)
 
     /** The refresh under way, or null when none is. */
     val progress: StateFlow<FeedProgress?> = _progress.asStateFlow()
 
-    /** Refreshes every subscribed channel. */
-    suspend fun refreshAll(): FeedResult = lock.withLock {
-        val result = refresh(subscriptions.all())
-        prefs.lastRefreshedAt = System.currentTimeMillis()
-        feed.deleteOlderThan(feedCutoff(System.currentTimeMillis()))
-        result
+    /** Refreshes every subscribed channel, then fetches any missing channel pictures. */
+    suspend fun refreshAll(): FeedResult {
+        val result = lock.withLock {
+            val result = refresh(subscriptions.all())
+            prefs.lastRefreshedAt = System.currentTimeMillis()
+            feed.deleteOlderThan(feedCutoff(System.currentTimeMillis()))
+            result
+        }
+        fillMissingAvatars(subscriptions.all())
+        return result
     }
 
     /** Refreshes everything if the last full refresh is older than [maxAgeMillis]; otherwise nothing. */
     suspend fun refreshAllIfOlderThan(maxAgeMillis: Long): FeedResult? =
         if (System.currentTimeMillis() - prefs.lastRefreshedAt >= maxAgeMillis) refreshAll() else null
 
-    /** Refreshes just these channels, such as ones just subscribed to or imported. */
-    suspend fun refreshChannels(channels: List<Subscription>): FeedResult = lock.withLock { refresh(channels) }
+    /** Refreshes just these channels, such as ones just subscribed to or imported, then their pictures. */
+    suspend fun refreshChannels(channels: List<Subscription>): FeedResult {
+        val result = lock.withLock { refresh(channels) }
+        fillMissingAvatars(channels)
+        return result
+    }
+
+    /**
+     * Fetches the picture of each of these channels that has none yet (imported channels arrive
+     * without one; the RSS feed doesn't carry it), from the channel's page, a few at a time.
+     * Channels that can't be fetched are left for next time. One fill runs at a time.
+     */
+    private suspend fun fillMissingAvatars(channels: List<Subscription>) = avatarLock.withLock {
+        val missing = channels.filter { it.avatarUrl == null }.mapNotNull { subscriptions.get(it.channelId) }.filter { it.avatarUrl == null }
+        if (missing.isEmpty()) return@withLock
+        val gate = Semaphore(PARALLEL)
+        coroutineScope {
+            missing.forEach { sub ->
+                launch {
+                    gate.withPermit {
+                        try {
+                            val channel = source.channel(sub.url)
+                            subscriptions.updateDetails(sub.channelId, channel.name.ifBlank { sub.name }, sub.url, channel.avatarUrl)
+                        } catch (_: SourceException) {
+                            // Tried again at the next refresh.
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     private suspend fun refresh(channels: List<Subscription>): FeedResult {
         if (channels.isEmpty()) return FeedResult(0, 0, 0, offline = false)

@@ -13,8 +13,8 @@ import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
 
 /**
- * A channel's round picture. Until one is known (imported subscriptions get theirs when their
- * page is first opened) it shows the name's first letter on a tinted circle, as Contacts does.
+ * A channel's round picture. Until one is known (imported subscriptions get theirs fetched in
+ * the background soon after) it shows the name's first letter on a tinted circle, as Contacts does.
  */
 @Composable
 fun Avatar(url: String?, name: String, modifier: Modifier = Modifier) {

@@ -83,7 +83,9 @@ drive works, and both use NewPipe's file format (`data/SubscriptionFiles.kt`): N
 Settings → Content → Export subscriptions makes a file Siphon imports, and Siphon's export
 imports into NewPipe. Importing only adds channels; ones already subscribed to stay as they are.
 Entries for other sites NewPipe supports, and channels without a channel id, are skipped.
-Imported channels get their picture the first time their page is opened.
+Imported channels arrive without pictures; they're fetched from each channel's page in the
+background, a few at a time, right after the import, and any still missing are tried again at
+each feed refresh.
 
 The rules for subscribing, unsubscribing, importing and exporting are in
 `data/Subscriptions.kt`.

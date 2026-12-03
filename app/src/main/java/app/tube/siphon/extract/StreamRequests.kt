@@ -40,6 +40,10 @@ class StreamRequests : Interceptor {
         val builder = request.newBuilder()
             .url(newUrl.build())
             .post(POST_BODY.toRequestBody(null))
+            // This runs after OkHttp has filled in the request's headers (it has to, to see
+            // redirects), so the new body's length is set here; without it YouTube answers 411.
+            .header("Content-Length", POST_BODY.size.toString())
+            .removeHeader("Transfer-Encoding")
             .header("Accept-Encoding", "identity")
         // The range now travels in the address (or, from the very start, isn't needed).
         if (range != null || request.header("Range")?.trim() == "bytes=0-") builder.removeHeader("Range")
