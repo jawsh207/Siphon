@@ -121,6 +121,9 @@ dependencies {
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
 
+    // Refreshing the subscription feed in the background.
+    implementation(libs.androidx.work.runtime)
+
     // Reading YouTube's pages: the extractor parses them, OkHttp fetches them.
     if (extractorCommit != null) {
         implementation("com.github.teamnewpipe:NewPipeExtractor:$extractorCommit")

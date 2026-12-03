@@ -6,9 +6,10 @@ import kotlinx.coroutines.flow.Flow
 /**
  * Subscribing, unsubscribing, importing and exporting, on top of the database. Screens use this
  * rather than the tables directly, so the rules (what's kept on re-subscribing, what an import
- * may change) live in one place.
+ * may change) live in one place. Channels that are added are handed to [onAdded], which fetches
+ * their uploads so they appear in the feed straight away.
  */
-class Subscriptions(private val dao: SubscriptionDao) {
+class Subscriptions(private val dao: SubscriptionDao, private val onAdded: (List<Subscription>) -> Unit) {
     /** Every subscription, by name. */
     fun observeAll(): Flow<List<Subscription>> = dao.observeAll()
 
@@ -17,7 +18,9 @@ class Subscriptions(private val dao: SubscriptionDao) {
 
     /** Subscribes to a channel from its page. */
     suspend fun subscribe(channel: Channel) {
-        dao.upsert(listOf(Subscription(channel.id, channel.url, channel.name, channel.avatarUrl, System.currentTimeMillis())))
+        val sub = Subscription(channel.id, channel.url, channel.name, channel.avatarUrl, System.currentTimeMillis())
+        dao.upsert(listOf(sub))
+        onAdded(listOf(sub))
     }
 
     /**
@@ -33,6 +36,7 @@ class Subscriptions(private val dao: SubscriptionDao) {
     /** Puts back a subscription removed by [unsubscribe], as it was. */
     suspend fun restore(subscription: Subscription) {
         dao.upsert(listOf(subscription))
+        onAdded(listOf(subscription))
     }
 
     /**
@@ -49,8 +53,11 @@ class Subscriptions(private val dao: SubscriptionDao) {
      */
     suspend fun import(file: ImportedFile): Int {
         val now = System.currentTimeMillis()
-        val added = dao.insertNew(file.channels.map { Subscription(it.channelId, it.url, it.name, null, now) })
-        return added.count { it != -1L }
+        val subs = file.channels.map { Subscription(it.channelId, it.url, it.name, null, now) }
+        val rowIds = dao.insertNew(subs)
+        val added = subs.filterIndexed { index, _ -> rowIds[index] != -1L }
+        if (added.isNotEmpty()) onAdded(added)
+        return added.size
     }
 
     /** Every subscription as a NewPipe-format file's text. */

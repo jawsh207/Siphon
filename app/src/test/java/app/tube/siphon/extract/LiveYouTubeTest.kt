@@ -65,7 +65,11 @@ class LiveYouTubeTest {
         val videosTab = channel.tabs.firstOrNull { it.kind == ChannelTabKind.Videos }
         assertTrue("channel has no Videos tab", videosTab != null)
         assertTrue("Videos tab is empty", source.channelTab(videosTab!!).items.isNotEmpty())
-        assertTrue("RSS feed is empty", source.latestUploads(channel.url).isNotEmpty())
+        val uploads = source.latestUploads(channel.url)
+        assertTrue("RSS feed is empty", uploads.isNotEmpty())
+        // The feed sorts and groups by upload time, so every entry needs one.
+        assertTrue("RSS entries without an upload time", uploads.all { it.uploadedAt != null })
+        assertTrue("RSS entries without a video id", uploads.all { videoIdOf(it.url) != null })
     }
 
     @Test fun videoStreamsDownload() = runBlocking {

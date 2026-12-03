@@ -76,6 +76,26 @@
     <string name="export_done">Subscriptions exported</string>
     <string name="export_failed">Couldn\'t save the file</string>
 
+    <!-- Feed -->
+    <string name="feed_shorts">Shorts</string>
+    <string name="feed_checking">Checking channels: %1$d of %2$d</string>
+    <string name="feed_new">New</string>
+    <string name="short_video">Short</string>
+    <string name="feed_today">Today</string>
+    <string name="feed_yesterday">Yesterday</string>
+    <string name="feed_this_week">This week</string>
+    <string name="feed_this_month">This month</string>
+    <string name="feed_older">Older</string>
+    <string name="feed_no_subscriptions_title">Your feed is empty</string>
+    <string name="feed_no_subscriptions_body">Subscribe to channels from their pages, or bring your subscriptions over from NewPipe, and their new videos show up here.</string>
+    <string name="feed_empty_title">No recent videos</string>
+    <string name="feed_empty_body">None of your channels have uploaded in the last 90 days. Pull down to check again.</string>
+    <string name="feed_offline">You\'re offline, so the feed shows what was saved</string>
+    <plurals name="feed_failed">
+        <item quantity="one">Couldn\'t check %1$d channel</item>
+        <item quantity="other">Couldn\'t check %1$d channels</item>
+    </plurals>
+
     <!-- Errors -->
     <string name="try_again">Try again</string>
     <string name="error_offline_title">No connection</string>

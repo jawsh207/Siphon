@@ -2,23 +2,47 @@ package app.tube.siphon
 
 import android.app.Application
 import app.tube.siphon.data.SiphonDatabase
+import app.tube.siphon.data.FeedPrefs
+import app.tube.siphon.data.FeedRefresher
+import app.tube.siphon.data.FeedWorker
 import app.tube.siphon.data.Subscriptions
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import app.tube.siphon.extract.NewPipeSource
 import app.tube.siphon.extract.VideoSource
 import java.util.Locale
 
 /**
  * Holds the app's long-lived pieces, made the first time they're needed: the [database] of
- * subscriptions, feed, history and playlists, [subscriptions] on top of it, and the [source]
- * that reads YouTube. Screens reach them through [Application], so there's one of each however
+ * subscriptions, feed, history and playlists, [subscriptions] on top of it, the [source]
+ * that reads YouTube and the [feedRefresher]. Starting the app also schedules the background
+ * feed refresh. Screens reach them through [Application], so there's one of each however
  * many screens are open.
  */
 class SiphonApplication : Application() {
     /** Everything the user keeps: subscriptions, the feed, history, playlists and searches. */
     val database: SiphonDatabase by lazy { SiphonDatabase.open(this) }
 
-    /** Subscribing, unsubscribing, importing and exporting. */
-    val subscriptions: Subscriptions by lazy { Subscriptions(database.subscriptions()) }
+    /** Subscribing, unsubscribing, importing and exporting; new channels' uploads are fetched at once. */
+    val subscriptions: Subscriptions by lazy {
+        Subscriptions(database.subscriptions()) { added -> appScope.launch { feedRefresher.refreshChannels(added) } }
+    }
+
+    /** The feed's settings and bookkeeping. */
+    val feedPrefs: FeedPrefs by lazy { FeedPrefs(this) }
+
+    /** Fills the feed from subscribed channels' uploads. */
+    val feedRefresher: FeedRefresher by lazy { FeedRefresher(source, database.subscriptions(), database.feed(), feedPrefs) }
+
+    /** Work that should finish even if the screen that started it closes, such as fetching a new subscription's uploads. */
+    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    override fun onCreate() {
+        super.onCreate()
+        FeedWorker.schedule(this)
+    }
 
     /** YouTube, read through NewPipe Extractor in the phone's language and country. */
     val source: VideoSource by lazy { NewPipeSource.start(cacheDir, Locale.getDefault()) }

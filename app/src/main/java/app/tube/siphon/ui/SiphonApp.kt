@@ -51,7 +51,8 @@ import app.tube.siphon.ui.channel.ChannelScreen
 import app.tube.siphon.ui.subscriptions.SubscriptionsMenu
 import app.tube.siphon.ui.subscriptions.SubscriptionsTab
 import app.tube.siphon.ui.subscriptions.rememberSubscriptionFiles
-import app.tube.siphon.data.Subscriptions
+import app.tube.siphon.data.FeedVideo
+import app.tube.siphon.ui.feed.FeedTab
 import app.tube.siphon.extract.ChannelSummary
 import app.tube.siphon.extract.ListItem
 import androidx.compose.runtime.CompositionLocalProvider
@@ -98,9 +99,10 @@ fun SiphonApp() {
             saved.SaveableStateProvider(stack.lastIndex) {
                 when (val screen = stack.last()) {
                     Screen.Home -> Home(
-                        subscriptions = app.subscriptions,
+                        app = app,
                         onSearch = { open(Screen.Search) },
                         onOpenChannel = { open(Screen.Channel(it)) },
+                        onOpenVideo = { messenger.show(notYet) },
                     )
                     Screen.Search -> SearchScreen(
                         source = app.source,
@@ -125,11 +127,12 @@ fun SiphonApp() {
 /**
  * The main screen: the search bar pinned above the current tab, and the tabs along the bottom.
  * On the Subscriptions tab the search bar ends with a menu to import and export subscriptions.
- * Feed and Library are placeholders for now.
+ * Library is a placeholder for now.
  */
 @Composable
-private fun Home(subscriptions: Subscriptions, onSearch: () -> Unit, onOpenChannel: (String) -> Unit) {
+private fun Home(app: SiphonApplication, onSearch: () -> Unit, onOpenChannel: (String) -> Unit, onOpenVideo: (FeedVideo) -> Unit) {
     var tab by rememberSaveable { mutableStateOf(Tab.Feed) }
+    val subscriptions = app.subscriptions
     val files = rememberSubscriptionFiles(subscriptions)
     // Back from another tab returns to the Feed before leaving the app.
     BackHandler(enabled = tab != Tab.Feed) { tab = Tab.Feed }
@@ -161,6 +164,15 @@ private fun Home(subscriptions: Subscriptions, onSearch: () -> Unit, onOpenChann
     ) { padding ->
         AnimatedContent(targetState = tab, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "tab") { shown ->
             when (shown) {
+                Tab.Feed -> FeedTab(
+                    feed = app.database.feed(),
+                    refresher = app.feedRefresher,
+                    prefs = app.feedPrefs,
+                    subscriptions = subscriptions,
+                    onOpen = onOpenVideo,
+                    onImport = files.import,
+                    modifier = Modifier.padding(padding),
+                )
                 Tab.Subscriptions -> SubscriptionsTab(
                     subscriptions = subscriptions,
                     files = files,

@@ -27,7 +27,7 @@ its scroll position and typed text.
 | Screen | What it's for | File |
 | --- | --- | --- |
 | Home | The search bar above the three tabs | `ui/SiphonApp.kt`, `ui/components/SearchPill.kt` |
-| Feed tab | Placeholder: will list new videos from subscribed channels | `ui/SiphonApp.kt` |
+| Feed tab | New videos from subscribed channels, by date | `ui/feed/FeedTab.kt` |
 | Subscriptions tab | Subscribed channels; import and export in the search bar's menu | `ui/subscriptions/SubscriptionsTab.kt` |
 | Library tab | Placeholder: will hold history and playlists | `ui/SiphonApp.kt` |
 | Search | Typing with suggestions, then results with filters | `ui/search/SearchScreen.kt`, `ui/search/SearchState.kt` |
@@ -85,6 +85,35 @@ Imported channels get their picture the first time their page is opened.
 
 The rules for subscribing, unsubscribing, importing and exporting are in
 `data/Subscriptions.kt`.
+
+### The feed
+
+The Feed tab lists every subscribed channel's uploads from the last 90 days, newest first,
+under Today, Yesterday, This week, This month and Older (`data/FeedSections.kt`, by calendar
+day). Each video shows a full-width thumbnail, its title, channel and age ("3 hr. ago", in the
+phone's language). Videos found since the feed was last looked at carry a **New** label; leaving
+the tab marks everything as seen. A **Shorts** chip at the top hides or shows Shorts, and is
+remembered.
+
+The feed is filled by `data/FeedRefresher.kt`, which fetches each subscribed channel's RSS feed,
+four channels at a time, and merges the result with what's saved. It runs:
+
+- when you pull down on the feed;
+- when the feed opens, if the last full refresh was more than half an hour ago;
+- in the background about every 3 hours, when the phone is online and its battery isn't low
+  (`data/FeedWorker.kt`, scheduled by Android's WorkManager when the app starts; Android may
+  run it later to save power);
+- for just the new channels, right after subscribing, importing or undoing an unsubscribe.
+
+Only one refresh runs at a time; while one runs, the feed shows "Checking channels: 12 of 140"
+with a progress bar. If the phone is offline the feed says so and shows what was saved; if some
+channels couldn't be checked it says how many. Videos older than 90 days are dropped at each
+full refresh.
+
+The RSS feed doesn't include video lengths or say which uploads are Shorts, so lengths are
+missing in the feed for now, and Shorts are recognised by their /shorts/ address. When the last
+refresh happened, what's been seen and the Shorts choice are kept in the app's preferences
+(`data/FeedPrefs.kt`).
 
 ## Reading YouTube
 
@@ -145,4 +174,5 @@ All in `.github/workflows/` and `renovate.json`:
 | Internet | Reaching YouTube |
 
 Importing and exporting need no permission: Android's file picker gives access to just the
-chosen file.
+chosen file. The background feed refresh needs none either; WorkManager runs it within Android's
+usual limits.

@@ -21,14 +21,17 @@ Early. Done so far:
   Playlists tabs that load more as you scroll. Subscribe and unsubscribe (with Undo).
 - **Subscriptions tab:** your channels by name. Import from NewPipe and export, both in
   NewPipe's file format, so subscriptions move between the two apps either way.
-- Reading YouTube: video details and streams, comments and replies, and each channel's RSS feed
-  (used by the feed, next).
+- **Feed:** uploads from every subscribed channel in the last 90 days, newest first, grouped
+  into Today, Yesterday, This week, This month and Older, with New on videos found since you
+  last looked. Pull down to refresh; it also refreshes when opened (if it's been half an hour)
+  and in the background about every 3 hours. Shorts can be hidden.
+- Reading YouTube: video details and streams, comments and replies.
 - The database: subscriptions, feed, watch history with resume positions, playlists and past
   searches.
 - Builds, releases and keeping up with YouTube's changes, all in GitHub Actions (below).
 
-Opening a video or playlist isn't there yet. Next: the feed, the player (with background play
-and picture-in-picture), the video page with comments, history and playlists, then animation
+Opening a video or playlist isn't there yet. Next: the player (with background play and
+picture-in-picture), the video page with comments, history and playlists, then animation
 polish.
 
 ## Building

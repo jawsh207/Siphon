@@ -66,7 +66,8 @@ internal fun StreamInfoItem.toVideo(): Video = Video(
     viewCount = viewCount,
     uploadedAt = uploadDate?.instant,
     uploadedText = textualUploadDate,
-    isShort = isShortFormContent,
+    // YouTube's RSS feed doesn't say which uploads are Shorts, but links to them as /shorts/.
+    isShort = isShortFormContent || url.contains("/shorts/"),
     isLive = streamType == StreamType.LIVE_STREAM || streamType == StreamType.AUDIO_LIVE_STREAM,
 )
 
