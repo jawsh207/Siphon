@@ -64,6 +64,8 @@ tap() {
 alive() { adb shell pidof "$PKG" > /dev/null; }
 
 adb install "$APK" || { echo "Couldn't install the APK."; fail; exit 0; }
+# Granted up front so Android's notification question doesn't cover the video's page.
+adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS || true
 adb logcat -c
 adb shell am start -W -n "$PKG/.MainActivity"
 sleep 12
