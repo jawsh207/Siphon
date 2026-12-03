@@ -87,7 +87,8 @@ class LiveYouTubeTest {
         assertTrue("Videos tab by id is empty", tab.isNotEmpty())
         assertTrue("Videos tab has no lengths", tab.any { it.durationSeconds > 0 })
         // The Shorts tab answers (it may be empty for channels without Shorts).
-        source.channelShorts(channel.id)
+        val shorts = source.channelShorts(channel.id)
+        assertTrue("Shorts tab gave non-Shorts", shorts.all { it.isShort })
     }
 
     @Test fun videoStreamsDownload() = runBlocking {
