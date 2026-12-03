@@ -3,7 +3,9 @@ package app.tube.siphon.extract
 import java.nio.file.Files
 import java.util.Locale
 import kotlinx.coroutines.runBlocking
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.BeforeClass
@@ -92,7 +94,7 @@ class LiveYouTubeTest {
     }
 
     @Test fun videoStreamsDownload() = runBlocking {
-        val details = unlessBlocked { source.video(VIDEO) }
+        val details = unlessRefused { source.video(VIDEO) }
         assertTrue("video has no title", details.video.title.isNotBlank())
         val streams = details.streams
         assertTrue("no audio streams", streams.audio.isNotEmpty())
@@ -113,7 +115,17 @@ class LiveYouTubeTest {
         // The captions fallback: YouTube's transcript service, as written or automatic English.
         val transcripts = TranscriptSource(NewPipeSource.httpClient(Files.createTempDirectory("siphon-transcript").toFile()))
         val results = listOf(false, true).map { auto -> transcripts.fetch("jNQXAC9IVRw", Caption("", "en", "English", auto)) }
-        assertTrue("no transcript: $results", results.any { it is CaptionFetch.Loaded })
+        if (results.none { it is CaptionFetch.Loaded }) {
+            // Say what YouTube answered, to see what it wants.
+            val client = NewPipeSource.httpClient(Files.createTempDirectory("siphon-transcript2").toFile())
+            val version = org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper.getClientVersion()
+            val body = """{"context":{"client":{"clientName":"WEB","clientVersion":"$version","hl":"en"}},"params":"${transcriptParams("jNQXAC9IVRw", "en", true)}"}"""
+            val reply = client.newCall(
+                Request.Builder().url("https://www.youtube.com/youtubei/v1/get_transcript?prettyPrint=false")
+                    .post(body.toRequestBody("application/json".toMediaType())).build(),
+            ).execute().use { "${it.code} ${it.body.string().take(600)}" }
+            throw AssertionError("no transcript: $results; version $version; answer: $reply")
+        }
     }
 
     @Test fun comments() = runBlocking {
@@ -130,6 +142,19 @@ class LiveYouTubeTest {
     } catch (e: SourceException.Blocked) {
         assumeTrue("BLOCKED: YouTube asked this machine to sign in (${e.cause?.javaClass?.simpleName}); couldn't check", false)
         throw e
+    }
+
+    /**
+     * As [unlessBlocked], also skipping when YouTube says the test video "isn't available": it
+     * says that to data centres it's limiting, about a video (YouTube's first upload) that is.
+     */
+    private suspend fun <T> unlessRefused(block: suspend () -> T): T = unlessBlocked {
+        try {
+            block()
+        } catch (e: SourceException.Unavailable) {
+            assumeTrue("BLOCKED: YouTube said YouTube's first video isn't available to this machine; couldn't check", !e.toString().contains("isn't available"))
+            throw e
+        }
     }
 
     @Test fun playlist() = runBlocking {
