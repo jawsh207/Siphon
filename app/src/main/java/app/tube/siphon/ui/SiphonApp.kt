@@ -49,6 +49,7 @@ import app.tube.siphon.ui.components.SearchPill
 import app.tube.siphon.ui.search.SearchScreen
 import app.tube.siphon.ui.channel.ChannelScreen
 import app.tube.siphon.ui.subscriptions.SubscriptionsMenu
+import app.tube.siphon.ui.subscriptions.SubscriptionsPrefs
 import app.tube.siphon.ui.subscriptions.SubscriptionsTab
 import app.tube.siphon.ui.subscriptions.rememberSubscriptionFiles
 import app.tube.siphon.data.FeedVideo
@@ -141,7 +142,8 @@ fun SiphonApp() {
 
 /**
  * The main screen: the search bar pinned above the current tab, and the tabs along the bottom.
- * On the Subscriptions tab the search bar ends with a menu to import and export subscriptions.
+ * On the Subscriptions tab the search bar ends with a list/grid switch and a menu to import and
+ * export subscriptions.
  * Library is a placeholder for now.
  */
 @Composable
@@ -149,6 +151,14 @@ private fun Home(app: SiphonApplication, onSearch: () -> Unit, onOpenChannel: (S
     var tab by rememberSaveable { mutableStateOf(Tab.Feed) }
     val subscriptions = app.subscriptions
     val files = rememberSubscriptionFiles(subscriptions)
+    val subscriptionsPrefs = remember { SubscriptionsPrefs(app) }
+    var asGrid by remember { mutableStateOf(subscriptionsPrefs.asGrid) }
+    val subscriptionButtons: @Composable () -> Unit = {
+        SubscriptionsMenu(files, asGrid) {
+            asGrid = !asGrid
+            subscriptionsPrefs.asGrid = asGrid
+        }
+    }
     // Back from another tab returns to the Feed before leaving the app.
     BackHandler(enabled = tab != Tab.Feed) { tab = Tab.Feed }
     Scaffold(
@@ -160,7 +170,7 @@ private fun Home(app: SiphonApplication, onSearch: () -> Unit, onOpenChannel: (S
                 SearchPill(
                     onClick = onSearch,
                     Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    trailing = if (tab == Tab.Subscriptions) ({ SubscriptionsMenu(files) }) else null,
+                    trailing = if (tab == Tab.Subscriptions) subscriptionButtons else null,
                 )
             }
         },
@@ -191,6 +201,7 @@ private fun Home(app: SiphonApplication, onSearch: () -> Unit, onOpenChannel: (S
                 Tab.Subscriptions -> SubscriptionsTab(
                     subscriptions = subscriptions,
                     files = files,
+                    asGrid = asGrid,
                     onOpen = { onOpenChannel(it.url) },
                     modifier = Modifier.padding(padding),
                 )

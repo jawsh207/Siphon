@@ -19,20 +19,25 @@ Early. Done so far:
   results as you scroll. Past searches can be removed one by one or all at once.
 - **Channel pages:** banner, picture, subscribers, description, and Videos, Shorts, Live and
   Playlists tabs that load more as you scroll. Subscribe and unsubscribe (with Undo).
-- **Subscriptions tab:** your channels by name. Import from NewPipe and export, both in
+- **Subscriptions tab:** your channels as a list or a grid. Import from NewPipe and export, both in
   NewPipe's file format, so subscriptions move between the two apps either way.
 - **Feed:** uploads from every subscribed channel in the last 90 days, newest first, grouped
   into Today, Yesterday, This week, This month and Older, with New on videos found since you
   last looked. Pull down to refresh; it also refreshes when opened (if it's been half an hour)
   and in the background about every 3 hours. Shorts can be hidden.
-- Reading YouTube: video details and streams, comments and replies.
+- **Video page:** the video stays pinned at the top while the title, views, likes and dislikes
+  (dislikes estimated by Return YouTube Dislike), date, channel with Subscribe, description,
+  comments and Up next scroll under it. Comments and replies open in place of the details.
+  Timestamps in descriptions and comments jump the video; YouTube links open in the app.
+- **Player:** quality menu (and audio only), resume where you left off, background play with
+  notification and lock-screen controls, picture-in-picture when leaving the app, full screen
+  sideways.
 - The database: subscriptions, feed, watch history with resume positions, playlists and past
   searches.
 - Builds, releases and keeping up with YouTube's changes, all in GitHub Actions (below).
 
-Opening a video or playlist isn't there yet. Next: the player (with background play and
-picture-in-picture), the video page with comments, history and playlists, then animation
-polish.
+Opening a playlist isn't there yet. Next: history and playlists in the Library tab, then
+animation polish.
 
 ## Building
 
@@ -68,7 +73,10 @@ check everything except playback; to check playback as well, run them on a compu
 
 ## Permissions
 
-- **Internet:** to reach YouTube.
+- **Internet:** to reach YouTube, and Return YouTube Dislike for dislike counts.
+- **Notifications:** for the playback controls; asked the first time a video plays.
+- **Foreground service and wake lock:** to keep playing with the screen off or the app in the
+  background.
 
 ## License
 

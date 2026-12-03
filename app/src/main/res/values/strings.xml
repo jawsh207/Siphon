@@ -60,6 +60,8 @@
     <string name="more">More options</string>
     <string name="subscriptions_empty_title">No subscriptions yet</string>
     <string name="subscriptions_empty_body">Subscribe from a channel\'s page, or bring your subscriptions over from NewPipe (Settings → Content → Export subscriptions there).</string>
+    <string name="show_as_grid">Show as grid</string>
+    <string name="show_as_list">Show as list</string>
     <string name="import_newpipe">Import from NewPipe</string>
     <string name="export_subscriptions">Export subscriptions</string>
     <plurals name="import_done">

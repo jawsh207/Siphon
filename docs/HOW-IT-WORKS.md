@@ -28,10 +28,11 @@ its scroll position and typed text.
 | --- | --- | --- |
 | Home | The search bar above the three tabs | `ui/SiphonApp.kt`, `ui/components/SearchPill.kt` |
 | Feed tab | New videos from subscribed channels, by date | `ui/feed/FeedTab.kt` |
-| Subscriptions tab | Subscribed channels; import and export in the search bar's menu | `ui/subscriptions/SubscriptionsTab.kt` |
+| Subscriptions tab | Subscribed channels as a list or grid; import and export in the search bar's menu | `ui/subscriptions/SubscriptionsTab.kt` |
 | Library tab | Placeholder: will hold history and playlists | `ui/SiphonApp.kt` |
 | Search | Typing with suggestions, then results with filters | `ui/search/SearchScreen.kt`, `ui/search/SearchState.kt` |
 | Channel | A channel's header, Subscribe button and tabs | `ui/channel/ChannelScreen.kt`, `ui/channel/ChannelState.kt` |
+| Video | The player, pinned at the top, with details, comments and Up next under it | `ui/video/VideoScreen.kt`, `ui/video/VideoState.kt`, `ui/video/Comments.kt` |
 
 Messages at the bottom of the screen (such as "Unsubscribed" with Undo) come from
 `ui/Messages.kt`.
@@ -74,7 +75,8 @@ subscribed channel's page updates its saved name and picture.
 
 ### Subscriptions, import and export
 
-The Subscriptions tab lists subscribed channels by name. Its menu (at the end of the search bar
+The Subscriptions tab lists subscribed channels by name, as a list or as a grid of pictures; the
+switch next to the menu changes it, and the choice is remembered. Its menu (at the end of the search bar
 on that tab) has **Import from NewPipe** and **Export subscriptions**; with no subscriptions
 yet, the tab offers the import itself. Both use Android's file picker, so any folder or cloud
 drive works, and both use NewPipe's file format (`data/SubscriptionFiles.kt`): NewPipe's
@@ -114,6 +116,51 @@ The RSS feed doesn't include video lengths or say which uploads are Shorts, so l
 missing in the feed for now, and Shorts are recognised by their /shorts/ address. When the last
 refresh happened, what's been seen and the Shorts choice are kept in the app's preferences
 (`data/FeedPrefs.kt`).
+
+### The video page and the player
+
+Videos open from search, the feed, channel pages and Up next. The video stays pinned at the top
+of the screen; everything else scrolls under it:
+
+- the title, views and age;
+- a row of buttons: **likes**, **dislikes**, **quality**, **Background** and **Share**. YouTube
+  stopped publishing dislikes in 2021, so dislikes (and likes, when the uploader hides them) come
+  from Return YouTube Dislike, a community service that estimates them (`extract/VoteSource.kt`;
+  only the video's id is sent to it). The description card says so when its numbers are shown;
+- the channel, with its picture and subscribers (tap to open its page) and Subscribe;
+- the description, with exact views and date, which expands when tapped. Links in it (and in
+  comments) work: a time in this video jumps there (`data/Timestamps.kt`), another video or a
+  channel opens in the app, anything else in the browser;
+- the top comment, which opens all comments when tapped;
+- **Up next**, YouTube's related videos.
+
+Comments open in place of the details, still under the video, with a close button; they load more
+as you scroll. Each shows its author (highlighted for the channel owner), when, its text, likes,
+a heart if the creator liked it, a pin if pinned, and its replies, which open in the same place
+with a back arrow (`ui/video/Comments.kt`).
+
+**Quality:** the menu lists every height the video has, and **Audio only**. The default is
+the tallest up to 1080p, or the last one chosen (`player/PlayerPrefs.kt`). Which streams to play
+is decided in `extract/StreamChoice.kt`: YouTube serves most videos as separate picture and sound
+files, so the player plays one of each together. The picture is the tallest that fits, then the
+higher frame rate, then the format phones decode best (H.264, then VP9, then AV1). The sound is
+the video's own track rather than a dub when YouTube offers several, at the highest quality.
+Live streams play YouTube's live playlist.
+
+**Playing in the background:** playback runs in a media service (`player/PlaybackService.kt`),
+so it carries on with the screen off, with controls in the notification, on the lock screen and
+on headphones. Leaving the app while a video plays turns it into a small picture-in-picture
+window; closing that window pauses it. **Background** keeps it playing as sound with the app
+out of sight instead. Turning the phone sideways (or the full-screen button) shows the video
+alone. Leaving the page stops the video.
+
+**History:** playback resumes where the video was left, unless it was finished or barely
+started (`data/WatchProgress.kt`). The position is saved every few seconds while playing and on
+leaving.
+
+YouTube's video servers only answer requests shaped like YouTube's own apps': sent as POST with
+a small body, numbered, and with a browser identity that matches where the stream came from.
+`extract/StreamRequests.kt` does this for every video request the player makes.
 
 ## Reading YouTube
 
@@ -171,7 +218,10 @@ All in `.github/workflows/` and `renovate.json`:
 
 | Permission | Why |
 | --- | --- |
-| Internet | Reaching YouTube |
+| Internet | Reaching YouTube (and Return YouTube Dislike) |
+| Foreground service (media playback) | Playing on with the screen off or the app in the background |
+| Notifications | The playback controls in the notification; asked for the first time a video plays |
+| Wake lock | Keeping the connection awake while a video streams with the screen off |
 
 Importing and exporting need no permission: Android's file picker gives access to just the
 chosen file. The background feed refresh needs none either; WorkManager runs it within Android's

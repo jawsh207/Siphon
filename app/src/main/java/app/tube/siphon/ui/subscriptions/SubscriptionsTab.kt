@@ -4,6 +4,14 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.automirrored.rounded.ViewList
+import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -58,13 +66,15 @@ import kotlinx.coroutines.withContext
 private const val MAX_FILE_BYTES = 8 * 1024 * 1024
 
 /**
- * The Subscriptions tab: every subscribed channel by name, as a grouped list; tapping one opens
- * its page. With none yet, it offers to import them from NewPipe.
+ * The Subscriptions tab: every subscribed channel by name, as a grouped list or (with [asGrid]) a
+ * grid of pictures; tapping one opens its page. With none yet, it offers to import them from
+ * NewPipe.
  */
 @Composable
 fun SubscriptionsTab(
     subscriptions: Subscriptions,
     files: SubscriptionFiles,
+    asGrid: Boolean,
     onOpen: (Subscription) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -78,6 +88,37 @@ fun SubscriptionsTab(
             modifier,
             action = { Button(onClick = files.import) { Text(stringResource(R.string.import_newpipe)) } },
         )
+        return
+    }
+    if (asGrid) {
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(104.dp),
+            modifier = modifier.fillMaxSize(),
+            contentPadding = PaddingValues(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            gridItems(list, key = { it.channelId }) { sub ->
+                Surface(
+                    onClick = { onOpen(sub) },
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surfaceBright,
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Avatar(sub.avatarUrl, sub.name, Modifier.size(64.dp))
+                        Text(
+                            sub.name,
+                            style = MaterialTheme.typography.labelLarge,
+                            maxLines = 2,
+                            minLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                    }
+                }
+            }
+        }
         return
     }
     LazyColumn(
@@ -107,10 +148,19 @@ fun SubscriptionsTab(
     }
 }
 
-/** The Subscriptions tab's menu, for the end of the search bar: import and export. */
+/**
+ * The Subscriptions tab's buttons, for the end of the search bar: switching between list and
+ * grid, and a menu to import and export.
+ */
 @Composable
-fun SubscriptionsMenu(files: SubscriptionFiles) {
+fun SubscriptionsMenu(files: SubscriptionFiles, asGrid: Boolean, onToggleGrid: () -> Unit) {
     var open by remember { mutableStateOf(false) }
+    IconButton(onClick = onToggleGrid) {
+        Icon(
+            if (asGrid) Icons.AutoMirrored.Rounded.ViewList else Icons.Rounded.GridView,
+            stringResource(if (asGrid) R.string.show_as_list else R.string.show_as_grid),
+        )
+    }
     Box {
         IconButton(onClick = { open = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.more)) }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
@@ -188,4 +238,14 @@ fun rememberSubscriptionFiles(subscriptions: Subscriptions): SubscriptionFiles {
             export = { exportLauncher.launch("siphon-subscriptions-${LocalDate.now()}.json") },
         )
     }
+}
+
+/** Whether the Subscriptions tab shows a grid, remembered in the app's preferences. */
+class SubscriptionsPrefs(context: android.content.Context) {
+    private val prefs = context.getSharedPreferences("subscriptions", android.content.Context.MODE_PRIVATE)
+
+    /** Grid (true) or list (false, the default). */
+    var asGrid: Boolean
+        get() = prefs.getBoolean("asGrid", false)
+        set(value) = prefs.edit().putBoolean("asGrid", value).apply()
 }
