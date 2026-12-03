@@ -31,7 +31,8 @@ private const val RELOAD_GAP_MS = 120_000L
  * mini player, or with the app in the background):
  *
  * - **History:** saves where the video is every few seconds while it plays, and whenever it
- *   pauses or changes, so it resumes from there.
+ *   pauses or changes, so it resumes from there (unless history is turned off in Settings).
+ * - **Captions:** applies the remembered caption choice when the player connects.
  * - **Stuck playback:** if it waits for data for [STALL_MS] while meant to be playing, or YouTube
  *   refuses a request (stream addresses expire after some hours), it fetches fresh addresses for
  *   the same video and carries on from the same point, with the same quality and audio choices.
@@ -47,6 +48,7 @@ fun PlaybackCare(player: Player?, app: SiphonApplication) {
     val lastReload = remember { HashMap<String, Long>() }
 
     fun save() {
+        if (!app.playerPrefs.keepHistory) return
         val now = player.currentMediaItem?.nowPlaying() ?: return
         val position = player.currentPosition
         val duration = if (player.duration > 0) player.duration else now.durationSeconds * 1000
@@ -87,6 +89,9 @@ fun PlaybackCare(player: Player?, app: SiphonApplication) {
             }
         }
     }
+
+    // Captions as last chosen, for whatever plays.
+    LaunchedEffect(player) { applyCaptionPreference(player, app.playerPrefs) }
 
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()

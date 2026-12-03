@@ -13,8 +13,9 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Refreshes the feed in the background, so it's up to date when the app opens. Android runs it
- * about every [INTERVAL_HOURS] hours when the phone is online and its battery isn't low, and may
- * delay it further to save power; that's why the feed also refreshes when it's opened.
+ * about as often as chosen in Settings (every [DEFAULT_INTERVAL_HOURS] hours unless changed) when
+ * the phone is online and its battery isn't low, and may delay it further to save power; that's
+ * why the feed also refreshes when it's opened.
  */
 class FeedWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
@@ -26,15 +27,20 @@ class FeedWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
 
     /** Scheduling the background refresh. */
     companion object {
-        /** Roughly how often the feed refreshes in the background. */
-        const val INTERVAL_HOURS = 3L
+        /** How often the feed refreshes in the background unless changed in Settings. */
+        const val DEFAULT_INTERVAL_HOURS = 3
 
         /**
-         * Asks Android to run the refresh periodically. Safe to call on every start: an existing
-         * schedule is kept rather than restarted.
+         * Asks Android to run the refresh every [hours] hours, or stops it for 0. Safe to call on
+         * every start: an existing schedule is updated rather than restarted.
          */
-        fun schedule(context: Context) {
-            val request = PeriodicWorkRequestBuilder<FeedWorker>(INTERVAL_HOURS, TimeUnit.HOURS)
+        fun schedule(context: Context, hours: Int) {
+            val work = WorkManager.getInstance(context)
+            if (hours <= 0) {
+                work.cancelUniqueWork("feed")
+                return
+            }
+            val request = PeriodicWorkRequestBuilder<FeedWorker>(hours.toLong(), TimeUnit.HOURS)
                 .setConstraints(
                     Constraints.Builder()
                         .setRequiredNetworkType(NetworkType.CONNECTED)
@@ -42,7 +48,7 @@ class FeedWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
                         .build(),
                 )
                 .build()
-            WorkManager.getInstance(context).enqueueUniquePeriodicWork("feed", ExistingPeriodicWorkPolicy.KEEP, request)
+            work.enqueueUniquePeriodicWork("feed", ExistingPeriodicWorkPolicy.UPDATE, request)
         }
     }
 }

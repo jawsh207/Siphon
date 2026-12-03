@@ -12,6 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.Tracks
 import kotlinx.coroutines.delay
 
 /** The player's state as screens show it, kept up to date by [rememberPlaybackState]. */
@@ -48,6 +49,10 @@ class PlaybackState {
     /** What's loaded, or null when nothing is. */
     var item: MediaItem? by mutableStateOf(null)
         internal set
+
+    /** The tracks of what's loaded (for listing captions), and which are playing. */
+    var tracks: Tracks by mutableStateOf(Tracks.EMPTY)
+        internal set
 }
 
 /**
@@ -66,6 +71,7 @@ fun rememberPlaybackState(player: Player?): PlaybackState {
         state.bufferedMs = p.bufferedPosition.coerceAtLeast(0)
         state.speed = p.playbackParameters.speed
         state.item = p.currentMediaItem
+        state.tracks = p.currentTracks
     }
     DisposableEffect(player) {
         val p = player ?: return@DisposableEffect onDispose {}

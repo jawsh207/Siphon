@@ -22,11 +22,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Subscriptions
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -148,25 +145,14 @@ fun SubscriptionsTab(
     }
 }
 
-/**
- * The Subscriptions tab's buttons, for the end of the search bar: switching between list and
- * grid, and a menu to import and export.
- */
+/** The Subscriptions tab's button for the end of the search bar: switching between list and grid. */
 @Composable
-fun SubscriptionsMenu(files: SubscriptionFiles, asGrid: Boolean, onToggleGrid: () -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    IconButton(onClick = onToggleGrid) {
+fun GridToggle(asGrid: Boolean, onToggle: () -> Unit) {
+    IconButton(onClick = onToggle) {
         Icon(
             if (asGrid) Icons.AutoMirrored.Rounded.ViewList else Icons.Rounded.GridView,
             stringResource(if (asGrid) R.string.show_as_list else R.string.show_as_grid),
         )
-    }
-    Box {
-        IconButton(onClick = { open = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.more)) }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(text = { Text(stringResource(R.string.import_newpipe)) }, onClick = { open = false; files.import() })
-            DropdownMenuItem(text = { Text(stringResource(R.string.export_subscriptions)) }, onClick = { open = false; files.export() })
-        }
     }
 }
 

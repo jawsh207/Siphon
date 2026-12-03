@@ -97,14 +97,15 @@ class CommentList(private val scope: CoroutineScope, private val load: suspend (
 
 /**
  * Everything on a video's page apart from the player: its details (with ways to play it), likes
- * and dislikes from Return YouTube Dislike, and its comments, which start loading with the page so
+ * and dislikes from Return YouTube Dislike (null [votes] when turned off in Settings), and its
+ * comments, which start loading with the page so
  * the first one can be shown under the description.
  */
 @Stable
 class VideoState(
     val url: String,
     private val source: VideoSource,
-    private val votes: VoteSource,
+    private val votes: VoteSource?,
     private val scope: CoroutineScope,
 ) {
     /** The video's details, once loaded. */
@@ -133,7 +134,7 @@ class VideoState(
                 val loaded = source.video(url)
                 details = loaded
                 comments.start()
-                voteCounts = votes.votes(loaded.video.id)
+                voteCounts = votes?.votes(loaded.video.id)
             } catch (e: SourceException) {
                 error = e
             }

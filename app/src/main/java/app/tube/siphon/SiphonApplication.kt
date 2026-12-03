@@ -44,7 +44,7 @@ class SiphonApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        FeedWorker.schedule(this)
+        FeedWorker.schedule(this, feedPrefs.refreshHours)
     }
 
     /** The app's one HTTP client, shared by the extractor, the player and Return YouTube Dislike. */

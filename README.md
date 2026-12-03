@@ -19,8 +19,10 @@ Early. Done so far:
   results as you scroll. Past searches can be removed one by one or all at once.
 - **Channel pages:** banner, picture, subscribers, description, and Videos, Shorts, Live and
   Playlists tabs that load more as you scroll. Subscribe and unsubscribe (with Undo).
-- **Subscriptions tab:** your channels as a list or a grid. Import from NewPipe and export, both in
-  NewPipe's file format, so subscriptions move between the two apps either way.
+- **Subscriptions tab:** your channels as a list or a grid. Import from NewPipe and export (in
+  Settings), both in NewPipe's file format, so subscriptions move between the two apps either way.
+- **Settings:** default quality, captions, picture-in-picture, dislikes, Shorts, background
+  refresh interval, import/export, watch and search history, about.
 - **Feed:** uploads from every subscribed channel in the last 90 days, newest first, grouped
   into Today, Yesterday, This week, This month and Older, with New on videos found since you
   last looked, and video lengths. Pull down to refresh; it also refreshes when opened (if it's been half an hour)
@@ -31,7 +33,7 @@ Early. Done so far:
   Timestamps in descriptions and comments jump the video; YouTube links open in the app.
 - **Player:** the app's own controls (double-tap to skip 10 seconds) with a settings sheet for
   quality (and audio only), speed and audio track; resume where you left off; a mini player
-  that keeps the video going while you browse; background play with notification and
+  that keeps the video going while you browse; captions (CC); background play with notification and
   lock-screen controls; picture-in-picture when leaving the app; full screen sideways.
 - The database: subscriptions, feed, watch history with resume positions, playlists and past
   searches.

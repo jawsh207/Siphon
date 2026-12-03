@@ -1,0 +1,322 @@
+package app.tube.siphon.ui.settings
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.outlined.Balance
+import androidx.compose.material.icons.outlined.ClosedCaption
+import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.DeleteSweep
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.HighQuality
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.ManageSearch
+import androidx.compose.material.icons.outlined.PictureInPictureAlt
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.SmartDisplay
+import androidx.compose.material.icons.outlined.ThumbDown
+import androidx.compose.material.icons.outlined.Upload
+import androidx.compose.material.icons.outlined.YoutubeSearchedFor
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import app.tube.siphon.BuildConfig
+import app.tube.siphon.R
+import app.tube.siphon.SiphonApplication
+import app.tube.siphon.data.FeedWorker
+import app.tube.siphon.player.LocalPlayer
+import app.tube.siphon.player.applyCaptionPreference
+import app.tube.siphon.ui.LocalMessenger
+import app.tube.siphon.ui.components.ListRow
+import app.tube.siphon.ui.components.SEGMENT_GAP
+import app.tube.siphon.ui.components.SectionHeader
+import app.tube.siphon.ui.components.segmentShape
+import app.tube.siphon.ui.subscriptions.SubscriptionFiles
+import java.util.Locale
+import kotlinx.coroutines.launch
+
+/** The qualities offered as the default, tallest first. */
+private val QUALITIES = listOf(2160, 1440, 1080, 720, 480, 360)
+
+/** The background refresh choices, in hours; 0 is off. */
+private val REFRESH_HOURS = listOf(0, 1, 3, 6, 12)
+
+/** Where Siphon's source code is published. */
+private const val SOURCE_URL = "https://github.com/jawsh207/Siphon"
+
+/** Which choice dialog is open, if any. */
+private enum class Dialog { Quality, Refresh, ClearHistory, ClearSearches, Licenses }
+
+/**
+ * The app's settings, opened from the gear in the search bar, as grouped lists like Gallery's:
+ * Playback (default quality, captions, picture-in-picture, dislikes), Feed (Shorts, background
+ * refresh), Subscriptions (import and export), History (keep it, clear it, clear searches) and
+ * About (version, YouTube support version, source code, licences). Each change is saved at once.
+ */
+@Composable
+fun SettingsScreen(app: SiphonApplication, files: SubscriptionFiles, onBack: () -> Unit) {
+    val player = app.playerPrefs
+    val feed = app.feedPrefs
+    val scope = rememberCoroutineScope()
+    val messenger = LocalMessenger.current
+    val uriHandler = LocalUriHandler.current
+    val livePlayer = LocalPlayer.current
+    // Caption changes apply to what's playing too, not just what plays next.
+    var dialog by remember { mutableStateOf<Dialog?>(null) }
+    var maxHeight by remember { mutableStateOf(player.maxHeight) }
+    var captionsOn by remember { mutableStateOf(player.captionsOn) }
+    var pip by remember { mutableStateOf(player.pictureInPicture) }
+    var dislikes by remember { mutableStateOf(player.showDislikes) }
+    var shorts by remember { mutableStateOf(feed.showShorts) }
+    var refreshHours by remember { mutableStateOf(feed.refreshHours) }
+    var keepHistory by remember { mutableStateOf(player.keepHistory) }
+    val historyCleared = stringResource(R.string.settings_history_cleared)
+    val searchesCleared = stringResource(R.string.settings_searches_cleared)
+    val captionLanguage = (player.captionLanguage?.let(Locale::forLanguageTag) ?: Locale.getDefault()).displayLanguage
+    val refreshText = @Composable { hours: Int ->
+        if (hours == 0) stringResource(R.string.settings_refresh_off) else androidx.compose.ui.res.pluralStringResource(R.plurals.settings_refresh_every, hours, hours)
+    }
+
+    Scaffold(
+        topBar = {
+            // Opaque in the background colour (status bar included), so the list scrolls behind it.
+            Row(
+                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).statusBarsPadding().height(64.dp).padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back)) }
+                Text(stringResource(R.string.settings), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 8.dp))
+            }
+        },
+    ) { padding ->
+        val row = Modifier.padding(horizontal = 16.dp)
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 24.dp),
+            verticalArrangement = Arrangement.spacedBy(SEGMENT_GAP),
+        ) {
+            item(key = "playback") { SectionHeader(stringResource(R.string.settings_playback)) }
+            item(key = "quality") {
+                ListRow(
+                    Icons.Outlined.HighQuality, stringResource(R.string.settings_quality), segmentShape(0, 4), row,
+                    summary = "${maxHeight}p",
+                    onClick = { dialog = Dialog.Quality },
+                )
+            }
+            item(key = "captions") {
+                ListRow(
+                    Icons.Outlined.ClosedCaption, stringResource(R.string.settings_captions), segmentShape(1, 4), row,
+                    summary = stringResource(R.string.settings_captions_summary, captionLanguage),
+                    onClick = {
+                        captionsOn = !captionsOn
+                        player.captionsOn = captionsOn
+                        livePlayer?.let { applyCaptionPreference(it, player) }
+                    },
+                    trailing = {
+                        Switch(checked = captionsOn, onCheckedChange = {
+                            captionsOn = it
+                            player.captionsOn = it
+                            livePlayer?.let { p -> applyCaptionPreference(p, player) }
+                        })
+                    },
+                )
+            }
+            item(key = "pip") {
+                ListRow(
+                    Icons.Outlined.PictureInPictureAlt, stringResource(R.string.settings_pip), segmentShape(2, 4), row,
+                    summary = stringResource(R.string.settings_pip_summary),
+                    onClick = { pip = !pip; player.pictureInPicture = pip },
+                    trailing = { Switch(checked = pip, onCheckedChange = { pip = it; player.pictureInPicture = it }) },
+                )
+            }
+            item(key = "dislikes") {
+                ListRow(
+                    Icons.Outlined.ThumbDown, stringResource(R.string.settings_dislikes), segmentShape(3, 4), row,
+                    summary = stringResource(R.string.settings_dislikes_summary),
+                    onClick = { dislikes = !dislikes; player.showDislikes = dislikes },
+                    trailing = { Switch(checked = dislikes, onCheckedChange = { dislikes = it; player.showDislikes = it }) },
+                )
+            }
+
+            item(key = "feed") { SectionHeader(stringResource(R.string.tab_feed)) }
+            item(key = "shorts") {
+                ListRow(
+                    Icons.Outlined.SmartDisplay, stringResource(R.string.settings_shorts), segmentShape(0, 2), row,
+                    summary = stringResource(R.string.settings_shorts_summary),
+                    onClick = { shorts = !shorts; feed.showShorts = shorts },
+                    trailing = { Switch(checked = shorts, onCheckedChange = { shorts = it; feed.showShorts = it }) },
+                )
+            }
+            item(key = "refresh") {
+                ListRow(
+                    Icons.Outlined.Refresh, stringResource(R.string.settings_refresh), segmentShape(1, 2), row,
+                    summary = refreshText(refreshHours),
+                    onClick = { dialog = Dialog.Refresh },
+                )
+            }
+
+            item(key = "subscriptions") { SectionHeader(stringResource(R.string.tab_subscriptions)) }
+            item(key = "import") {
+                ListRow(
+                    Icons.Outlined.Download, stringResource(R.string.import_newpipe), segmentShape(0, 2), row,
+                    summary = stringResource(R.string.settings_import_summary),
+                    onClick = files.import,
+                )
+            }
+            item(key = "export") {
+                ListRow(
+                    Icons.Outlined.Upload, stringResource(R.string.export_subscriptions), segmentShape(1, 2), row,
+                    summary = stringResource(R.string.settings_export_summary),
+                    onClick = files.export,
+                )
+            }
+
+            item(key = "history") { SectionHeader(stringResource(R.string.settings_history)) }
+            item(key = "keep-history") {
+                ListRow(
+                    Icons.Outlined.History, stringResource(R.string.settings_keep_history), segmentShape(0, 3), row,
+                    summary = stringResource(R.string.settings_keep_history_summary),
+                    onClick = { keepHistory = !keepHistory; player.keepHistory = keepHistory },
+                    trailing = { Switch(checked = keepHistory, onCheckedChange = { keepHistory = it; player.keepHistory = it }) },
+                )
+            }
+            item(key = "clear-history") {
+                ListRow(Icons.Outlined.DeleteSweep, stringResource(R.string.settings_clear_history), segmentShape(1, 3), row, onClick = { dialog = Dialog.ClearHistory })
+            }
+            item(key = "clear-searches") {
+                ListRow(Icons.Outlined.YoutubeSearchedFor, stringResource(R.string.clear_history), segmentShape(2, 3), row, onClick = { dialog = Dialog.ClearSearches })
+            }
+
+            item(key = "about") { SectionHeader(stringResource(R.string.settings_about)) }
+            item(key = "version") {
+                ListRow(Icons.Outlined.Info, stringResource(R.string.settings_version), segmentShape(0, 4), row, summary = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+            }
+            item(key = "extractor") {
+                ListRow(
+                    Icons.Outlined.ManageSearch, stringResource(R.string.settings_youtube_support), segmentShape(1, 4), row,
+                    summary = stringResource(R.string.settings_youtube_support_summary, BuildConfig.EXTRACTOR_VERSION),
+                )
+            }
+            item(key = "source") {
+                ListRow(
+                    Icons.Outlined.Code, stringResource(R.string.settings_source), segmentShape(2, 4), row,
+                    summary = SOURCE_URL.removePrefix("https://"),
+                    onClick = { runCatching { uriHandler.openUri(SOURCE_URL) } },
+                )
+            }
+            item(key = "licenses") {
+                ListRow(
+                    Icons.Outlined.Balance, stringResource(R.string.settings_licenses), segmentShape(3, 4), row,
+                    summary = stringResource(R.string.settings_licenses_summary),
+                    onClick = { dialog = Dialog.Licenses },
+                )
+            }
+        }
+    }
+
+    when (dialog) {
+        Dialog.Quality -> Choice(
+            title = stringResource(R.string.settings_quality),
+            options = QUALITIES.map { it to "${it}p" },
+            selected = maxHeight,
+            onPick = { maxHeight = it; player.maxHeight = it },
+            onDismiss = { dialog = null },
+        )
+        Dialog.Refresh -> Choice(
+            title = stringResource(R.string.settings_refresh),
+            options = REFRESH_HOURS.map { it to refreshText(it) },
+            selected = refreshHours,
+            onPick = {
+                refreshHours = it
+                feed.refreshHours = it
+                FeedWorker.schedule(app, it)
+            },
+            onDismiss = { dialog = null },
+        )
+        Dialog.ClearHistory -> Confirm(
+            title = stringResource(R.string.settings_clear_history),
+            body = stringResource(R.string.settings_clear_history_body),
+            onConfirm = { scope.launch { app.database.history().clear(); messenger.show(historyCleared) } },
+            onDismiss = { dialog = null },
+        )
+        Dialog.ClearSearches -> Confirm(
+            title = stringResource(R.string.clear_history),
+            body = stringResource(R.string.settings_clear_searches_body),
+            onConfirm = { scope.launch { app.database.searches().clear(); messenger.show(searchesCleared) } },
+            onDismiss = { dialog = null },
+        )
+        Dialog.Licenses -> AlertDialog(
+            onDismissRequest = { dialog = null },
+            title = { Text(stringResource(R.string.settings_licenses)) },
+            text = { Text(stringResource(R.string.licenses_body), Modifier.verticalScroll(rememberScrollState())) },
+            confirmButton = { TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.close)) } },
+        )
+        null -> {}
+    }
+}
+
+/** A dialog listing [options] with radio buttons; picking one saves it and closes the dialog. */
+@Composable
+private fun <T> Choice(title: String, options: List<Pair<T, String>>, selected: T, onPick: (T) -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column {
+                options.forEach { (value, label) ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable { onPick(value); onDismiss() }.padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = value == selected, onClick = { onPick(value); onDismiss() })
+                        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 8.dp))
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+/** A dialog asking to confirm something that can't be undone. */
+@Composable
+private fun Confirm(title: String, body: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { Text(body) },
+        confirmButton = { TextButton(onClick = { onConfirm(); onDismiss() }) { Text(stringResource(R.string.clear)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}

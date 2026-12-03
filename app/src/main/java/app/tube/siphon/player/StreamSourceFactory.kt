@@ -1,6 +1,9 @@
+@file:OptIn(androidx.media3.common.util.UnstableApi::class)
+
 package app.tube.siphon.player
 
 import androidx.media3.common.C
+import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import android.net.Uri
@@ -13,15 +16,20 @@ import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
+import androidx.media3.extractor.ExtractorsFactory
+import androidx.media3.extractor.text.DefaultSubtitleParserFactory
+import androidx.media3.extractor.text.SubtitleExtractor
 
 /**
  * Turns a video's MediaItem (see [mediaItemFor]) into what ExoPlayer loads: separate video and
  * audio files played together, one combined file, a live HLS playlist, or audio alone. Separate
  * files are played through their DASH manifests when they have one, so they're fetched in small
- * ranges the way YouTube's servers require; otherwise as plain files. Each part keeps the item's
- * title and artwork, so the notification shows them whichever part ExoPlayer reports as current.
+ * ranges the way YouTube's servers require; otherwise as plain files. Caption tracks are added
+ * alongside. Each part keeps the item's title and artwork, so the notification shows them
+ * whichever part ExoPlayer reports as current.
  */
-class StreamSourceFactory(dataSourceFactory: DataSource.Factory) : MediaSource.Factory {
+class StreamSourceFactory(private val dataSourceFactory: DataSource.Factory) : MediaSource.Factory {
+    private val subtitleParsers = DefaultSubtitleParserFactory()
     private val progressive = ProgressiveMediaSource.Factory(dataSourceFactory)
     private val hls = HlsMediaSource.Factory(dataSourceFactory)
     private val dash = DashMediaSource.Factory(dataSourceFactory)
@@ -49,16 +57,34 @@ class StreamSourceFactory(dataSourceFactory: DataSource.Factory) : MediaSource.F
             }
             return if (parsed != null) dash.createMediaSource(parsed, part(url)) else progressive.createMediaSource(part(url))
         }
-        return when (request.kind) {
-            // Offsets adjusted, since the two files' timestamps needn't start at the same point.
-            StreamKind.Split -> MergingMediaSource(
-                /* adjustPeriodTimeOffsets = */ true,
+        val main = when (request.kind) {
+            StreamKind.Split -> listOf(
                 file(request.first, request.firstManifest),
                 file(request.second ?: request.first, request.secondManifest),
             )
-            StreamKind.AudioOnly -> file(request.first, request.firstManifest)
-            StreamKind.Muxed -> progressive.createMediaSource(part(request.first))
-            StreamKind.Hls -> hls.createMediaSource(part(request.first).buildUpon().setMimeType(MimeTypes.APPLICATION_M3U8).build())
+            StreamKind.AudioOnly -> listOf(file(request.first, request.firstManifest))
+            StreamKind.Muxed -> listOf(progressive.createMediaSource(part(request.first)))
+            StreamKind.Hls -> listOf(hls.createMediaSource(part(request.first).buildUpon().setMimeType(MimeTypes.APPLICATION_M3U8).build()))
         }
+        // Captions don't matter when only sound plays.
+        val captions = if (request.kind == StreamKind.AudioOnly) emptyList() else request.captions.mapIndexed(::captionSource)
+        val all = main + captions
+        // Offsets adjusted, since the files' timestamps needn't start at the same point.
+        return if (all.size == 1) all.single() else MergingMediaSource(/* adjustPeriodTimeOffsets = */ true, *all.toTypedArray())
+    }
+
+    /**
+     * A caption track as its own source, parsed into captions as it's read (the way ExoPlayer's
+     * own factory adds caption files), labelled so the settings sheet can list it.
+     */
+    private fun captionSource(index: Int, caption: CaptionRequest): MediaSource {
+        val format = Format.Builder()
+            .setId("caption:$index")
+            .setSampleMimeType(MimeTypes.TEXT_VTT)
+            .setLanguage(caption.language.ifEmpty { null })
+            .setLabel(caption.label.ifEmpty { null })
+            .build()
+        val extractors = ExtractorsFactory { arrayOf(SubtitleExtractor(subtitleParsers.create(format), format)) }
+        return ProgressiveMediaSource.Factory(dataSourceFactory, extractors).createMediaSource(MediaItem.fromUri(caption.url))
     }
 }

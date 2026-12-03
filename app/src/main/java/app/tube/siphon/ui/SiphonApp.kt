@@ -48,7 +48,10 @@ import app.tube.siphon.ui.components.BottomBar
 import app.tube.siphon.ui.components.SearchPill
 import app.tube.siphon.ui.search.SearchScreen
 import app.tube.siphon.ui.channel.ChannelScreen
-import app.tube.siphon.ui.subscriptions.SubscriptionsMenu
+import app.tube.siphon.ui.subscriptions.GridToggle
+import app.tube.siphon.ui.settings.SettingsScreen
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.rounded.Settings
 import app.tube.siphon.ui.subscriptions.SubscriptionsPrefs
 import app.tube.siphon.ui.subscriptions.SubscriptionsTab
 import app.tube.siphon.ui.subscriptions.rememberSubscriptionFiles
@@ -120,6 +123,7 @@ fun SiphonApp() {
                     Screen.Home -> Home(
                         app = app,
                         miniPlayer = miniPlayer,
+                        onSettings = { open(Screen.Settings) },
                         onSearch = { open(Screen.Search) },
                         onOpenChannel = { open(Screen.Channel(it)) },
                         onOpenVideo = { open(Screen.Video(it.url)) },
@@ -130,6 +134,7 @@ fun SiphonApp() {
                         onBack = back,
                         onOpen = openItem,
                     )
+                    Screen.Settings -> SettingsScreen(app, rememberSubscriptionFiles(app.subscriptions), onBack = back)
                     is Screen.Video -> VideoScreen(
                         url = screen.url,
                         app = app,
@@ -160,22 +165,25 @@ fun SiphonApp() {
 
 /**
  * The main screen: the search bar pinned above the current tab, and the tabs along the bottom.
- * On the Subscriptions tab the search bar ends with a list/grid switch and a menu to import and
- * export subscriptions.
+ * The search bar ends with Settings, and on the Subscriptions tab a list/grid switch too.
  * Library is a placeholder for now.
  */
 @Composable
-private fun Home(app: SiphonApplication, miniPlayer: @Composable () -> Unit, onSearch: () -> Unit, onOpenChannel: (String) -> Unit, onOpenVideo: (FeedVideo) -> Unit) {
+private fun Home(app: SiphonApplication, miniPlayer: @Composable () -> Unit, onSettings: () -> Unit, onSearch: () -> Unit, onOpenChannel: (String) -> Unit, onOpenVideo: (FeedVideo) -> Unit) {
     var tab by rememberSaveable { mutableStateOf(Tab.Feed) }
     val subscriptions = app.subscriptions
     val files = rememberSubscriptionFiles(subscriptions)
     val subscriptionsPrefs = remember { SubscriptionsPrefs(app) }
     var asGrid by remember { mutableStateOf(subscriptionsPrefs.asGrid) }
-    val subscriptionButtons: @Composable () -> Unit = {
-        SubscriptionsMenu(files, asGrid) {
-            asGrid = !asGrid
-            subscriptionsPrefs.asGrid = asGrid
+    // The end of the search bar: the list/grid switch on the Subscriptions tab, and Settings.
+    val searchBarButtons: @Composable () -> Unit = {
+        if (tab == Tab.Subscriptions) {
+            GridToggle(asGrid) {
+                asGrid = !asGrid
+                subscriptionsPrefs.asGrid = asGrid
+            }
         }
+        IconButton(onClick = onSettings) { Icon(Icons.Rounded.Settings, stringResource(R.string.settings)) }
     }
     // Back from another tab returns to the Feed before leaving the app.
     BackHandler(enabled = tab != Tab.Feed) { tab = Tab.Feed }
@@ -188,7 +196,7 @@ private fun Home(app: SiphonApplication, miniPlayer: @Composable () -> Unit, onS
                 SearchPill(
                     onClick = onSearch,
                     Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    trailing = if (tab == Tab.Subscriptions) subscriptionButtons else null,
+                    trailing = searchBarButtons,
                 )
             }
         },

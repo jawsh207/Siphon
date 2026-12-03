@@ -5,7 +5,8 @@ import android.content.Context
 /**
  * The feed's small settings and bookkeeping, kept in the app's preferences (backed up with the
  * database): when it was last refreshed, up to when its videos have been seen (anything found
- * after that is marked New), and whether it shows Shorts.
+ * after that is marked New), and whether it shows Shorts, and how often it
+ * refreshes in the background.
  */
 class FeedPrefs(context: Context) {
     private val prefs = context.getSharedPreferences("feed", Context.MODE_PRIVATE)
@@ -24,4 +25,9 @@ class FeedPrefs(context: Context) {
     var showShorts: Boolean
         get() = prefs.getBoolean("showShorts", true)
         set(value) = prefs.edit().putBoolean("showShorts", value).apply()
+
+    /** How often the feed refreshes in the background, in hours; 0 turns it off. */
+    var refreshHours: Int
+        get() = prefs.getInt("refreshHours", FeedWorker.DEFAULT_INTERVAL_HOURS)
+        set(value) = prefs.edit().putInt("refreshHours", value).apply()
 }

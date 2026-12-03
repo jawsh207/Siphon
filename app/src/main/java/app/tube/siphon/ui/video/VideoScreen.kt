@@ -157,7 +157,7 @@ fun VideoScreen(
     val inPip = LocalInPictureInPicture.current
     val locale = currentLocale()
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-    val state = remember(url) { VideoState(url, app.source, app.votes, scope) }
+    val state = remember(url) { VideoState(url, app.source, app.votes.takeIf { app.playerPrefs.showDislikes }, scope) }
     LaunchedEffect(state) { state.load() }
     val details = state.details
     // Coming back to the video that's playing keeps its sound-only and audio track choices.
@@ -259,7 +259,7 @@ fun VideoScreen(
     LaunchedEffect(playback.isPlaying, pipAllowed, audioOnly) {
         activity?.setPictureInPictureParams(
             PictureInPictureParams.Builder()
-                .setAutoEnterEnabled(playback.isPlaying && pipAllowed && !audioOnly)
+                .setAutoEnterEnabled(playback.isPlaying && pipAllowed && !audioOnly && app.playerPrefs.pictureInPicture)
                 .setAspectRatio(Rational(16, 9))
                 .build(),
         )
@@ -299,6 +299,7 @@ fun VideoScreen(
     val settings = remember(details, maxHeight, audioOnly, audioTrack, locale) {
         val streams = details?.streams
         PlayerSettings(
+            prefs = app.playerPrefs,
             heights = streams?.let(::availableHeights).orEmpty(),
             height = if (audioOnly) 0 else streams?.let { s -> availableHeights(s).firstOrNull { it <= maxHeight } } ?: maxHeight,
             onHeight = { height ->

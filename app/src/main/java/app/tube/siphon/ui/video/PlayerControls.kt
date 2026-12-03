@@ -57,6 +57,12 @@ import androidx.media3.ui.PlayerView
 import app.tube.siphon.R
 import app.tube.siphon.data.formatDuration
 import app.tube.siphon.player.PlaybackState
+import app.tube.siphon.player.PlayerPrefs
+import app.tube.siphon.player.captionTracks
+import app.tube.siphon.player.chooseCaptions
+import app.tube.siphon.player.toggleCaptions
+import androidx.compose.material.icons.rounded.ClosedCaption
+import androidx.compose.material.icons.rounded.ClosedCaptionDisabled
 import kotlinx.coroutines.delay
 
 /** The speeds offered in the settings sheet. */
@@ -68,8 +74,10 @@ data class AudioChoice(val key: String, val label: String)
 /**
  * What the settings sheet offers and what's chosen: the video's heights ([height] 0 means audio
  * only), its audio tracks (shown only when there's more than one), and what happens on picking.
+ * Captions come from the player's own tracks; [prefs] remembers the caption choice.
  */
 class PlayerSettings(
+    val prefs: PlayerPrefs,
     val heights: List<Int>,
     val height: Int,
     val onHeight: (Int) -> Unit,
@@ -106,7 +114,8 @@ fun VideoSurface(player: Player, modifier: Modifier = Modifier) {
  * themselves after a few seconds of playing); a double tap on the left or right half jumps back
  * or ahead 10 seconds. Shown: a button to shrink the video to the mini player (or leave full
  * screen), back 10 / play-pause / ahead 10 (a spinner while waiting for data), the time, a seek
- * bar with what's loaded, settings (quality, speed, audio track) and full screen. In
+ * bar, CC (when the video has captions), settings (quality, speed, captions, audio track) and
+ * full screen. In
  * picture-in-picture only the picture shows.
  */
 @Composable
@@ -190,6 +199,17 @@ fun VideoPlayer(
                             style = MaterialTheme.typography.labelMedium,
                             modifier = Modifier.weight(1f),
                         )
+                        val captions = captionTracks(state.tracks)
+                        if (captions.isNotEmpty()) {
+                            val on = captions.any { it.selected }
+                            IconButton(onClick = { toggleCaptions(player, settings.prefs, captions); touched++ }) {
+                                Icon(
+                                    if (on) Icons.Rounded.ClosedCaption else Icons.Rounded.ClosedCaptionDisabled,
+                                    stringResource(if (on) R.string.captions_off else R.string.captions_on),
+                                    tint = Color.White,
+                                )
+                            }
+                        }
                         IconButton(onClick = { showSettings = true }) {
                             Icon(Icons.Rounded.Settings, stringResource(R.string.player_settings), tint = Color.White)
                         }
@@ -252,6 +272,19 @@ private fun SettingsSheet(player: Player, state: PlaybackState, settings: Player
                         onClick = { player.setPlaybackSpeed(speed) },
                         label = { Text(if (speed == 1f) stringResource(R.string.speed_normal) else "${speed}×") },
                     )
+                }
+            }
+            val captions = captionTracks(state.tracks)
+            if (captions.isNotEmpty()) {
+                SheetSection(stringResource(R.string.captions)) {
+                    FilterChip(
+                        selected = captions.none { it.selected },
+                        onClick = { chooseCaptions(player, settings.prefs, null) },
+                        label = { Text(stringResource(R.string.captions_none)) },
+                    )
+                    captions.forEach { track ->
+                        FilterChip(selected = track.selected, onClick = { chooseCaptions(player, settings.prefs, track) }, label = { Text(track.label) })
+                    }
                 }
             }
             if (settings.audioTracks.size > 1) {

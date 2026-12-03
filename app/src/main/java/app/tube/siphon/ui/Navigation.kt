@@ -16,6 +16,9 @@ sealed interface Screen {
     /** Searching YouTube. */
     data object Search : Screen
 
+    /** The app's settings. */
+    data object Settings : Screen
+
     /** A channel's page, by its YouTube address. */
     data class Channel(val url: String) : Screen
 
@@ -27,6 +30,7 @@ sealed interface Screen {
 fun Screen.encode(): String = when (this) {
     Screen.Home -> "home"
     Screen.Search -> "search"
+    Screen.Settings -> "settings"
     // Encoded, so an address can't contain the "|" that separates the parts.
     is Screen.Channel -> "channel|" + URLEncoder.encode(url, "UTF-8")
     is Screen.Video -> "video|" + URLEncoder.encode(url, "UTF-8")
@@ -38,6 +42,7 @@ fun decodeScreen(text: String): Screen? {
     return when (parts[0]) {
         "home" -> Screen.Home
         "search" -> Screen.Search
+        "settings" -> Screen.Settings
         "channel" -> parts.getOrNull(1)?.let { Screen.Channel(URLDecoder.decode(it, "UTF-8")) }
         "video" -> parts.getOrNull(1)?.let { Screen.Video(URLDecoder.decode(it, "UTF-8")) }
         else -> null

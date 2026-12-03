@@ -26,14 +26,15 @@ its scroll position and typed text.
 
 | Screen | What it's for | File |
 | --- | --- | --- |
-| Home | The search bar above the three tabs | `ui/SiphonApp.kt`, `ui/components/SearchPill.kt` |
+| Home | The search bar (with Settings at its end) above the three tabs | `ui/SiphonApp.kt`, `ui/components/SearchPill.kt` |
 | Feed tab | New videos from subscribed channels, by date | `ui/feed/FeedTab.kt` |
-| Subscriptions tab | Subscribed channels as a list or grid; import and export in the search bar's menu | `ui/subscriptions/SubscriptionsTab.kt` |
+| Subscriptions tab | Subscribed channels as a list or grid | `ui/subscriptions/SubscriptionsTab.kt` |
 | Library tab | Placeholder: will hold history and playlists | `ui/SiphonApp.kt` |
 | Search | Typing with suggestions, then results with filters | `ui/search/SearchScreen.kt`, `ui/search/SearchState.kt` |
 | Channel | A channel's header, Subscribe button and tabs | `ui/channel/ChannelScreen.kt`, `ui/channel/ChannelState.kt` |
 | Video | The player, pinned at the top, with details, comments and Up next under it | `ui/video/VideoScreen.kt`, `ui/video/VideoState.kt`, `ui/video/Comments.kt`, `ui/video/PlayerControls.kt` |
 | Mini player | The playing video as a bar over the tabs and other screens | `ui/video/MiniPlayer.kt` |
+| Settings | Playback, feed, subscriptions, history and about | `ui/settings/SettingsScreen.kt` |
 
 Messages at the bottom of the screen (such as "Unsubscribed" with Undo) come from
 `ui/Messages.kt`.
@@ -77,9 +78,9 @@ subscribed channel's page updates its saved name and picture.
 ### Subscriptions, import and export
 
 The Subscriptions tab lists subscribed channels by name, as a list or as a grid of pictures; the
-switch next to the menu changes it, and the choice is remembered. Its menu (at the end of the search bar
-on that tab) has **Import from NewPipe** and **Export subscriptions**; with no subscriptions
-yet, the tab offers the import itself. Both use Android's file picker, so any folder or cloud
+switch at the end of the search bar on that tab changes it, and the choice is remembered.
+**Import from NewPipe** and **Export subscriptions** are in Settings; with no subscriptions yet,
+the tab offers the import itself. Both use Android's file picker, so any folder or cloud
 drive works, and both use NewPipe's file format (`data/SubscriptionFiles.kt`): NewPipe's
 Settings → Content → Export subscriptions makes a file Siphon imports, and Siphon's export
 imports into NewPipe. Importing only adds channels; ones already subscribed to stay as they are.
@@ -147,9 +148,15 @@ with a back arrow (`ui/video/Comments.kt`).
 them; they hide by themselves after a few seconds of playing. A double tap on the left or right
 half jumps back or ahead 10 seconds. They hold: the arrow that shrinks the video to the mini
 player, back 10 / play-pause / ahead 10 (a spinner while waiting for data), the time, a seek bar,
-**settings** and full screen. Settings opens a sheet with **Quality** (every height the video
-has, and Audio only), **Speed** (0.25× to 2×) and, for videos dubbed into other languages,
-**Audio track**.
+**CC** (when the video has captions), **settings** and full screen. Settings opens a sheet with
+**Quality** (every height the video has, and Audio only), **Speed** (0.25× to 2×), **Captions**
+(Off or any of the video's tracks; auto-generated ones are marked "(auto)") and, for videos dubbed
+into other languages, **Audio track**.
+
+**Captions** come with the video's details as YouTube's caption files (WebVTT), loaded alongside
+the video. CC turns them off, or on in the language last chosen (the phone's language at first),
+preferring captions a person wrote over auto-generated ones. The choice, on or off and which
+language, carries over to later videos (`player/Captions.kt`).
 
 Which streams play is decided in `extract/StreamChoice.kt`: YouTube serves most videos as
 separate picture and sound files, so the player plays one of each together. The picture is the
@@ -185,6 +192,23 @@ request for a whole file is refused. So each separate video and audio file is de
 player as a DASH stream (a manifest built on the phone from what the extractor knows about the
 file), which makes it fetch the file in pieces, and `extract/StreamRequests.kt` shapes every
 request the player makes.
+
+### Settings
+
+The gear at the end of the search bar opens Settings (`ui/settings/SettingsScreen.kt`):
+
+- **Playback:** default quality (2160p to 360p; the player's quality menu changes it too),
+  captions on by default, picture-in-picture when leaving the app from a video's page, and
+  dislike estimates from Return YouTube Dislike (turning these off stops sending video IDs to it).
+- **Feed:** show Shorts (the same as the chip on the feed), and how often it refreshes in the
+  background: off, or about every 1, 3 (the default), 6 or 12 hours.
+- **Subscriptions:** import from NewPipe, export.
+- **History:** keep watch history (off stops saving what's watched and where it was left), clear
+  watch history, clear search history; clearing asks first.
+- **About:** version, which NewPipe Extractor the build uses, source code, licences.
+
+Settings are kept in the app's preferences (`player/PlayerPrefs.kt`, `data/FeedPrefs.kt`) and
+take effect at once.
 
 ## Reading YouTube
 

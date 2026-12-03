@@ -136,9 +136,52 @@
     <string name="speed">Speed</string>
     <string name="speed_normal">Normal</string>
     <string name="audio_track">Audio track</string>
+    <string name="captions">Captions</string>
+    <string name="captions_none">Off</string>
+    <string name="captions_on">Turn captions on</string>
+    <string name="captions_off">Turn captions off</string>
     <string name="audio_original">original</string>
     <string name="audio_dubbed">dubbed</string>
     <string name="audio_described">described</string>
+
+    <!-- Settings -->
+    <string name="settings">Settings</string>
+    <string name="cancel">Cancel</string>
+    <string name="clear">Clear</string>
+    <string name="settings_playback">Playback</string>
+    <string name="settings_quality">Default quality</string>
+    <string name="settings_captions">Captions</string>
+    <string name="settings_captions_summary">Show captions when a video has them, in %1$s (or the language last chosen in the player)</string>
+    <string name="settings_pip">Picture-in-picture</string>
+    <string name="settings_pip_summary">Keep the video in a small window when you leave the app from a video\'s page</string>
+    <string name="settings_dislikes">Dislikes</string>
+    <string name="settings_dislikes_summary">Show dislike estimates from Return YouTube Dislike. Sends the video\'s ID to returnyoutubedislikeapi.com.</string>
+    <string name="settings_shorts">Show Shorts</string>
+    <string name="settings_shorts_summary">Include Shorts in the feed</string>
+    <string name="settings_refresh">Background refresh</string>
+    <string name="settings_refresh_off">Off: only when the feed is opened or pulled down</string>
+    <plurals name="settings_refresh_every">
+        <item quantity="one">About every hour</item>
+        <item quantity="other">About every %1$d hours</item>
+    </plurals>
+    <string name="settings_import_summary">From a file made with NewPipe\'s Settings → Content → Export subscriptions</string>
+    <string name="settings_export_summary">As a file NewPipe (or Siphon on another phone) can import</string>
+    <string name="settings_history">History</string>
+    <string name="settings_keep_history">Keep watch history</string>
+    <string name="settings_keep_history_summary">Remember what you watch and where you stopped</string>
+    <string name="settings_clear_history">Clear watch history</string>
+    <string name="settings_clear_history_body">Forget every video watched and where it was left. This can\'t be undone.</string>
+    <string name="settings_clear_searches_body">Forget every past search. This can\'t be undone.</string>
+    <string name="settings_history_cleared">Watch history cleared</string>
+    <string name="settings_searches_cleared">Search history cleared</string>
+    <string name="settings_about">About</string>
+    <string name="settings_version">Version</string>
+    <string name="settings_youtube_support">YouTube support</string>
+    <string name="settings_youtube_support_summary">NewPipe Extractor %1$s</string>
+    <string name="settings_source">Source code</string>
+    <string name="settings_licenses">Licenses</string>
+    <string name="settings_licenses_summary">Siphon is free software under the GNU GPL, version 3 or later</string>
+    <string name="licenses_body">Siphon is free software: you can share and change it under the GNU General Public License, version 3 or later.\n\nIt uses:\n• NewPipe Extractor, GPL-3.0-or-later, by the NewPipe team\n• AndroidX, Jetpack Compose, Material 3, Media3 and Room, Apache 2.0\n• OkHttp, Apache 2.0\n• Coil, Apache 2.0\n• kotlinx.serialization, Apache 2.0\n• Google Sans Flex, SIL Open Font License 1.1\n\nDislike estimates come from Return YouTube Dislike (returnyoutubedislike.com).</string>
 
     <!-- Errors -->
     <string name="try_again">Try again</string>
