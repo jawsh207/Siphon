@@ -56,7 +56,7 @@ import app.tube.siphon.R
 import app.tube.siphon.SiphonApplication
 import app.tube.siphon.data.FeedWorker
 import app.tube.siphon.player.LocalPlayer
-import app.tube.siphon.player.applyCaptionPreference
+import app.tube.siphon.player.applyCaptionDefault
 import app.tube.siphon.ui.LocalMessenger
 import app.tube.siphon.ui.components.ListRow
 import app.tube.siphon.ui.components.SEGMENT_GAP
@@ -103,7 +103,7 @@ fun SettingsScreen(app: SiphonApplication, files: SubscriptionFiles, onBack: () 
     var keepHistory by remember { mutableStateOf(player.keepHistory) }
     val historyCleared = stringResource(R.string.settings_history_cleared)
     val searchesCleared = stringResource(R.string.settings_searches_cleared)
-    val captionLanguage = (player.captionLanguage?.let(Locale::forLanguageTag) ?: Locale.getDefault()).displayLanguage
+    val captionLanguage = Locale.getDefault().displayLanguage
     val refreshText = @Composable { hours: Int ->
         if (hours == 0) stringResource(R.string.settings_refresh_off) else androidx.compose.ui.res.pluralStringResource(R.plurals.settings_refresh_every, hours, hours)
     }
@@ -141,13 +141,13 @@ fun SettingsScreen(app: SiphonApplication, files: SubscriptionFiles, onBack: () 
                     onClick = {
                         captionsOn = !captionsOn
                         player.captionsOn = captionsOn
-                        livePlayer?.let { applyCaptionPreference(it, player) }
+                        livePlayer?.let { applyCaptionDefault(it, player) }
                     },
                     trailing = {
                         Switch(checked = captionsOn, onCheckedChange = {
                             captionsOn = it
                             player.captionsOn = it
-                            livePlayer?.let { p -> applyCaptionPreference(p, player) }
+                            livePlayer?.let { p -> applyCaptionDefault(p, player) }
                         })
                     },
                 )

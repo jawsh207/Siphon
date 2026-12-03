@@ -154,9 +154,10 @@ player, back 10 / play-pause / ahead 10 (a spinner while waiting for data), the 
 into other languages, **Audio track**.
 
 **Captions** come with the video's details as YouTube's caption files (WebVTT), loaded alongside
-the video. CC turns them off, or on in the language last chosen (the phone's language at first),
-preferring captions a person wrote over auto-generated ones. The choice, on or off and which
-language, carries over to later videos (`player/Captions.kt`).
+the video. Each video starts with captions on or off as set in Settings (on means in the phone's
+language, when the video has it). CC turns them off, or on in the phone's language, preferring
+captions a person wrote over auto-generated ones; that and the sheet's choice last for the
+current video only (`player/Captions.kt`).
 
 Which streams play is decided in `extract/StreamChoice.kt`: YouTube serves most videos as
 separate picture and sound files, so the player plays one of each together. The picture is the
@@ -198,7 +199,7 @@ request the player makes.
 The gear at the end of the search bar opens Settings (`ui/settings/SettingsScreen.kt`):
 
 - **Playback:** default quality (2160p to 360p; the player's quality menu changes it too),
-  captions on by default, picture-in-picture when leaving the app from a video's page, and
+  whether videos start with captions on (the player's CC changes it for one video only), picture-in-picture when leaving the app from a video's page, and
   dislike estimates from Return YouTube Dislike (turning these off stops sending video IDs to it).
 - **Feed:** show Shorts (the same as the chip on the feed), and how often it refreshes in the
   background: off, or about every 1, 3 (the default), 6 or 12 hours.

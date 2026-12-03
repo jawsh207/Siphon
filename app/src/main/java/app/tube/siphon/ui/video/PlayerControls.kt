@@ -74,7 +74,7 @@ data class AudioChoice(val key: String, val label: String)
 /**
  * What the settings sheet offers and what's chosen: the video's heights ([height] 0 means audio
  * only), its audio tracks (shown only when there's more than one), and what happens on picking.
- * Captions come from the player's own tracks; [prefs] remembers the caption choice.
+ * Captions come from the player's own tracks, and a choice there is for the current video only.
  */
 class PlayerSettings(
     val prefs: PlayerPrefs,
@@ -202,7 +202,7 @@ fun VideoPlayer(
                         val captions = captionTracks(state.tracks)
                         if (captions.isNotEmpty()) {
                             val on = captions.any { it.selected }
-                            IconButton(onClick = { toggleCaptions(player, settings.prefs, captions); touched++ }) {
+                            IconButton(onClick = { toggleCaptions(player, captions); touched++ }) {
                                 Icon(
                                     if (on) Icons.Rounded.ClosedCaption else Icons.Rounded.ClosedCaptionDisabled,
                                     stringResource(if (on) R.string.captions_off else R.string.captions_on),
@@ -279,11 +279,11 @@ private fun SettingsSheet(player: Player, state: PlaybackState, settings: Player
                 SheetSection(stringResource(R.string.captions)) {
                     FilterChip(
                         selected = captions.none { it.selected },
-                        onClick = { chooseCaptions(player, settings.prefs, null) },
+                        onClick = { chooseCaptions(player, null) },
                         label = { Text(stringResource(R.string.captions_none)) },
                     )
                     captions.forEach { track ->
-                        FilterChip(selected = track.selected, onClick = { chooseCaptions(player, settings.prefs, track) }, label = { Text(track.label) })
+                        FilterChip(selected = track.selected, onClick = { chooseCaptions(player, track) }, label = { Text(track.label) })
                     }
                 }
             }

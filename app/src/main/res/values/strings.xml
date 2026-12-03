@@ -151,7 +151,7 @@
     <string name="settings_playback">Playback</string>
     <string name="settings_quality">Default quality</string>
     <string name="settings_captions">Captions</string>
-    <string name="settings_captions_summary">Show captions when a video has them, in %1$s (or the language last chosen in the player)</string>
+    <string name="settings_captions_summary">Start videos with captions on, in %1$s when the video has them. CC in the player changes it for that video only.</string>
     <string name="settings_pip">Picture-in-picture</string>
     <string name="settings_pip_summary">Keep the video in a small window when you leave the app from a video\'s page</string>
     <string name="settings_dislikes">Dislikes</string>
