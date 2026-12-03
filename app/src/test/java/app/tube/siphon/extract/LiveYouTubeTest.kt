@@ -133,9 +133,9 @@ class LiveYouTubeTest {
             )
             fun panel(v: String?): String {
                 val answer = post("get_panel", """{"context":${context(v)},"panelId":"PAmodern_transcript_view","params":"$panelParams"}""", v)
-                val keys = Regex("\"([A-Za-z]+)\":").findAll(answer).map { it.groupValues[1] }.distinct().take(60).joinToString(",")
-                val at = answer.indexOf("startMs").coerceAtLeast(0)
-                return "len=${answer.length} startMs=${Regex("startMs").findAll(answer).count()} keys=[$keys] sample=${answer.substring(at, (at + 400).coerceAtMost(answer.length))}"
+                val keys = Regex("\"([A-Za-z]+)\":").findAll(answer).map { it.groupValues[1] }.distinct().drop(40).take(60).joinToString(",")
+                val at = answer.indexOf("macroMarkersPanelItemViewModel").coerceAtLeast(0)
+                return "len=${answer.length} startMs=${Regex("startMs").findAll(answer).count()} keys=[$keys] sample=${answer.substring(at, (at + 2200).coerceAtMost(answer.length))}"
             }
             fun transcript(v: String?) = post("get_transcript", """{"context":${context(v)},"params":"${transcriptParams("jNQXAC9IVRw", "en", false)}"}""", v).take(200)
             val reply = "visitor=${visitor?.take(12)} || panel: ${panel(null)} || panel+visitor: ${panel(visitor)} || transcript+visitor: ${transcript(visitor)}"
