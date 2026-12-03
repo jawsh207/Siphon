@@ -389,7 +389,7 @@ private fun AnimatedContentTransitionScope<Pair<Int, Screen>>.screenTransition(
             (slideInHorizontally(slide) { it / 4 } + fadeIn(fade)) togetherWith (slideOutHorizontally(slide) { -it / 10 } + fadeOut(fade))
         else ->
             (slideInHorizontally(slide) { -it / 10 } + fadeIn(fade)) togetherWith (slideOutHorizontally(slide) { it / 4 } + fadeOut(fade))
-    }.using(SizeTransform(clip = false)).also { targetContentZIndex = to.first.toFloat() }
+    }.using(SizeTransform(clip = false)).apply { targetContentZIndex = to.first.toFloat() }
 }
 
 /**
