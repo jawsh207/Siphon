@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
+    alias(libs.plugins.room)
 }
 
 // version.txt: line 1 is the version code, line 2 the version name.
@@ -84,9 +85,11 @@ android {
 }
 
 // Room writes each database version's layout to app/schemas, so later versions can be checked
-// against it and migrations tested.
-ksp {
-    arg("room.schemaLocation", "$projectDir/schemas")
+// against it and migrations tested. Room's own plugin does this (rather than a plain KSP
+// setting) because it keeps each build type's copy apart; with one shared folder, two build
+// types compiled at once read each other's half-written files.
+room {
+    schemaDirectory("$projectDir/schemas")
 }
 
 tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
