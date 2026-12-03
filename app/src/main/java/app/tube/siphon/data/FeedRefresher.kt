@@ -2,6 +2,7 @@ package app.tube.siphon.data
 
 import android.database.sqlite.SQLiteConstraintException
 import app.tube.siphon.extract.SourceException
+import app.tube.siphon.extract.videoIdOf
 import app.tube.siphon.extract.VideoSource
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.async
@@ -30,7 +31,8 @@ private const val PARALLEL = 4
 
 /**
  * Fills the feed from each subscribed channel's RSS feed (see [VideoSource.latestUploads]),
- * merging with what's saved ([mergeFeed]) and dropping videos older than [FEED_KEEP_DAYS]. One
+ * merging with what's saved ([mergeFeed]), with lengths from the channel's Videos tab and Shorts
+ * recognised from its Shorts tab when RSS leaves them unknown, and dropping videos older than [FEED_KEEP_DAYS]. One
  * refresh runs at a time; asking again while one runs waits for it instead of starting another.
  * Used by pull-to-refresh, by opening the app, by the background job (FeedWorker) and after
  * subscribing.
@@ -153,7 +155,18 @@ class FeedRefresher(
             emptyList()
         }
         val changed = withLengths.associateBy { it.videoId }
-        feed.upsert(rows.map { changed[it.videoId] ?: it })
+        var merged = rows.map { changed[it.videoId] ?: it }
+        // Uploads still without a length aren't on the Videos tab: usually Shorts, which RSS
+        // doesn't mark. The Shorts tab (one more request) says which.
+        if (merged.any { it.durationSeconds < 0 && !it.isShort && !it.isLive }) {
+            val shorts = try {
+                source.channelShorts(sub.channelId).mapNotNullTo(HashSet()) { videoIdOf(it.url) }
+            } catch (_: SourceException) {
+                emptySet()
+            }
+            merged = markShorts(merged, shorts)
+        }
+        feed.upsert(merged)
         subscriptions.markChecked(sub.channelId, now)
         Outcome.Fetched(rows.count { it.videoId !in known })
     } catch (e: SourceException) {

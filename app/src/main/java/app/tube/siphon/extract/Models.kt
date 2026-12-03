@@ -80,6 +80,9 @@ data class Channel(
     val tabs: List<ChannelTab>,
 )
 
+/** YouTube's public lists that need no account: what's trending in a few areas, and live now. */
+enum class Kiosk { Music, Gaming, Podcasts, Movies, Live }
+
 /** What sort of search to run, matching YouTube's own search filters. */
 enum class SearchFilter { All, Videos, Channels, Playlists }
 

@@ -30,6 +30,7 @@ import androidx.media3.extractor.text.SubtitleExtractor
  */
 class StreamSourceFactory(private val dataSourceFactory: DataSource.Factory) : MediaSource.Factory {
     private val subtitleParsers = DefaultSubtitleParserFactory()
+    private val captionDataSources = ForgivingDataSource.Factory(dataSourceFactory)
     private val progressive = ProgressiveMediaSource.Factory(dataSourceFactory)
     private val hls = HlsMediaSource.Factory(dataSourceFactory)
     private val dash = DashMediaSource.Factory(dataSourceFactory)
@@ -85,6 +86,7 @@ class StreamSourceFactory(private val dataSourceFactory: DataSource.Factory) : M
             .setLabel(caption.label.ifEmpty { null })
             .build()
         val extractors = ExtractorsFactory { arrayOf(SubtitleExtractor(subtitleParsers.create(format), format)) }
-        return ProgressiveMediaSource.Factory(dataSourceFactory, extractors).createMediaSource(MediaItem.fromUri(caption.url))
+        // A caption file that can't be fetched becomes an empty one rather than stopping playback.
+        return ProgressiveMediaSource.Factory(captionDataSources, extractors).createMediaSource(MediaItem.fromUri(caption.url))
     }
 }

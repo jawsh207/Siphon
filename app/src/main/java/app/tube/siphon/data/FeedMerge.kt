@@ -52,3 +52,7 @@ fun fillDurations(rows: List<FeedVideo>, withLengths: List<Video>): List<FeedVid
         if (row.durationSeconds < 0 && length != null) row.copy(durationSeconds = length) else null
     }
 }
+
+/** Marks the feed videos whose ids are in [shortIds] as Shorts; the others are left as they are. */
+fun markShorts(rows: List<FeedVideo>, shortIds: Set<String>): List<FeedVideo> =
+    rows.map { if (!it.isShort && it.videoId in shortIds) it.copy(isShort = true) else it }

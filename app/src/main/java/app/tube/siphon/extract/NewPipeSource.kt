@@ -16,6 +16,12 @@ import org.schabi.newpipe.extractor.channel.ChannelInfo
 import org.schabi.newpipe.extractor.channel.tabs.ChannelTabInfo
 import org.schabi.newpipe.extractor.channel.tabs.ChannelTabs
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
+import org.schabi.newpipe.extractor.kiosk.KioskInfo
+import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeLiveLinkHandlerFactory
+import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeTrendingGamingVideosLinkHandlerFactory
+import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeTrendingMoviesAndShowsTrailersLinkHandlerFactory
+import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeTrendingMusicLinkHandlerFactory
+import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeTrendingPodcastsEpisodesLinkHandlerFactory
 import org.schabi.newpipe.extractor.comments.CommentsInfo
 import org.schabi.newpipe.extractor.exceptions.AgeRestrictedContentException
 import org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException
@@ -86,6 +92,29 @@ class NewPipeSource private constructor(private val youtube: StreamingService) :
     override suspend fun channelVideos(channelId: String) = call {
         val handler = youtube.channelTabLHFactory.fromQuery("channel/$channelId", listOf(ChannelTabs.VIDEOS), "")
         ChannelTabInfo.getInfo(youtube, handler).relatedItems.filterIsInstance<StreamInfoItem>().map { it.toVideo() }
+    }
+
+    override suspend fun channelShorts(channelId: String) = call {
+        val handler = youtube.channelTabLHFactory.fromQuery("channel/$channelId", listOf(ChannelTabs.SHORTS), "")
+        ChannelTabInfo.getInfo(youtube, handler).relatedItems.filterIsInstance<StreamInfoItem>().map { it.toVideo().copy(isShort = true) }
+    }
+
+    override suspend fun kiosk(kiosk: Kiosk, page: NextPage?) = call {
+        val id = when (kiosk) {
+            Kiosk.Music -> YoutubeTrendingMusicLinkHandlerFactory.KIOSK_ID
+            Kiosk.Gaming -> YoutubeTrendingGamingVideosLinkHandlerFactory.KIOSK_ID
+            Kiosk.Podcasts -> YoutubeTrendingPodcastsEpisodesLinkHandlerFactory.KIOSK_ID
+            Kiosk.Movies -> YoutubeTrendingMoviesAndShowsTrailersLinkHandlerFactory.KIOSK_ID
+            Kiosk.Live -> YoutubeLiveLinkHandlerFactory.KIOSK_ID
+        }
+        val extractor = youtube.kioskList.getExtractorById(id, page?.page)
+        if (page == null) {
+            extractor.fetchPage()
+            val info = KioskInfo.getInfo(extractor)
+            Results(info.relatedItems.mapNotNull { it.toListItem() }, info.nextPage.toNext())
+        } else {
+            extractor.getPage(page.page).toResults()
+        }
     }
 
     override suspend fun video(url: String) = call {

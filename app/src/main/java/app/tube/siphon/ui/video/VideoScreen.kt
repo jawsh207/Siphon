@@ -230,7 +230,8 @@ fun VideoScreen(
                 if (p.currentMediaItem?.mediaId != url) return
                 val http = generateSequence(error as Throwable) { it.cause }
                     .filterIsInstance<HttpDataSource.InvalidResponseCodeException>().firstOrNull()
-                playError = "$failed (${http?.let { "HTTP ${it.responseCode}" } ?: error.errorCodeName})"
+                // Which server said no tells YouTube's video servers apart from its other ones.
+                playError = "$failed (${http?.let { "HTTP ${it.responseCode}, ${it.dataSpec.uri.host}" } ?: error.errorCodeName})"
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {

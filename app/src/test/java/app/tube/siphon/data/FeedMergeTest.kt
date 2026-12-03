@@ -72,4 +72,10 @@ class FeedMergeTest {
         // Only the one that had no length and is on the tab changes.
         assertEquals(listOf("aaaaaaaaaaa" to 300L), filled.map { it.videoId to it.durationSeconds })
     }
+
+    @Test fun shortsMarkedFromTheShortsTab() {
+        val rows = mergeFeed(channel, emptyList(), listOf(video("aaaaaaaaaaa"), video("bbbbbbbbbbb")), now)
+        val marked = markShorts(rows, setOf("bbbbbbbbbbb"))
+        assertEquals(listOf(false, true), marked.map { it.isShort })
+    }
 }

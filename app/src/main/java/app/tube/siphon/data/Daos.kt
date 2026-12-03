@@ -58,6 +58,10 @@ interface FeedDao {
     @Query("SELECT * FROM feed WHERE (:includeShorts OR NOT isShort) ORDER BY uploadedAt DESC LIMIT :limit")
     fun observe(includeShorts: Boolean, limit: Int): Flow<List<FeedVideo>>
 
+    /** Just the Shorts in the feed, newest first, updating as it changes. */
+    @Query("SELECT * FROM feed WHERE isShort ORDER BY uploadedAt DESC LIMIT :limit")
+    fun observeShorts(limit: Int): Flow<List<FeedVideo>>
+
     /** One channel's videos in the feed, for merging with freshly fetched ones. */
     @Query("SELECT * FROM feed WHERE channelId = :channelId")
     suspend fun forChannel(channelId: String): List<FeedVideo>
@@ -77,6 +81,10 @@ interface HistoryDao {
     /** Watched videos, most recent first, updating as they change. */
     @Query("SELECT * FROM history ORDER BY lastWatchedAt DESC")
     fun observe(): Flow<List<WatchEntry>>
+
+    /** The most recently watched videos, newest first. */
+    @Query("SELECT * FROM history ORDER BY lastWatchedAt DESC LIMIT :limit")
+    suspend fun recent(limit: Int): List<WatchEntry>
 
     /** The history entry for [videoId], to resume from, or null if never watched. */
     @Query("SELECT * FROM history WHERE videoId = :videoId")

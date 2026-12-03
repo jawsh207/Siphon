@@ -36,6 +36,12 @@ interface VideoSource {
      */
     suspend fun channelVideos(channelId: String): List<Video>
 
+    /** The newest Shorts on a channel's Shorts tab, by its "UC…" id, in one request. */
+    suspend fun channelShorts(channelId: String): List<Video>
+
+    /** One of YouTube's public lists ([Kiosk]); pass [page] to carry on. */
+    suspend fun kiosk(kiosk: Kiosk, page: NextPage? = null): Results<ListItem>
+
     /** A video's details and ways to play it. */
     suspend fun video(url: String): VideoDetails
 
