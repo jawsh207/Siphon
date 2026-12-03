@@ -109,6 +109,13 @@ class LiveYouTubeTest {
         reply.use { assertTrue("audio stream refused: HTTP ${it.code}", it.code == 200 || it.code == 206) }
     }
 
+    @Test fun transcript() = runBlocking {
+        // The captions fallback: YouTube's transcript service, as written or automatic English.
+        val transcripts = TranscriptSource(NewPipeSource.httpClient(Files.createTempDirectory("siphon-transcript").toFile()))
+        val results = listOf(false, true).map { auto -> transcripts.fetch("jNQXAC9IVRw", Caption("", "en", "English", auto)) }
+        assertTrue("no transcript: $results", results.any { it is CaptionFetch.Loaded })
+    }
+
     @Test fun comments() = runBlocking {
         val comments = unlessBlocked { source.comments(VIDEO) }
         assertTrue("no comments", comments.items.isNotEmpty())
