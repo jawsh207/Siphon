@@ -1,5 +1,12 @@
 package app.tube.siphon.ui
 
+import androidx.compose.ui.util.lerp
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.foundation.shape.GenericShape
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.mutableIntStateOf
@@ -185,6 +192,7 @@ fun SiphonApp() {
     }
 
     val pull = remember { ScreenPull(scope) }
+    val miniSpot = remember { MiniPlayerSpot() }
     // What each kind of screen shows.
     val screenContent: @Composable (Int, Screen) -> Unit = { _, screen ->
         when (screen) {
@@ -239,14 +247,19 @@ fun SiphonApp() {
         }
     }
 
-    CompositionLocalProvider(LocalMessenger provides messenger, LocalPlayer provides player) {
+    CompositionLocalProvider(LocalMessenger provides messenger, LocalPlayer provides player, LocalMiniPlayerSpot provides miniSpot) {
         Box(Modifier.fillMaxSize()) {
             // A video's page is drawn over the screen it was opened from (or, from another video
             // or a Short, the screen those were opened from), which stays underneath: dragging the
             // page down, or the back gesture, shows it, as YouTube does.
             val overlay = stack.last() is Screen.Video && stack.size > 1
             val baseIndex = if (overlay) pageBase(stack) else stack.lastIndex
-            pull.height = with(LocalDensity.current) { LocalConfiguration.current.screenHeightDp.dp.toPx() }
+            // The page shrinks into the mini player's picture as it's pulled down (or slides off
+            // the screen if there's no mini player to go to).
+            val density = LocalDensity.current
+            val videoTop = WindowInsets.statusBars.getTop(density).toFloat()
+            val spot = miniSpot.bounds
+            pull.height = if (spot != null) (spot.top - videoTop).coerceAtLeast(1f) else with(density) { LocalConfiguration.current.screenHeightDp.dp.toPx() }
             // Screens slide and fade on springs: a new one in from the side (a video's page up from
             // below), the closed one back out the way it came.
             AnimatedContent(
@@ -259,6 +272,14 @@ fun SiphonApp() {
                     CompositionLocalProvider(LocalOnTop provides (index == stack.lastIndex)) {
                         saved.SaveableStateProvider(entryKey(index, screen)) { screenContent(index, screen) }
                     }
+                }
+            }
+            // The mini player floats at the bottom of other screens; Home has it above its tabs.
+            // It's drawn under a video's page too, for the page to shrink into.
+            val base = stack[baseIndex]
+            if (base is Screen.Search || base is Screen.Channel || base is Screen.Playlist || base is Screen.MyPlaylist) {
+                CompositionLocalProvider(LocalOnTop provides !overlay) {
+                    Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding()) { miniPlayer() }
                 }
             }
             // The video's page over it: rises from below when opened, drops away when closed,
@@ -287,19 +308,32 @@ fun SiphonApp() {
                 val (index, screen) = entry ?: return@AnimatedContent
                 Box(
                     Modifier.fillMaxSize()
-                        .graphicsLayer { translationY = pull.offset.value }
+                        .graphicsLayer {
+                            val target = spot
+                            if (target == null) {
+                                translationY = pull.offset.value
+                            } else {
+                                // Its picture moves and shrinks onto the mini player's, and the
+                                // rest of the page is cut away below the picture as it goes.
+                                val f = (pull.offset.value / pull.height).coerceIn(0f, 1f)
+                                val scale = lerp(1f, target.width / size.width, f)
+                                transformOrigin = TransformOrigin(0f, 0f)
+                                scaleX = scale
+                                scaleY = scale
+                                translationX = lerp(0f, target.left, f)
+                                translationY = lerp(videoTop, target.top, f) - videoTop * scale
+                                val bottom = lerp(size.height, videoTop + size.width * 9f / 16f, f)
+                                val corner = 8.dp.toPx() * f / scale
+                                shape = GenericShape { box, _ -> addRoundRect(RoundRect(0f, videoTop * f, box.width, bottom, CornerRadius(corner))) }
+                                clip = f > 0f
+                            }
+                        }
                         .followBack(if (index == stack.lastIndex) backProgress else 0f),
                 ) {
                     CompositionLocalProvider(LocalScreenPull provides pull) {
                         saved.SaveableStateProvider(entryKey(index, screen)) { screenContent(index, screen) }
                     }
                 }
-            }
-            // The mini player floats at the bottom of other screens; Home has it above its tabs,
-            // and the video page doesn't need it.
-            val top = stack.last()
-            if (top is Screen.Search || top is Screen.Channel || top is Screen.Playlist || top is Screen.MyPlaylist) {
-                Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding()) { miniPlayer() }
             }
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp))
         }

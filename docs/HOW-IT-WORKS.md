@@ -207,8 +207,11 @@ with a back arrow (`ui/video/Comments.kt`).
 **Controls** (`ui/video/PlayerControls.kt`) are the app's own. Tap the video to show or hide
 them; they hide by themselves after a few seconds of playing. A double tap on the left or right
 half jumps back or ahead 10 seconds. Swiping down on the video drags the whole page down,
-showing the screen it was opened from underneath (kept drawn below the page for this), and
-closes the page if pulled far enough; the back gesture shows that screen too. A video opened from
+showing the screen it was opened from underneath (kept drawn below the page for this): the
+picture moves and shrinks onto the mini player's picture (which reports where it is,
+`ui/ScreenPull.kt`) while the rest of the page is cut away below it, and let go past a point it
+finishes the move and becomes the mini player. The arrow at the top left does the same. When
+there's no mini player to go to, the page slides off instead; the back gesture shows that screen too. A video opened from
 another video, or from Shorts, sits over the screen those came from, so closing any video page
 always lands on Home, a channel, a playlist or search, never on another video. In full screen,
 swiping down leaves full screen. They hold: the arrow that shrinks the video to the mini

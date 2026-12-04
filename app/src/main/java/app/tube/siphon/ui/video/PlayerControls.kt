@@ -232,7 +232,17 @@ fun VideoPlayer(
         if (inPip) return@Box
         AnimatedVisibility(visible || !state.playWhenReady, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f))) {
-                IconButton(onClick = if (fullScreen) onToggleFullScreen else onMinimize, modifier = Modifier.align(Alignment.TopStart)) {
+                IconButton(
+                    onClick = {
+                        // The arrow shrinks the page into the mini player, as pulling it down does.
+                        when {
+                            fullScreen -> onToggleFullScreen()
+                            pagePull != null -> pagePull.collapse(onMinimize)
+                            else -> onMinimize()
+                        }
+                    },
+                    modifier = Modifier.align(Alignment.TopStart),
+                ) {
                     Icon(Icons.Rounded.KeyboardArrowDown, stringResource(if (fullScreen) R.string.exit_full_screen else R.string.minimize), tint = Color.White)
                 }
                 Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.dp)) {

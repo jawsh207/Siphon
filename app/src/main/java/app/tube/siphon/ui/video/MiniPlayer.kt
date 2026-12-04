@@ -1,5 +1,9 @@
 package app.tube.siphon.ui.video
 
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.runtime.DisposableEffect
+import app.tube.siphon.ui.LocalMiniPlayerSpot
 import app.tube.siphon.ui.LocalOnTop
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -87,10 +91,14 @@ private fun MiniPlayerBar(player: Player, state: PlaybackState, now: NowPlaying,
             Row(Modifier.height(64.dp).padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 // Under a video's page (shown while it's dragged down) the picture belongs to the
                 // page: a player draws on one surface at a time.
+                // Where the picture is, for a video's page to shrink into.
+                val spot = LocalMiniPlayerSpot.current
+                DisposableEffect(spot) { onDispose { spot?.bounds = null } }
+                val picture = Modifier.onGloballyPositioned { spot?.bounds = it.boundsInRoot() }
                 if (now.audioOnly || !LocalOnTop.current) {
-                    app.tube.siphon.ui.components.Thumbnail(now.thumbnailUrl, Modifier.height(48.dp).aspectRatio(16f / 9f))
+                    app.tube.siphon.ui.components.Thumbnail(now.thumbnailUrl, picture.height(48.dp).aspectRatio(16f / 9f))
                 } else {
-                    VideoSurface(player, Modifier.height(48.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp)))
+                    VideoSurface(player, picture.height(48.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp)))
                 }
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                     Text(now.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
