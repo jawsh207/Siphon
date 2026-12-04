@@ -56,6 +56,12 @@ interface VideoSource {
 
     /** Replies to a comment, from its [Comment.replies] (or a later part of them). */
     suspend fun replies(videoUrl: String, page: NextPage): Results<Comment>
+
+    /**
+     * Forgets anything kept about the video at [url] (see [CachingVideoSource]), so the next
+     * [video] asks YouTube again: for fresh stream addresses. Nothing to do where nothing is kept.
+     */
+    fun forget(url: String) {}
 }
 
 /** Why a [VideoSource] call failed, in terms a screen can explain to the user. */

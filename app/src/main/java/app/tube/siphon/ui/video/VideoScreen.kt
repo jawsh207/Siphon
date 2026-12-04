@@ -407,7 +407,7 @@ fun VideoScreen(
                 if (error != null && !inPip) {
                     Column(Modifier.background(Color.Black.copy(alpha = 0.8f)).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(error, color = Color.White, style = MaterialTheme.typography.bodyMedium)
-                        Button(onClick = { state.load() }, modifier = Modifier.padding(top = 8.dp)) { Text(stringResource(R.string.try_again)) }
+                        Button(onClick = { state.load(fresh = true) }, modifier = Modifier.padding(top = 8.dp)) { Text(stringResource(R.string.try_again)) }
                     }
                 } else if (player == null || (details == null && state.error == null)) {
                     LoadingIndicator()
@@ -431,7 +431,7 @@ fun VideoScreen(
                 val loadError = state.error
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     when {
-                        details == null && loadError != null -> ErrorState(loadError, state::load)
+                        details == null && loadError != null -> ErrorState(loadError, { state.load(fresh = true) })
                         details == null -> {}
                         else -> when (val shown = panel) {
                             Panel.Details -> Details(

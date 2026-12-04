@@ -126,9 +126,13 @@ class VideoState(
         part.items to part.next
     }
 
-    /** Loads (or reloads, for fresh stream addresses) the details, then the votes and comments. */
-    fun load() {
+    /**
+     * Loads the details, then the votes and comments; with [fresh], asks YouTube again rather
+     * than using what was kept from a moment ago (for fresh stream addresses).
+     */
+    fun load(fresh: Boolean = false) {
         error = null
+        if (fresh) source.forget(url)
         scope.launch {
             try {
                 val loaded = source.video(url)

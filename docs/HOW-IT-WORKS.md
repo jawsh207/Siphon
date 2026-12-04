@@ -358,6 +358,15 @@ away. "For you" is made again only after three hours (or when pulled down), reus
 lists less than a day old, and a public list shows its saved entries while fresh ones load.
 Android may empty the cache folder when space runs low; that only means one slower start.
 
+While the app runs, recent answers from YouTube are kept in memory too
+(`extract/CachingVideoSource.kt`), so going back to something seen a moment ago shows it at
+once: a video's page and its comments (so reopening a video from the mini player doesn't load
+them again), searches, channels and their tabs, playlists and public lists, each for 10 to 30
+minutes. Likes and dislikes and loaded captions are kept for the run as well. The feed's own
+requests always go to YouTube, and when a video's stream addresses stop working (or Try again is
+pressed) its kept page is dropped and fetched fresh. Pictures are kept on disk by the image
+loader, and other web replies that allow it in a small HTTP cache.
+
 `data/FeedMerge.kt` combines freshly fetched uploads with what's already saved, keeping what
 the new fetch doesn't know (like a video's length) and when each video was first seen.
 

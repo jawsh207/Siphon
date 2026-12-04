@@ -103,6 +103,8 @@ fun PlaybackCare(player: Player?, app: SiphonApplication, onSkipped: (SkipSegmen
         val position = player.currentPosition
         app.appScope.launch {
             val details = try {
+                // The kept page has the addresses that stopped working.
+                app.source.forget(now.url)
                 app.source.video(now.url)
             } catch (_: SourceException) {
                 return@launch

@@ -52,7 +52,8 @@ Early. Done so far:
   when turned on, and if YouTube won't give them a message says why.
 - The database: subscriptions, feed, watch history with resume positions, playlists and past
   searches. Home's lists are also kept between launches, so Home opens showing what it showed
-  last time and downloads less.
+  last time and downloads less, and while the app runs, video pages, comments, channels,
+  searches and playlists seen recently are kept so going back to them is instant.
 - **Motion:** screens slide and fade on springs (a video's page rises from below), the tabs
   can be swiped between, the back gesture shrinks the screen as you drag (predictive back), titles on
   Settings and playlists start large and shrink as you scroll, list rows slide when they move,

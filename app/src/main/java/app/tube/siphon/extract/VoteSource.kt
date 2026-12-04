@@ -17,8 +17,14 @@ import okhttp3.Request
  * can't be reached or doesn't know the video, so the page just shows likes alone.
  */
 class VoteSource(private val client: OkHttpClient) {
+    // Counts already fetched this run (they change slowly), so reopening a video doesn't ask again.
+    private val known = java.util.concurrent.ConcurrentHashMap<String, VoteCounts>()
+
     /** The counts for [videoId], or null. */
-    suspend fun votes(videoId: String): VoteCounts? = withContext(Dispatchers.IO) {
+    suspend fun votes(videoId: String): VoteCounts? = known[videoId] ?: fetch(videoId)?.also { known[videoId] = it }
+
+    /** Asks the service for [videoId]'s counts. */
+    private suspend fun fetch(videoId: String): VoteCounts? = withContext(Dispatchers.IO) {
         try {
             val request = Request.Builder()
                 .url("https://returnyoutubedislikeapi.com/votes?videoId=$videoId")

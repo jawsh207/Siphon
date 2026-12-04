@@ -71,8 +71,11 @@ class SiphonApplication : Application() {
     /** The app's one HTTP client, shared by the extractor, the player and Return YouTube Dislike. */
     val httpClient: OkHttpClient by lazy { NewPipeSource.httpClient(cacheDir) }
 
-    /** YouTube, read through NewPipe Extractor in the phone's language and country. */
-    val source: VideoSource by lazy { NewPipeSource.start(httpClient, Locale.getDefault()) }
+    /**
+     * YouTube, read through NewPipe Extractor in the phone's language and country, with recent
+     * answers kept for a while (CachingVideoSource) so going back to something doesn't download it again.
+     */
+    val source: VideoSource by lazy { app.tube.siphon.extract.CachingVideoSource(NewPipeSource.start(httpClient, Locale.getDefault())) }
 
     /** The player's remembered choices (quality). */
     val playerPrefs: PlayerPrefs by lazy { PlayerPrefs(this) }

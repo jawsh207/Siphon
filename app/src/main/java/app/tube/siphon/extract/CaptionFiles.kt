@@ -71,6 +71,17 @@ class CaptionSource(private val context: Context, private val client: OkHttpClie
      * server's answer is what's reported.
      */
     suspend fun fetch(caption: Caption): CaptionFetch {
+        synchronized(loaded) { loaded[caption.url] }?.let { return it }
+        return fetchFresh(caption).also { if (it is CaptionFetch.Loaded) synchronized(loaded) { loaded[caption.url] = it } }
+    }
+
+    // Tracks loaded this run, the last 20, so reopening a video doesn't fetch its captions again.
+    private val loaded = object : LinkedHashMap<String, CaptionFetch.Loaded>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, CaptionFetch.Loaded>?) = size > 20
+    }
+
+    /** [fetch] without what's kept. */
+    private suspend fun fetchFresh(caption: Caption): CaptionFetch {
         val direct = fetchDirect(caption.url)
         if (direct is CaptionFetch.Loaded) return direct
         val videoId = Regex("""[?&]v=([^&]+)""").find(caption.url)?.groupValues?.get(1) ?: return direct
