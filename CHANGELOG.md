@@ -1,3 +1,65 @@
 # Changelog
 
 What changed in each release, newest first. Each section becomes that release's notes.
+## 0.1.0
+
+The first release of Siphon.
+
+- Pulling a video's page down shrinks it into the mini player
+- Keep recent answers from YouTube in memory
+- Fall back to the transcript panel YouTube's website uses
+- Live tests: show a transcript line
+- Live tests: show one transcript panel item, shorter
+- Live tests: show one transcript panel item
+- Live tests: describe the transcript panel's answer
+- Live tests: try YouTube's newer transcript panel request
+- Live tests: try the transcript request's encodings and report each answer
+- Live tests: say what the transcript service answered; count 'isn't available' for the test video as YouTube refusing the machine
+- Check YouTube's transcript service in the live tests
+- Fall back to YouTube's transcript service when the caption server refuses
+- Keep Home's lists between launches; close videos to the screen below; fade the status strip while dragging
+- Drag the whole video page down to the screen below; fetch captions like Chrome
+- Draw captions in the app, swipe down to minimise, swipe between tabs
+- Count YouTube's bot check on the walk-through's video page as the page opening
+- Grant notifications before the walk-through so the permission question doesn't cover the video page
+- Show what's on screen when the walk-through's video page check misses
+- Open a video from the search results in the walk-through, and check its page showed
+- Walk through the shrunk APK on the emulator, not just open it
+- Escape the apostrophe in the SponsorBlock setting's summary
+- Skip sponsors and other marked parts with SponsorBlock
+- Draw the chapter-split seek bar through the slider's state
+- Chapters on the video page and the seek bar
+- Flexible title bars, list motion, an animated mini player and pressed-button shapes
+- Fix the screen transition's layer order
+- Spring transitions between screens and tabs, and predictive back
+- Docs: playlists are done
+- Playlists: YouTube playlist pages, your own playlists, and playing them through
+- Shorts go in the feed or their own tab, not both; views in the feed; new tab icons
+- Wait and retry when YouTube's video server says too many requests; judge upright videos' quality by their shorter side
+- Fix the live channel test returning a value
+- Live tests: YouTube's public lists and channel Shorts tabs
+- Home, Shorts and History tabs, autoplay
+- Don't let a refused caption file stop a video from playing
+- Captions: the player's choice lasts for one video; each new video starts from the Settings default
+- Captions and a settings screen
+- Fetch build libraries from Google's Maven Central mirror first, as Maven Central rate-limits CI
+- Player controls with a settings sheet, a mini player, video lengths in the feed, and steadier playback
+- Fix HTTP 411 on video requests, and fetch imported channels' pictures in the background
+- Show the server's HTTP status when a video can't play
+- Fix playback: fetch YouTube's video and audio in pieces, as its servers require; fix text colours on the video page
+- Keep manual build runs from being cancelled by pushes
+- Subscriptions as a list or a grid of pictures, remembered
+- Video page and player: pinned video, comments, up next, likes and dislikes, background play and picture-in-picture
+- Treat YouTube answering with a web page as blocking, not as a change
+- Show the full reason when a live YouTube test fails
+- Feed: subscribed channels' uploads by date, refreshed on open, by pulling and in the background
+- Channel pages, subscribing, and NewPipe subscription import and export
+- Export Room's schema through its Gradle plugin so build types don't clash
+- Try the build once more when Maven Central turns CI away for a moment
+- Search: suggestions, past searches, filtered results and endless scrolling
+- Run the live YouTube tests in their own workflow, and skip playback where YouTube blocks the machine
+- Let the build be run by hand with the live YouTube tests
+- Let KSP add Room's generated code under AGP 9's built-in Kotlin
+- Use Kotlin 2.2.10 and its matching KSP, as AGP 9 expects
+- Set up Siphon: theme, YouTube reading, database and automatic releases
+
