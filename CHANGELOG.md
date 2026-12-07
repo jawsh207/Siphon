@@ -1,6 +1,27 @@
 # Changelog
 
 What changed in each release, newest first. Each section becomes that release's notes.
+## 0.1.1
+
+Tapping the open tab scrolls it back to the top. Updated libraries: Kotlin 2.4, Coil 3.6, Room 2.8.5 and WorkManager 2.12.
+
+- Bump the androidx group with 5 updates (#9)
+- Walk through Dependabot updates on the emulator before merging them; skip Compose BOM 2026.12
+- Revert "Bump the androidx group across 1 directory with 6 updates (#8)"
+- Bump the androidx group across 1 directory with 6 updates (#8)
+- Compile against Android 37.1, which Compose 1.13 needs
+- Bump the actions group across 1 directory with 6 updates (#7)
+- Keep Material 3 on 1.5 until 1.6 reaches beta
+- Bump coil from 3.3.0 to 3.6.3 (#5)
+- Bump com.android.application from 9.1.1 to 9.5.3 (#4)
+- Bump the kotlin-and-ksp group with 3 updates (#3)
+- Fix the merge step's script quoting
+- Bump gradle-wrapper from 9.3.1 to 9.9.3 (#6)
+- Read versions only from Dependabot's own lines when deciding what merges itself
+- Merge Dependabot's minor and patch updates without a pull_request_target step
+- Update the extractor with our own workflow and libraries with Dependabot, instead of Renovate
+- Tapping the open tab again scrolls it back to the top
+
 ## 0.1.0
 
 The first release of Siphon.
