@@ -1,5 +1,7 @@
 package app.tube.siphon.ui.video
 
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalContext
 import app.tube.siphon.ui.LocalScreenPull
 import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.graphicsLayer
@@ -141,7 +143,8 @@ fun VideoSurface(player: Player, modifier: Modifier = Modifier) {
  * is inside one of SponsorBlock's [segments] and [autoSkip] is off, a Skip button shows (even with
  * the other controls hidden) that jumps to its end. In
  * picture-in-picture only the picture (and captions) shows. Swiping down on the video does what
- * the top-left chevron does.
+ * the top-left chevron does; in full screen, swiping up and down on the left third sets the
+ * brightness and on the right third the volume ([SwipeLevels]).
  */
 @Composable
 fun VideoPlayer(
@@ -179,15 +182,28 @@ fun VideoPlayer(
     val currentDismiss by rememberUpdatedState(dismiss)
     val pull = remember { Animatable(0f) }
     val pullScope = rememberCoroutineScope()
+    // In full screen, swiping up and down on the left third sets the brightness and on the right
+    // third the volume; the middle still leaves full screen. Brightness goes back to the phone's
+    // own setting when full screen ends.
+    val context = LocalContext.current
+    val levels = remember(context) { SwipeLevels(context) }
+    DisposableEffect(fullScreen) { onDispose { levels.reset() } }
+    var zone by remember { mutableStateOf(SwipeZone.Middle) }
     Box(
         modifier.background(Color.Black)
             .graphicsLayer { translationY = pull.value }
-            .pointerInput(inPip, pagePull) {
+            .pointerInput(inPip, pagePull, fullScreen) {
                 if (inPip) return@pointerInput
                 val far = 96.dp.toPx()
                 detectVerticalDragGestures(
+                    onDragStart = { start ->
+                        zone = if (fullScreen) swipeZone(start.x, size.width.toFloat()) else SwipeZone.Middle
+                        if (zone != SwipeZone.Middle) levels.start(zone)
+                    },
                     onDragEnd = {
-                        if (pagePull != null) {
+                        if (zone != SwipeZone.Middle) {
+                            levels.end()
+                        } else if (pagePull != null) {
                             pagePull.release(far) { currentDismiss() }
                         } else {
                             val gone = pull.value > far
@@ -198,11 +214,20 @@ fun VideoPlayer(
                         }
                     },
                     onDragCancel = {
-                        if (pagePull != null) pagePull.release(Float.MAX_VALUE) {} else pullScope.launch { pull.animateTo(0f, spring()) }
+                        if (zone != SwipeZone.Middle) {
+                            levels.end()
+                        } else if (pagePull != null) {
+                            pagePull.release(Float.MAX_VALUE) {}
+                        } else {
+                            pullScope.launch { pull.animateTo(0f, spring()) }
+                        }
                     },
                     onVerticalDrag = { change, amount ->
                         change.consume()
-                        if (pagePull != null) {
+                        if (zone != SwipeZone.Middle) {
+                            levels.drag(amount, size.height.toFloat())
+                            touched++
+                        } else if (pagePull != null) {
                             pagePull.drag(amount)
                         } else {
                             // Down only, with some resistance so it feels attached.
@@ -229,6 +254,7 @@ fun VideoPlayer(
         captions?.let {
             CaptionOverlay(player, it.cues, raised = !inPip && (visible || !state.playWhenReady), compact = inPip, modifier = Modifier.align(Alignment.BottomCenter))
         }
+        SwipeLevelBadge(levels, Modifier.align(Alignment.Center))
         if (inPip) return@Box
         AnimatedVisibility(visible || !state.playWhenReady, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f))) {
