@@ -14,6 +14,9 @@ updates:
       timezone: America/New_York
     ignore:
       - dependency-name: "com.github.teamnewpipe:NewPipeExtractor"
+      # Siphon's look is built on Material 3 Expressive 1.5; 1.6 waits until it's at least a beta.
+      - dependency-name: "androidx.compose.material3:material3"
+        versions: ["[1.6.0-alpha01,1.6.0-beta01)"]
     groups:
       androidx:
         patterns: ["androidx.*"]
