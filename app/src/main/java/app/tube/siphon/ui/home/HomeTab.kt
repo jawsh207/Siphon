@@ -1,5 +1,8 @@
 package app.tube.siphon.ui.home
 
+import app.tube.siphon.ui.components.toTop
+import app.tube.siphon.ui.components.ScrollToTopEffect
+import app.tube.siphon.ui.components.rememberTopListState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -83,7 +86,7 @@ fun HomeTab(state: HomeState, onOpenVideo: (String) -> Unit, onOpenItem: (ListIt
 @Composable
 private fun ForYou(state: HomeState, onOpenVideo: (String) -> Unit, onOpenItem: (ListItem) -> Unit) {
     PullToRefreshBox(isRefreshing = state.loadingForYou, onRefresh = { state.refreshForYou(force = true) }, modifier = Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), state = rememberTopListState(), contentPadding = PaddingValues(bottom = 16.dp)) {
             if (state.continuing.isNotEmpty()) {
                 item(key = "continue-header") { SectionHeader(stringResource(R.string.home_continue)) }
                 item(key = "continue") {
@@ -132,6 +135,7 @@ private fun KioskView(state: HomeState, list: KioskList, onOpenItem: (ListItem) 
         error != null && list.items.isEmpty() -> ErrorState(error, { state.open(list) })
         else -> {
             val scroll = rememberLazyListState()
+            ScrollToTopEffect { scroll.toTop() }
             LaunchedEffect(scroll, list) {
                 snapshotFlow { scroll.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
                     .distinctUntilChanged()

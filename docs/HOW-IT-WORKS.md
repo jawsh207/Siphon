@@ -51,7 +51,8 @@ Dialtone.
 Moving between screens is animated in `ui/SiphonApp.kt`: a new screen slides in from the side
 (a video's page rises from below) and the closed one goes back the way it came, on springs. The
 tabs sit side by side: swipe left or right to move between them, or tap one in the bar and the
-pager slides there. Android's back gesture shrinks the current screen as it's
+pager slides there. Tapping the tab that's already open scrolls its list back to the top
+(`ui/components/ScrollToTop.kt`). Android's back gesture shrinks the current screen as it's
 dragged and closes it when let go; letting go early puts it back. Settings and both kinds of
 playlist page have a large title that shrinks into the top bar as the list scrolls up. Rows in
 the feed, History, Subs and playlists slide to their new places when the list changes, the mini

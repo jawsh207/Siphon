@@ -1,5 +1,6 @@
 package app.tube.siphon.ui.history
 
+import app.tube.siphon.ui.components.rememberTopListState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -100,7 +101,7 @@ private fun Watched(history: HistoryDao, keepingHistory: Boolean, onOpen: (Strin
     }
     val now = remember(list) { System.currentTimeMillis() }
     val groups = remember(list, now) { groupFeed(list, now, ZoneId.systemDefault()) { it.lastWatchedAt } }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), state = rememberTopListState(), contentPadding = PaddingValues(bottom = 16.dp)) {
         groups.forEach { (section, items) ->
             item(key = "section:${section.name}") { SectionHeader(stringResource(sectionLabel(section))) }
             items(items, key = { it.videoId }) { entry ->
@@ -117,7 +118,7 @@ private fun PlaylistList(playlists: Playlists, onOpen: (Long) -> Unit) {
     val all by remember { playlists.observeAll() }.collectAsState(initial = null)
     var naming by remember { mutableStateOf(false) }
     val list = all ?: return
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), state = rememberTopListState(), contentPadding = PaddingValues(bottom = 16.dp)) {
         item(key = "new") {
             TextButton(onClick = { naming = true }, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
                 Icon(Icons.Rounded.Add, null)

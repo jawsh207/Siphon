@@ -1,5 +1,7 @@
 package app.tube.siphon.ui
 
+import app.tube.siphon.ui.components.LocalScrollToTop
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.util.lerp
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.RoundRect
@@ -342,7 +344,8 @@ fun SiphonApp() {
 
 /**
  * The main screen: the search bar pinned above the current tab, and the tabs along the bottom:
- * Home, Feed, Shorts, Subs and History, which can also be swiped between. The search bar ends
+ * Home, Feed, Shorts, Subs and History, which can also be swiped between; tapping the open
+ * tab again takes it back to the top. The search bar ends
  * with Settings, and on the Subscriptions tab a list/grid switch too.
  */
 @Composable
@@ -390,6 +393,8 @@ private fun Home(
         val page = tabs.indexOf(tab)
         if (page >= 0 && page != pager.currentPage) pager.animateScrollToPage(page)
     }
+    // How many times each tab has been tapped again while open (see LocalScrollToTop).
+    val reselected = remember { mutableStateMapOf<Tab, Int>() }
     // While a swipe is under way, the bar already shows where it's heading.
     val shownTab = if (pager.isScrollInProgress) tabs.getOrElse(pager.targetPage) { tab } else tab
     Scaffold(
@@ -412,7 +417,8 @@ private fun Home(
                     tabs.forEach { entry ->
                         ShortNavigationBarItem(
                             selected = shownTab == entry,
-                            onClick = { tab = entry },
+                            // Tapping the open tab again takes its list back to the top.
+                            onClick = { if (entry == tab && !pager.isScrollInProgress) reselected[entry] = (reselected[entry] ?: 0) + 1 else tab = entry },
                             icon = { Icon(if (shownTab == entry) entry.selectedIcon else entry.icon, contentDescription = null) },
                             label = { Text(stringResource(entry.label)) },
                         )
@@ -422,6 +428,7 @@ private fun Home(
         },
     ) { padding ->
         HorizontalPager(state = pager, key = { tabs[it] }, modifier = Modifier.fillMaxSize()) { page ->
+            CompositionLocalProvider(LocalScrollToTop provides (reselected[tabs[page]] ?: 0)) {
             when (tabs[page]) {
                 Tab.Home -> HomeTab(
                     state = homeState,
@@ -454,6 +461,7 @@ private fun Home(
                     onOpenPlaylist = onOpenMyPlaylist,
                     modifier = Modifier.padding(padding),
                 )
+            }
             }
         }
     }

@@ -1,5 +1,6 @@
 package app.tube.siphon.ui.feed
 
+import app.tube.siphon.ui.components.rememberTopListState
 import android.text.format.DateUtils
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -122,7 +123,7 @@ fun FeedTab(
             val now = remember(list) { System.currentTimeMillis() }
             val zone = remember { ZoneId.systemDefault() }
             val groups = remember(list, now) { groupFeed(list, now, zone) { it.uploadedAt } }
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
+            LazyColumn(Modifier.fillMaxSize(), state = rememberTopListState(), contentPadding = PaddingValues(bottom = 16.dp)) {
                 item(key = "top") {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                         progress?.let { p ->

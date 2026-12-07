@@ -1,5 +1,7 @@
 package app.tube.siphon.ui.subscriptions
 
+import app.tube.siphon.ui.components.rememberTopListState
+import app.tube.siphon.ui.components.rememberTopGridState
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -90,6 +92,7 @@ fun SubscriptionsTab(
     if (asGrid) {
         LazyVerticalGrid(
             columns = GridCells.Adaptive(104.dp),
+            state = rememberTopGridState(),
             modifier = modifier.fillMaxSize(),
             contentPadding = PaddingValues(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -121,6 +124,7 @@ fun SubscriptionsTab(
     }
     LazyColumn(
         modifier.fillMaxSize(),
+        state = rememberTopListState(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(SEGMENT_GAP),
     ) {

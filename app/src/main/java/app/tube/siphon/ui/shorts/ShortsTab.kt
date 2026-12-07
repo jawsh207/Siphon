@@ -1,5 +1,6 @@
 package app.tube.siphon.ui.shorts
 
+import app.tube.siphon.ui.components.rememberTopGridState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -61,6 +62,7 @@ fun ShortsTab(feed: FeedDao, onOpen: (List<String>, Int) -> Unit, modifier: Modi
     val ids = remember(list) { list.map { it.videoId } }
     LazyVerticalGrid(
         columns = GridCells.Adaptive(112.dp),
+        state = rememberTopGridState(),
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
