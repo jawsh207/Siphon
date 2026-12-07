@@ -215,7 +215,10 @@ finishes the move and becomes the mini player. The arrow at the top left does th
 there's no mini player to go to, the page slides off instead; the back gesture shows that screen too. A video opened from
 another video, or from Shorts, sits over the screen those came from, so closing any video page
 always lands on Home, a channel, a playlist or search, never on another video. In full screen,
-swiping down leaves full screen. They hold: the arrow that shrinks the video to the mini
+swiping down in the middle of the video leaves full screen, while swiping up or down on its left
+third changes the brightness (Siphon's window only; it goes back to the phone's own setting when
+full screen ends) and on its right third the volume, with a small level badge in the middle
+(`ui/video/SwipeLevels.kt`). They hold: the arrow that shrinks the video to the mini
 player, back 10 / play-pause / ahead 10 (a spinner while waiting for data), the time, a seek bar,
 **CC** (when the video has captions), **settings** and full screen. Settings opens a sheet with
 **Quality** (every height the video has, and Audio only), **Speed** (0.25× to 2×), **Captions**

@@ -48,7 +48,8 @@ Early. Done so far:
   quality (and audio only), speed and audio track; autoplay of Up next; resume where you left off; a mini player
   that keeps the video going while you browse; captions (CC); background play with notification and
   lock-screen controls; picture-in-picture when leaving the app; full screen sideways. Swipe down
-  on the video to drag the page away and reveal the screen underneath (or leave full screen). Captions are fetched only
+  on the video to drag the page away and reveal the screen underneath (or leave full screen). In
+  full screen, swipe up or down on the left side for brightness and on the right for volume. Captions are fetched only
   when turned on, and if YouTube won't give them a message says why.
 - The database: subscriptions, feed, watch history with resume positions, playlists and past
   searches. Home's lists are also kept between launches, so Home opens showing what it showed
