@@ -1,12 +1,12 @@
 name: Release extractor update
 
-# When a NewPipe Extractor update lands on main (Renovate merges it once the build and the live
-# YouTube tests pass), releases it straight away, since extractor updates are how YouTube
-# breakages get fixed. Other dependency updates wait for the next release.
+# When someone changes the NewPipe Extractor version on main by hand, releases it straight away,
+# since extractor updates are how YouTube breakages get fixed. (extractor-update.yml releases the
+# updates it makes itself; its pushes don't start this workflow.)
 #
 # If main was running on an unreleased extractor commit (extractor-hotfix.txt, see
 # youtube-check.yml) and the new release already includes that commit, the hotfix pin is removed
-# first so Renovate's tagged version is used again.
+# first so the tagged version is used again.
 
 on:
   push:

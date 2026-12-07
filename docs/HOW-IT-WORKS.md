@@ -376,15 +376,18 @@ the new fetch doesn't know (like a video's length) and when each video was first
 
 ## Keeping up with YouTube
 
-All in `.github/workflows/` and `renovate.json`:
+All in `.github/workflows/` and `.github/dependabot.yml`:
 
 - **Build APK** (`build.yml`): every change is checked, tested and built.
 - **Live YouTube tests** (`LiveYouTubeTest` in the tests, run by `live-tests.yml` and
   `scripts/ci/live-tests.sh`): try the real YouTube. Nothing is released unless they pass.
   YouTube won't hand video streams to GitHub's servers, so there the playback check is skipped
   and reported as not checked; on a computer at home (a "self-hosted runner") it runs in full.
-- **Extractor updates:** Renovate notices a new NewPipe Extractor release, the build and live
-  tests run on it, and if they pass it's merged and released (`auto-release.yml`).
+- **Extractor updates** (`extractor-update.yml`): every three hours, checks for a new NewPipe
+  Extractor release; the live tests run with it, and if they pass it's adopted and released.
+  If not, an issue says so and it's tried again later.
+- **Library updates:** GitHub's Dependabot proposes them weekly; minor and patch ones merge
+  themselves once the build passes (`dependabot-merge.yml`).
 - **Nightly YouTube check** (`youtube-check.yml`): tests the latest release each night. If it's
   broken, it tries the extractor's newest unreleased fix and releases with it if that works
   (`extractor-hotfix.txt` records which), or opens an issue if not.

@@ -75,11 +75,12 @@ titles, after checking YouTube works first. The first release uses the version a
 These run without anyone pressing a button, and never publish unless the live YouTube tests
 pass and the release opens on the emulator:
 
-- **Extractor updates** (`renovate.json`, `auto-release.yml`): Renovate opens a pull request for
-  each NewPipe Extractor release, the build runs the live YouTube tests on it, and Renovate
-  merges it if they pass. The merge triggers a patch release with the note "Updates YouTube
-  support". If the update doesn't build (an API change), the pull request gets a comment linking
-  the extractor's release notes and NewPipe's matching pull requests; fix it on that branch.
+- **Extractor updates** (`extractor-update.yml`): every three hours, looks for a new NewPipe
+  Extractor release and runs the live YouTube tests (which compile and unit-test the app) with
+  it. If they pass, it writes the version into `gradle/libs.versions.toml` on main and makes a
+  patch release with the note "Updates YouTube support". If not, it opens an issue for that
+  version linking the extractor's release notes and NewPipe's matching pull requests, and tries
+  again next run. Changing the version by hand on main releases it too (`auto-release.yml`).
 - **Nightly check** (`youtube-check.yml`): runs the live tests against the latest release. If
   they fail, it tries the newest commit on the extractor's `dev` branch (JitPack builds it). If
   that passes, it writes the commit to `extractor-hotfix.txt` on main and releases. If not, it
@@ -87,10 +88,11 @@ pass and the release opens on the emulator:
   releases an extractor update that reached main without being released.
 - **Hotfix pins** (`extractor-hotfix.txt`): while the file exists, builds use that extractor
   commit instead of the version in `gradle/libs.versions.toml`. It's removed automatically when
-  a tagged extractor release that contains the commit is merged. To try a commit by hand:
+  a tagged extractor release that contains the commit is adopted. To try a commit by hand:
   `./gradlew :app:testDebugUnitTest -Plive -PextractorCommit=<first 10 characters of the hash>`.
-- **Other dependencies**: Renovate merges minor and patch updates that pass; they're released
-  with the next release. Major updates wait for review.
+- **Other dependencies** (`.github/dependabot.yml`, `dependabot-merge.yml`): Dependabot opens
+  updates on Monday mornings; minor and patch ones are labelled `automerge` and squashed into
+  main once the build passes, and go out with the next release. Major updates wait for review.
 
 Automatic releases say "Automatic release." at the top of their notes.
 

@@ -140,5 +140,5 @@ jobs:
           else
             gh issue create --title "YouTube support is broken" --label youtube-broken --body "The live YouTube tests fail with $TAG, and the newest NewPipe Extractor commit didn't fix it (or there's nothing newer, or JitPack couldn't build it). Run: $RUN
 
-          Where to look: https://github.com/TeamNewPipe/NewPipeExtractor/issues and https://github.com/TeamNewPipe/NewPipeExtractor/pulls. Once a fix is released, Renovate updates and releases it, and the next nightly run closes this issue."
+          Where to look: https://github.com/TeamNewPipe/NewPipeExtractor/issues and https://github.com/TeamNewPipe/NewPipeExtractor/pulls. Once a fix is released, extractor-update.yml updates and releases it, and the next nightly run closes this issue."
           fi

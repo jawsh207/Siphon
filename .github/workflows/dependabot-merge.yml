@@ -1,0 +1,53 @@
+name: Merge library updates
+
+# Dependabot's minor and patch updates (see .github/dependabot.yml) merge themselves once the
+# build passes; major updates wait for a person. Two steps, because Dependabot's own pull request
+# runs can't merge anything:
+#   - When Dependabot opens or updates a pull request, it's labelled "automerge" unless it's a
+#     major update. Only Dependabot's metadata is read here; the pull request's code isn't run.
+#   - When "Build APK" succeeds on a pull request labelled "automerge", it's squashed into main.
+# They're released with the next release.
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+  workflow_run:
+    workflows: [Build APK]
+    types: [completed]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  label:
+    if: github.event_name == 'pull_request_target' && github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-24.04
+    steps:
+      - id: meta
+        uses: dependabot/fetch-metadata@v2
+      - if: steps.meta.outputs.update-type != 'version-update:semver-major'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          gh label create automerge --color 0E8A16 --description "Merges itself once the build passes" 2>/dev/null || true
+          gh pr edit "$PR" --add-label automerge
+
+  merge:
+    if: >-
+      github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request'
+      && github.event.workflow_run.conclusion == 'success' && startsWith(github.event.workflow_run.head_branch, 'dependabot/')
+    runs-on: ubuntu-24.04
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          PR=$(gh pr list --head "$BRANCH" --state open --json number,labels,headRefOid \
+            --jq ".[] | select(.headRefOid == \"$SHA\") | select(any(.labels[]; .name == \"automerge\")) | .number")
+          if [ -z "$PR" ]; then echo "Nothing to merge (not labelled, or newer commits since)."; exit 0; fi
+          gh pr merge "$PR" --squash --delete-branch

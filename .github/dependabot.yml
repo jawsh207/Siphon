@@ -1,0 +1,32 @@
+# Library and GitHub Actions updates, by GitHub's own Dependabot (nothing to install). Monday
+# mornings; related libraries come in one pull request. Minor and patch updates merge themselves
+# once the build passes (dependabot-merge.yml); major ones wait for a person.
+# NewPipe Extractor isn't updated here: extractor-update.yml does that, with the live YouTube
+# tests and a release.
+version: 2
+updates:
+  - package-ecosystem: gradle
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "05:00"
+      timezone: America/New_York
+    ignore:
+      - dependency-name: "com.github.teamnewpipe:NewPipeExtractor"
+    groups:
+      androidx:
+        patterns: ["androidx.*"]
+      kotlin-and-ksp:
+        patterns: ["org.jetbrains.kotlin*", "com.google.devtools.ksp*"]
+    open-pull-requests-limit: 10
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "05:00"
+      timezone: America/New_York
+    groups:
+      actions:
+        patterns: ["*"]

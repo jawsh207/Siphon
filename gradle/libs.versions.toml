@@ -17,10 +17,9 @@ coil = "3.3.0"
 serializationJson = "1.9.0"
 work = "2.10.1"
 media3 = "1.8.0"
-# YouTube support. Updated by Renovate from the extractor's GitHub releases (renovate.json);
-# a new version is released automatically once the live YouTube tests pass. A commit can
-# override this for a hotfix: see CONTRIBUTING.md, Automatic releases.
-# renovate: datasource=github-releases depName=TeamNewPipe/NewPipeExtractor
+# YouTube support. Updated from the extractor's GitHub releases by extractor-update.yml, and
+# released automatically once the live YouTube tests pass. A commit can override this for a
+# hotfix: see CONTRIBUTING.md, Automatic releases.
 newpipeExtractor = "v0.27.1"
 junit = "4.13.2"
 
