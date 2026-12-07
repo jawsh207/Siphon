@@ -36,7 +36,7 @@ jobs:
           MAJOR=$(printf '%s' "$TEXT" | python3 -c '
           import re, sys
           text = sys.stdin.read()
-          # Dependabot's own lines ("Bump x from…", "Updates `x` from…"), not the quoted release notes.
+          # Only the lines Dependabot writes itself (Bump, Bumps, Updates), not quoted release notes.
           lines = [l for l in text.splitlines() if re.match(r"(Bump|Bumps|Updates) ", l)]
           pairs = [m.groups() for l in lines for m in [re.search(r"from `?v?([0-9][^\s`]*?)`? to `?v?([0-9][^\s`]*?)`?\.?$", l.strip())] if m]
           major = [a + " → " + b for a, b in pairs if a.split(".")[0] != b.split(".")[0]]
