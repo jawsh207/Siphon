@@ -66,7 +66,9 @@ jobs:
       contents: write        # to publish GitHub Releases
     env:
       IS_RELEASE: ${{ inputs.release || startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/release' }}
-      SHRUNK_TEST: ${{ github.event_name == 'workflow_dispatch' && inputs.shrunk }}
+      # Dependabot's library updates get the shrunk build and the emulator walk-through too, so
+      # one that compiles but crashes the app isn't merged (dependabot-merge.yml waits for this).
+      SHRUNK_TEST: ${{ (github.event_name == 'workflow_dispatch' && inputs.shrunk) || (github.event_name == 'pull_request' && startsWith(github.head_ref, 'dependabot/')) }}
     steps:
       - uses: actions/checkout@v7
         with:

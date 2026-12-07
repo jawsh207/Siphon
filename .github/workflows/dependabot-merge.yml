@@ -1,7 +1,7 @@
 name: Merge library updates
 
 # Dependabot's minor and patch updates (see .github/dependabot.yml) merge themselves once "Build
-# APK" passes on them; major updates wait for a person. Runs after each build of a Dependabot
+# APK" passes on them (for these that includes the shrunk build's emulator walk-through); major updates wait for a person. Runs after each build of a Dependabot
 # pull request: reads which versions it changes from the pull request's text ("from 1.2.3 to
 # 1.4.0" on Dependabot's own lines) and squashes it into main if none of them changes the first number.
 # Only the pull request's text is read; its code isn't run here. Merged updates go out with the

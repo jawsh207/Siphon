@@ -1,6 +1,7 @@
 # Library and GitHub Actions updates, by GitHub's own Dependabot (nothing to install). Monday
 # mornings; related libraries come in one pull request. Minor and patch updates merge themselves
-# once the build passes (dependabot-merge.yml); major ones wait for a person.
+# once the build passes, including the emulator walk-through (dependabot-merge.yml); major ones
+# wait for a person.
 # NewPipe Extractor isn't updated here: extractor-update.yml does that, with the live YouTube
 # tests and a release.
 version: 2
@@ -17,6 +18,10 @@ updates:
       # Siphon's look is built on Material 3 Expressive 1.5; 1.6 waits until it's at least a beta.
       - dependency-name: "androidx.compose.material3:material3"
         versions: ["[1.6.0-alpha01,1.6.0-beta01)"]
+      # Compose 1.13 (BOM 2026.12.00) crashes Siphon's lists (an index error while measuring a
+      # lazy list, seen on the emulator walk-through); skip it and try the next one.
+      - dependency-name: "androidx.compose:compose-bom"
+        versions: ["2026.12.00"]
     groups:
       androidx:
         patterns: ["androidx.*"]
