@@ -18,8 +18,13 @@ val extractorCommit: String? = (findProperty("extractorCommit") as String?)?.tri
 
 android {
     namespace = "app.tube.siphon"
-    // Material 3 Expressive (1.5) needs compileSdk 37 and AGP 9.1+.
-    compileSdk = 37
+    // Material 3 Expressive (1.5) needs compileSdk 37 and AGP 9.1+; Compose 1.13 needs Android
+    // 37's first minor update (37.1) to compile against.
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         applicationId = "app.tube.siphon"
