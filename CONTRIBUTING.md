@@ -91,8 +91,8 @@ pass and the release opens on the emulator:
   a tagged extractor release that contains the commit is adopted. To try a commit by hand:
   `./gradlew :app:testDebugUnitTest -Plive -PextractorCommit=<first 10 characters of the hash>`.
 - **Other dependencies** (`.github/dependabot.yml`, `dependabot-merge.yml`): Dependabot opens
-  updates on Monday mornings; minor and patch ones are labelled `automerge` and squashed into
-  main once the build passes, and go out with the next release. Major updates wait for review.
+  updates on Monday mornings; minor and patch ones (judged from the versions in the pull
+  request) are squashed into main once the build passes, and go out with the next release. Major updates wait for review.
 
 Automatic releases say "Automatic release." at the top of their notes.
 
