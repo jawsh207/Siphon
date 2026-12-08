@@ -1,5 +1,7 @@
 package app.tube.siphon.ui.playlist
 
+import app.tube.siphon.ui.components.WatchedBar
+import app.tube.siphon.ui.components.LocalWatched
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.foundation.clickable
@@ -175,6 +177,7 @@ private fun PlaylistRow(
         Box(Modifier.width(140.dp).aspectRatio(16f / 9f)) {
             Thumbnail(row.thumbnailUrl)
             formatDuration(row.durationSeconds).ifEmpty { null }?.let { Badge(it, live = false, modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp)) }
+            WatchedBar(LocalWatched.current[row.videoId] ?: 0f, Modifier.align(Alignment.BottomCenter))
         }
         Column(Modifier.weight(1f)) {
             Text(row.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)

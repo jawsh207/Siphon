@@ -44,6 +44,8 @@ private const val RELOAD_GAP_MS = 120_000L
  * - **Autoplay:** when a video ends and autoplay is on (Settings), the first video in its Up next
  *   that isn't a Short, live, or the one just played starts, wherever the user is; the video page
  *   follows along ([SiphonApplication.autoplayed]).
+ * - **Sleep timer:** pauses at the time set, or stops at the end of the video instead of going
+ *   on to the next one ([SiphonApplication.sleepTimer]).
  * - **SponsorBlock:** when a video starts, asks SponsorBlock for its marked parts (sponsors and
  *   whichever other kinds are chosen in Settings) and puts them in [SiphonApplication.skipSegments].
  *   If skipping is automatic, playback jumps past each one as it's reached, once per video (so
@@ -122,6 +124,17 @@ fun PlaybackCare(player: Player?, app: SiphonApplication, onSkipped: (SkipSegmen
 
     LaunchedEffect(player) { loadSegments() }
 
+    // The sleep timer: pauses when its time comes.
+    LaunchedEffect(player) {
+        while (true) {
+            delay(1_000)
+            if (sleepDue(app.sleepTimer.value, System.currentTimeMillis())) {
+                app.sleepTimer.value = null
+                player.pause()
+            }
+        }
+    }
+
     // Jumping past marked parts, checked four times a second so little of one plays first.
     LaunchedEffect(player) {
         var video: String? = null
@@ -152,6 +165,11 @@ fun PlaybackCare(player: Player?, app: SiphonApplication, onSkipped: (SkipSegmen
 
     fun playNext() {
         val now = player.currentMediaItem?.nowPlaying() ?: return
+        // A sleep timer set for the end of this video stops here.
+        if (app.sleepTimer.value == SleepTimer.EndOfVideo) {
+            app.sleepTimer.value = null
+            return
+        }
         // A playlist being played through comes first; at its end, autoplay may carry on.
         val queue = app.queue.value?.takeIf { it.isCurrent(now.url) }
         val queued = queue?.next

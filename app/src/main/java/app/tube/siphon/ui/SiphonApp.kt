@@ -1,5 +1,7 @@
 package app.tube.siphon.ui
 
+import app.tube.siphon.data.watchedFraction
+import app.tube.siphon.ui.components.LocalWatched
 import app.tube.siphon.LocalIncomingLink
 import app.tube.siphon.ui.components.LocalScrollToTop
 import androidx.compose.runtime.mutableStateMapOf
@@ -260,7 +262,10 @@ fun SiphonApp() {
         }
     }
 
-    CompositionLocalProvider(LocalMessenger provides messenger, LocalPlayer provides player, LocalMiniPlayerSpot provides miniSpot) {
+    // How far each watched video got, for the red bars on thumbnails everywhere.
+    val history by remember { app.database.history().observe() }.collectAsState(initial = emptyList())
+    val watched = remember(history) { history.associate { it.videoId to watchedFraction(it) } }
+    CompositionLocalProvider(LocalMessenger provides messenger, LocalPlayer provides player, LocalMiniPlayerSpot provides miniSpot, LocalWatched provides watched) {
         Box(Modifier.fillMaxSize()) {
             // A video's page is drawn over the screen it was opened from (or, from another video
             // or a Short, the screen those were opened from), which stays underneath: dragging the

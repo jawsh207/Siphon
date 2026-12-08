@@ -1,5 +1,6 @@
 package app.tube.siphon.ui.components
 
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -63,6 +64,7 @@ fun VideoRow(video: Video, onClick: () -> Unit, modifier: Modifier = Modifier) {
     RowFrame(onClick, modifier) {
         Box(Modifier.width(THUMB_WIDTH).aspectRatio(16f / 9f)) {
             Thumbnail(video.thumbnailUrl)
+            WatchedBar(LocalWatched.current[video.id] ?: 0f, Modifier.align(Alignment.BottomCenter))
             val badge = when {
                 video.isLive -> stringResource(R.string.live)
                 else -> formatDuration(video.durationSeconds).ifEmpty { null }
@@ -188,6 +190,12 @@ fun Badge(text: String, live: Boolean, modifier: Modifier = Modifier) {
         Text(text, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
     }
 }
+
+/**
+ * How much of each video has been watched (0 to 1, by video id), from the watch history, so any
+ * thumbnail can show its [WatchedBar]. Provided by SiphonApp.
+ */
+val LocalWatched = compositionLocalOf<Map<String, Float>> { emptyMap() }
 
 /** A thin red bar along the bottom of a thumbnail showing how much of the video has been watched. */
 @Composable

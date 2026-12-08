@@ -1,5 +1,10 @@
 package app.tube.siphon.ui.video
 
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.collectAsState
+import app.tube.siphon.player.minutesLeft
+import app.tube.siphon.player.SleepTimer
+import app.tube.siphon.SiphonApplication
 import app.tube.siphon.extract.CaptionFetch
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalContext
@@ -438,7 +443,7 @@ private fun SeekBar(player: Player, state: PlaybackState, chapters: List<Chapter
     }
 }
 
-/** Quality, speed and (when the video has several) audio track, as rows of chips in a sheet. */
+/** Quality, speed, captions, the sleep timer and (when the video has several) audio track, as rows of chips in a sheet. */
 @Composable
 private fun SettingsSheet(player: Player, state: PlaybackState, settings: PlayerSettings, captions: CaptionsState?, onDismiss: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
@@ -484,6 +489,26 @@ private fun SettingsSheet(player: Player, state: PlaybackState, settings: Player
                         )
                     }
                 }
+            }
+            // Sleep timer: stop after a while, or at the end of this video.
+            val app = LocalContext.current.applicationContext as SiphonApplication
+            val timer by app.sleepTimer.collectAsState()
+            val now by produceState(System.currentTimeMillis()) { while (true) { value = System.currentTimeMillis(); delay(10_000) } }
+            val left = minutesLeft(timer, now)
+            SheetSection(if (left != null) stringResource(R.string.sleep_timer_left, left) else stringResource(R.string.sleep_timer)) {
+                FilterChip(selected = timer == null, onClick = { app.sleepTimer.value = null }, label = { Text(stringResource(R.string.sleep_off)) })
+                listOf(15, 30, 45, 60).forEach { minutes ->
+                    FilterChip(
+                        selected = false,
+                        onClick = { app.sleepTimer.value = SleepTimer.At(System.currentTimeMillis() + minutes * 60_000L) },
+                        label = { Text(stringResource(R.string.sleep_minutes, minutes)) },
+                    )
+                }
+                FilterChip(
+                    selected = timer == SleepTimer.EndOfVideo,
+                    onClick = { app.sleepTimer.value = SleepTimer.EndOfVideo },
+                    label = { Text(stringResource(R.string.sleep_end_of_video)) },
+                )
             }
             if (settings.audioTracks.size > 1) {
                 SheetSection(stringResource(R.string.audio_track)) {

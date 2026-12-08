@@ -272,4 +272,14 @@
     <string name="settings_links">Links</string>
     <string name="settings_open_links">Open YouTube links in Siphon</string>
     <string name="settings_open_links_summary">Turn on \"Open supported links\" and add the YouTube addresses</string>
+    <string name="sleep_timer">Sleep timer</string>
+    <string name="sleep_timer_left">Sleep timer: stops in %1$d min</string>
+    <string name="sleep_off">Off</string>
+    <string name="sleep_minutes">%1$d min</string>
+    <string name="sleep_end_of_video">End of video</string>
+    <string name="queue_title">Up next in %1$s</string>
+    <string name="queue_remove">Remove from queue</string>
+    <string name="queue_up">Move up</string>
+    <string name="queue_down">Move down</string>
+    <string name="queue_open">Show the queue</string>
 </resources>

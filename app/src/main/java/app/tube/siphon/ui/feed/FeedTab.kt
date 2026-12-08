@@ -1,5 +1,7 @@
 package app.tube.siphon.ui.feed
 
+import app.tube.siphon.ui.components.WatchedBar
+import app.tube.siphon.ui.components.LocalWatched
 import app.tube.siphon.ui.components.rememberTopListState
 import android.text.format.DateUtils
 import androidx.compose.foundation.clickable
@@ -181,6 +183,7 @@ private fun FeedCard(video: FeedVideo, isNew: Boolean, now: Long, onClick: () ->
                 else -> formatDuration(video.durationSeconds).ifEmpty { null }
             }
             if (badge != null) Badge(badge, live = video.isLive, modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp))
+            WatchedBar(LocalWatched.current[video.videoId] ?: 0f, Modifier.align(Alignment.BottomCenter))
         }
         Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {

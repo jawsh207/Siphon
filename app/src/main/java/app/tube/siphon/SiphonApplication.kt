@@ -60,6 +60,9 @@ class SiphonApplication : Application() {
     /** The playlist being played through, if any (see [app.tube.siphon.player.PlayQueue]). */
     val queue = kotlinx.coroutines.flow.MutableStateFlow<app.tube.siphon.player.PlayQueue?>(null)
 
+    /** The sleep timer, if one is set (see PlaybackCare). */
+    val sleepTimer = kotlinx.coroutines.flow.MutableStateFlow<app.tube.siphon.player.SleepTimer?>(null)
+
     /** Work that should finish even if the screen that started it closes, such as fetching a new subscription's uploads. */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 

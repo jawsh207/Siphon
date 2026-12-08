@@ -194,6 +194,7 @@ fun VideoScreen(
     val playingThis = player?.currentMediaItem?.takeIf { it.mediaId == url }?.nowPlaying()
     var panel by remember { mutableStateOf<Panel>(Panel.Details) }
     var showChapters by remember { mutableStateOf(false) }
+    var showQueue by remember { mutableStateOf(false) }
     val skips by app.skipSegments.collectAsState()
     val captions = rememberCaptions(url, details?.captions.orEmpty(), app)
     // When captions can't be shown, say why rather than showing nothing.
@@ -414,6 +415,19 @@ fun VideoScreen(
                     LoadingIndicator()
                 }
             }
+            val playing = queue?.takeIf { it.isCurrent(url) }
+            if (showQueue && playing != null) {
+                QueueSheet(
+                    queue = playing,
+                    onChange = { app.queue.value = it },
+                    onPlay = { index ->
+                        showQueue = false
+                        app.queue.value = playing.copy(index = index)
+                        onOpenVideo(playing.videos[index].url)
+                    },
+                    onDismiss = { showQueue = false },
+                )
+            }
             val chapters = details?.chapters.orEmpty()
             if (showChapters && chapters.isNotEmpty()) {
                 ChaptersSheet(
@@ -448,6 +462,7 @@ fun VideoScreen(
                                 playlists = app.playlists,
                                 queue = queue?.takeIf { it.isCurrent(url) },
                                 onSkip = { player?.let { p -> p.seekTo(p.duration.coerceAtLeast(0)) } },
+                                onOpenQueue = { showQueue = true },
                                 onShare = {
                                     val send = Intent(Intent.ACTION_SEND).setType("text/plain")
                                         .putExtra(Intent.EXTRA_SUBJECT, details.video.title)
@@ -512,6 +527,7 @@ private fun Details(
     playlists: Playlists,
     queue: PlayQueue?,
     onSkip: () -> Unit,
+    onOpenQueue: () -> Unit,
     onBackground: () -> Unit,
     onShare: () -> Unit,
     onOpenChannel: (String) -> Unit,
@@ -541,7 +557,7 @@ private fun Details(
     }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
-        if (queue != null) item(key = "queue") { QueueBanner(queue, onSkip) }
+        if (queue != null) item(key = "queue") { QueueBanner(queue, onSkip, onOpenQueue) }
         item(key = "title") {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                 Text(video.title, style = MaterialTheme.typography.titleLarge)
@@ -680,8 +696,9 @@ private fun ChannelLine(details: VideoDetails, subscriptions: Subscriptions, onO
  * with a button to skip to it.
  */
 @Composable
-private fun QueueBanner(queue: PlayQueue, onSkip: () -> Unit) {
+private fun QueueBanner(queue: PlayQueue, onSkip: () -> Unit, onOpen: () -> Unit) {
     Surface(
+        onClick = onOpen,
         color = MaterialTheme.colorScheme.secondaryContainer,
         shape = RoundedCornerShape(16.dp),
         modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp),
