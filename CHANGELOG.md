@@ -1,6 +1,12 @@
 # Changelog
 
 What changed in each release, newest first. Each section becomes that release's notes.
+## 0.1.3
+
+The brightness and volume badge in full screen now shows at the top middle, clear of the play controls.
+
+- Show the brightness and volume badge at the top middle of the video
+
 ## 0.1.2
 
 Open YouTube links and shares in Siphon, download videos or their sound for offline, notifications for new uploads, backup and restore, a sleep timer, the play queue, watched bars on every thumbnail, and swipes for brightness and volume in full screen.
