@@ -1,6 +1,19 @@
 # Changelog
 
 What changed in each release, newest first. Each section becomes that release's notes.
+## 0.1.2
+
+Open YouTube links and shares in Siphon, download videos or their sound for offline, notifications for new uploads, backup and restore, a sleep timer, the play queue, watched bars on every thumbnail, and swipes for brightness and volume in full screen.
+
+- Fix the download playback import on the video page
+- Download videos and their sound for watching offline
+- Back up everything to one file, and restore it
+- Notify about new uploads after the background refresh
+- Watched bars on every thumbnail, a sleep timer, and the play queue in a sheet
+- Open YouTube links and shares in Siphon
+- Say when captions come from the transcript; steadier brightness swipes; app-only release notes; owner-authored library merges
+- Swipe for brightness and volume in full screen
+
 ## 0.1.1
 
 Tapping the open tab scrolls it back to the top. Updated libraries: Kotlin 2.4, Coil 3.6, Room 2.8.5 and WorkManager 2.12.
