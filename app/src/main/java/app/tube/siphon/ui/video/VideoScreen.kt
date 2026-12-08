@@ -1,5 +1,6 @@
 package app.tube.siphon.ui.video
 
+import app.tube.siphon.player.mediaItemForDownload
 import app.tube.siphon.ui.LocalScreenPull
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.windowInsetsTopHeight
@@ -247,7 +248,7 @@ fun VideoScreen(
             playError = null
             scope.launch {
                 val start = startAtMs ?: resumePositionMs(app.database.history().get(details.video.id))
-                p.setMediaItem(app.tube.siphon.player.mediaItemForDownload(saved), start)
+                p.setMediaItem(mediaItemForDownload(saved), start)
                 p.prepare()
                 p.play()
             }
