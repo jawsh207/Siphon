@@ -1,5 +1,6 @@
 package app.tube.siphon
 
+import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -11,19 +12,28 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.tube.siphon.ui.SiphonApp
+import kotlinx.coroutines.flow.MutableStateFlow
 import app.tube.siphon.ui.theme.SiphonTheme
 
 /** Whether the app is showing as a picture-in-picture window, so the video page shows only the video. */
 val LocalInPictureInPicture = compositionLocalOf { false }
 
 /**
+ * Links handed to the app to open (a YouTube link tapped elsewhere, something shared to Siphon,
+ * or a new-upload notification), one at a time; [SiphonApp] opens each and clears it.
+ */
+val LocalIncomingLink = compositionLocalOf<MutableStateFlow<String?>> { MutableStateFlow(null) }
+
+/**
  * The app's only screen holder; everything inside it is drawn by [SiphonApp]. It also tracks
  * picture-in-picture: while in it, screens show only the video; and when the little window is
  * closed (rather than expanded back), [onPictureInPictureClosed] runs, which pauses the video.
+ * Links it's opened with (or sent while open) go to [LocalIncomingLink].
  */
 class MainActivity : ComponentActivity() {
     private var inPictureInPicture by mutableStateOf(false)
     private var leftPictureInPicture = false
+    private val incoming = MutableStateFlow<String?>(null)
 
     /** Set by the video page: what to do when the picture-in-picture window is closed. */
     var onPictureInPictureClosed: (() -> Unit)? = null
@@ -31,13 +41,30 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // Not again after a rotation or the like, which recreates the activity with the same intent.
+        if (savedInstanceState == null) take(intent)
         setContent {
-            CompositionLocalProvider(LocalInPictureInPicture provides inPictureInPicture) {
+            CompositionLocalProvider(LocalInPictureInPicture provides inPictureInPicture, LocalIncomingLink provides incoming) {
                 SiphonTheme {
                     SiphonApp()
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        take(intent)
+    }
+
+    /** The link [intent] carries, if any: a tapped link's address, or shared text. */
+    private fun take(intent: Intent?) {
+        val link = when (intent?.action) {
+            Intent.ACTION_VIEW -> intent.dataString
+            Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)
+            else -> null
+        }
+        if (!link.isNullOrBlank()) incoming.value = link
     }
 
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {

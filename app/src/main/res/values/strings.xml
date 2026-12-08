@@ -268,4 +268,8 @@
     <string name="done">Done</string>
     <string name="captions_transcript">%1$s couldn\'t be loaded, so this is YouTube\'s transcript of the video, which may be in another language.</string>
     <string name="captions_transcript_chip">%1$s (transcript)</string>
+    <string name="link_not_youtube">That isn\'t a YouTube video, channel or playlist link.</string>
+    <string name="settings_links">Links</string>
+    <string name="settings_open_links">Open YouTube links in Siphon</string>
+    <string name="settings_open_links_summary">Turn on \"Open supported links\" and add the YouTube addresses</string>
 </resources>

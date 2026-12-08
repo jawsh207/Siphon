@@ -1,5 +1,9 @@
 package app.tube.siphon.ui.settings
 
+import androidx.compose.ui.platform.LocalContext
+import android.net.Uri
+import android.content.Intent
+import androidx.compose.material.icons.outlined.Link
 import app.tube.siphon.ui.video.categoryColor
 import app.tube.siphon.ui.video.categoryLabel
 import app.tube.siphon.extract.SegmentCategory
@@ -94,7 +98,8 @@ private enum class Dialog { Quality, Refresh, SponsorCategories, ClearHistory, C
 /**
  * The app's settings, opened from the gear in the search bar, as grouped lists like Gallery's:
  * Playback (default quality, captions, autoplay, picture-in-picture, dislikes), SponsorBlock (on or
- * off, what to skip, skip automatically or offer a button), Feed (Shorts, background
+ * off, what to skip, skip automatically or offer a button), Links (letting Siphon open YouTube
+ * links), Feed (Shorts, background
  * refresh), Subscriptions (import and export), History (keep it, clear it, clear searches) and
  * About (version, YouTube support version, source code, licences). Each change is saved at once.
  */
@@ -261,6 +266,24 @@ fun SettingsScreen(app: SiphonApplication, files: SubscriptionFiles, onBack: () 
             }
             item(key = "clear-searches") {
                 ListRow(Icons.Outlined.YoutubeSearchedFor, stringResource(R.string.clear_history), segmentShape(2, 3), row, onClick = { dialog = Dialog.ClearSearches })
+            }
+
+            // YouTube links open in YouTube's app until the user lets Siphon have them, in Android's
+            // "Open by default" page for the app.
+            item(key = "links") { SectionHeader(stringResource(R.string.settings_links)) }
+            item(key = "open-links") {
+                val context = LocalContext.current
+                ListRow(
+                    Icons.Outlined.Link, stringResource(R.string.settings_open_links), segmentShape(0, 1), row,
+                    summary = stringResource(R.string.settings_open_links_summary),
+                    onClick = {
+                        runCatching {
+                            context.startActivity(
+                                Intent(android.provider.Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS, Uri.parse("package:${context.packageName}")),
+                            )
+                        }
+                    },
+                )
             }
 
             item(key = "about") { SectionHeader(stringResource(R.string.settings_about)) }

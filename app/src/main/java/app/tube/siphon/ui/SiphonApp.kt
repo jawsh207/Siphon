@@ -1,5 +1,6 @@
 package app.tube.siphon.ui
 
+import app.tube.siphon.LocalIncomingLink
 import app.tube.siphon.ui.components.LocalScrollToTop
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.util.lerp
@@ -178,6 +179,16 @@ fun SiphonApp() {
         }
     }
     // Home's lists, kept while the app runs so switching tabs or screens doesn't reload them.
+    // Links from outside (tapped elsewhere, shared to Siphon, or a notification) open here.
+    val incoming = LocalIncomingLink.current
+    val pending by incoming.collectAsState()
+    val notALink = stringResource(R.string.link_not_youtube)
+    LaunchedEffect(pending) {
+        val text = pending ?: return@LaunchedEffect
+        incoming.value = null
+        val screen = screenForLink(text)
+        if (screen != null) open(screen) else messenger.show(notALink)
+    }
     val homeState = remember { HomeState(app, app.appScope) }
     // One connection to the playback service for the whole app, and the care it gets anywhere
     // (history, recovering stuck playback).
