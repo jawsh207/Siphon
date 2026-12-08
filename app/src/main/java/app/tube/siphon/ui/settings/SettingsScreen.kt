@@ -1,5 +1,11 @@
 package app.tube.siphon.ui.settings
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import app.tube.siphon.data.RestoreResult
+import app.tube.siphon.data.Backup
+import androidx.compose.material.icons.outlined.SettingsBackupRestore
+import androidx.compose.material.icons.outlined.Save
 import android.content.pm.PackageManager
 import android.Manifest
 import androidx.core.content.ContextCompat
@@ -99,13 +105,13 @@ private val REFRESH_HOURS = listOf(0, 1, 3, 6, 12)
 private const val SOURCE_URL = "https://github.com/jawsh207/Siphon"
 
 /** Which choice dialog is open, if any. */
-private enum class Dialog { Quality, Refresh, SponsorCategories, ClearHistory, ClearSearches, Licenses }
+private enum class Dialog { Quality, Refresh, SponsorCategories, ClearHistory, ClearSearches, Restore, Licenses }
 
 /**
  * The app's settings, opened from the gear in the search bar, as grouped lists like Gallery's:
  * Playback (default quality, captions, autoplay, picture-in-picture, dislikes), SponsorBlock (on or
  * off, what to skip, skip automatically or offer a button), Links (letting Siphon open YouTube
- * links), Feed (Shorts, upload notifications, background
+ * links), Backup (everything to one file and back), Feed (Shorts, upload notifications, background
  * refresh), Subscriptions (import and export), History (keep it, clear it, clear searches) and
  * About (version, YouTube support version, source code, licences). Each change is saved at once.
  */
@@ -127,6 +133,7 @@ fun SettingsScreen(app: SiphonApplication, files: SubscriptionFiles, onBack: () 
     var sponsorAuto by remember { mutableStateOf(player.sponsorAutoSkip) }
     var shorts by remember { mutableStateOf(feed.showShorts) }
     var notify by remember { mutableStateOf(feed.notifyUploads) }
+    val backups = rememberBackups()
     var refreshHours by remember { mutableStateOf(feed.refreshHours) }
     var keepHistory by remember { mutableStateOf(player.keepHistory) }
     val historyCleared = stringResource(R.string.settings_history_cleared)
@@ -278,6 +285,23 @@ fun SettingsScreen(app: SiphonApplication, files: SubscriptionFiles, onBack: () 
                 )
             }
 
+            // Everything in one file: the only copy there is besides Android's own backups.
+            item(key = "backup") { SectionHeader(stringResource(R.string.settings_backup)) }
+            item(key = "backup-write") {
+                ListRow(
+                    Icons.Outlined.Save, stringResource(R.string.settings_backup_write), segmentShape(0, 2), row,
+                    summary = stringResource(R.string.settings_backup_write_summary),
+                    onClick = { backups.write() },
+                )
+            }
+            item(key = "backup-restore") {
+                ListRow(
+                    Icons.Outlined.SettingsBackupRestore, stringResource(R.string.settings_backup_restore), segmentShape(1, 2), row,
+                    summary = stringResource(R.string.settings_backup_restore_summary),
+                    onClick = { dialog = Dialog.Restore },
+                )
+            }
+
             item(key = "history") { SectionHeader(stringResource(R.string.settings_history)) }
             item(key = "keep-history") {
                 ListRow(
@@ -375,6 +399,13 @@ fun SettingsScreen(app: SiphonApplication, files: SubscriptionFiles, onBack: () 
             onConfirm = { scope.launch { app.database.searches().clear(); messenger.show(searchesCleared) } },
             onDismiss = { dialog = null },
         )
+        Dialog.Restore -> AlertDialog(
+            onDismissRequest = { dialog = null },
+            title = { Text(stringResource(R.string.settings_backup_restore)) },
+            text = { Text(stringResource(R.string.restore_confirm)) },
+            confirmButton = { TextButton(onClick = { dialog = null; backups.restore() }) { Text(stringResource(R.string.restore_choose)) } },
+            dismissButton = { TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.cancel)) } },
+        )
         Dialog.Licenses -> AlertDialog(
             onDismissRequest = { dialog = null },
             title = { Text(stringResource(R.string.settings_licenses)) },
@@ -447,4 +478,51 @@ private fun Confirm(title: String, body: String, onConfirm: () -> Unit, onDismis
         confirmButton = { TextButton(onClick = { onConfirm(); onDismiss() }) { Text(stringResource(R.string.clear)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
+}
+
+/** Writing a backup to a file the user picks, and restoring one. */
+private class Backups(val write: () -> Unit, val restore: () -> Unit)
+
+/**
+ * The file pickers for backing up and restoring ([Backup]). Writing names the file after the
+ * day; restoring replaces everything and restarts the app, or says why it can't.
+ */
+@Composable
+private fun rememberBackups(): Backups {
+    val context = LocalContext.current
+    val app = context.applicationContext as SiphonApplication
+    val scope = rememberCoroutineScope()
+    val messenger = LocalMessenger.current
+    val saved = stringResource(R.string.backup_saved)
+    val failed = stringResource(R.string.backup_failed)
+    val notBackup = stringResource(R.string.restore_not_backup)
+    val tooNew = stringResource(R.string.restore_too_new)
+    val writer = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        uri ?: return@rememberLauncherForActivityResult
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching { context.contentResolver.openOutputStream(uri)?.use { Backup.write(context, app.database, it) } != null }.getOrDefault(false)
+            }
+            messenger.show(if (ok) saved else failed)
+        }
+    }
+    val reader = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri ?: return@rememberLauncherForActivityResult
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching { context.contentResolver.openInputStream(uri)?.use { Backup.restore(context, app.database, it) } }.getOrNull()
+            }
+            when (result) {
+                RestoreResult.TooNew -> messenger.show(tooNew)
+                RestoreResult.Done -> {}
+                else -> messenger.show(notBackup)
+            }
+        }
+    }
+    return remember {
+        Backups(
+            write = { writer.launch("siphon-backup-${java.time.LocalDate.now()}.zip") },
+            restore = { reader.launch(arrayOf("application/zip", "application/octet-stream")) },
+        )
+    }
 }
