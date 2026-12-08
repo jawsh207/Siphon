@@ -15,12 +15,21 @@ import java.util.concurrent.TimeUnit
  * Refreshes the feed in the background, so it's up to date when the app opens. Android runs it
  * about as often as chosen in Settings (every [DEFAULT_INTERVAL_HOURS] hours unless changed) when
  * the phone is online and its battery isn't low, and may delay it further to save power; that's
- * why the feed also refreshes when it's opened.
+ * why the feed also refreshes when it's opened. Afterwards, new uploads are announced in
+ * notifications ([UploadNotifications]) if they're on in Settings.
  */
 class FeedWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val app = applicationContext as SiphonApplication
+        val prefs = app.feedPrefs
+        val since = prefs.notifiedUntil
         val result = app.feedRefresher.refreshAll()
+        // New uploads since the last announcement, as notifications (if they're on).
+        if (prefs.notifyUploads) {
+            val now = System.currentTimeMillis()
+            UploadNotifications.post(applicationContext, uploadsToNotify(app.database.feed().foundSince(since), since, now, prefs.showShorts))
+            prefs.notifiedUntil = now
+        }
         // Offline despite the network condition (a captive portal, say): try again later.
         return if (result.offline && result.failed == result.checked) Result.retry() else Result.success()
     }

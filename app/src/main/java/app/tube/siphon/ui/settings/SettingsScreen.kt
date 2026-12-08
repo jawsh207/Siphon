@@ -1,5 +1,11 @@
 package app.tube.siphon.ui.settings
 
+import android.content.pm.PackageManager
+import android.Manifest
+import androidx.core.content.ContextCompat
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.ui.platform.LocalContext
 import android.net.Uri
 import android.content.Intent
@@ -99,7 +105,7 @@ private enum class Dialog { Quality, Refresh, SponsorCategories, ClearHistory, C
  * The app's settings, opened from the gear in the search bar, as grouped lists like Gallery's:
  * Playback (default quality, captions, autoplay, picture-in-picture, dislikes), SponsorBlock (on or
  * off, what to skip, skip automatically or offer a button), Links (letting Siphon open YouTube
- * links), Feed (Shorts, background
+ * links), Feed (Shorts, upload notifications, background
  * refresh), Subscriptions (import and export), History (keep it, clear it, clear searches) and
  * About (version, YouTube support version, source code, licences). Each change is saved at once.
  */
@@ -120,6 +126,7 @@ fun SettingsScreen(app: SiphonApplication, files: SubscriptionFiles, onBack: () 
     var sponsorCategories by remember { mutableStateOf(player.sponsorCategories) }
     var sponsorAuto by remember { mutableStateOf(player.sponsorAutoSkip) }
     var shorts by remember { mutableStateOf(feed.showShorts) }
+    var notify by remember { mutableStateOf(feed.notifyUploads) }
     var refreshHours by remember { mutableStateOf(feed.refreshHours) }
     var keepHistory by remember { mutableStateOf(player.keepHistory) }
     val historyCleared = stringResource(R.string.settings_history_cleared)
@@ -222,7 +229,7 @@ fun SettingsScreen(app: SiphonApplication, files: SubscriptionFiles, onBack: () 
             item(key = "feed") { SectionHeader(stringResource(R.string.tab_feed)) }
             item(key = "shorts") {
                 ListRow(
-                    Icons.Outlined.SmartDisplay, stringResource(R.string.settings_shorts), segmentShape(0, 2), row,
+                    Icons.Outlined.SmartDisplay, stringResource(R.string.settings_shorts), segmentShape(0, 3), row,
                     summary = stringResource(R.string.settings_shorts_summary),
                     onClick = { shorts = !shorts; feed.showShorts = shorts },
                     trailing = { Switch(checked = shorts, onCheckedChange = { shorts = it; feed.showShorts = it }) },
@@ -230,9 +237,28 @@ fun SettingsScreen(app: SiphonApplication, files: SubscriptionFiles, onBack: () 
             }
             item(key = "refresh") {
                 ListRow(
-                    Icons.Outlined.Refresh, stringResource(R.string.settings_refresh), segmentShape(1, 2), row,
+                    Icons.Outlined.Refresh, stringResource(R.string.settings_refresh), segmentShape(1, 3), row,
                     summary = refreshText(refreshHours),
                     onClick = { dialog = Dialog.Refresh },
+                )
+            }
+
+            item(key = "notify") {
+                // Turning them on asks for Android's notification permission if it isn't granted.
+                val context = LocalContext.current
+                val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (!granted) { notify = false; feed.notifyUploads = false } }
+                val turn: (Boolean) -> Unit = { on ->
+                    notify = on
+                    feed.notifyUploads = on
+                    if (on && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                        ask.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                }
+                ListRow(
+                    Icons.Outlined.Notifications, stringResource(R.string.settings_notify), segmentShape(2, 3), row,
+                    summary = stringResource(R.string.settings_notify_summary),
+                    onClick = { turn(!notify) },
+                    trailing = { Switch(checked = notify, onCheckedChange = turn) },
                 )
             }
 

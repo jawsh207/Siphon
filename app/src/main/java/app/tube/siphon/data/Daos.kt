@@ -71,6 +71,10 @@ interface FeedDao {
     suspend fun upsert(videos: List<FeedVideo>)
 
     /** Drops videos uploaded before [cutoff], so the feed doesn't grow forever. */
+    /** Videos first found after [since]: for announcing new uploads. */
+    @Query("SELECT * FROM feed WHERE firstSeenAt > :since")
+    suspend fun foundSince(since: Long): List<FeedVideo>
+
     @Query("DELETE FROM feed WHERE uploadedAt < :cutoff")
     suspend fun deleteOlderThan(cutoff: Long)
 }

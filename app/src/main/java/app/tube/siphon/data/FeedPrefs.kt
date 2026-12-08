@@ -40,6 +40,19 @@ class FeedPrefs(context: Context) {
             _showShorts.value = value
         }
 
+    /** Whether new uploads are announced in notifications after a background refresh. */
+    var notifyUploads: Boolean
+        get() = prefs.getBoolean("notifyUploads", true)
+        set(value) = prefs.edit().putBoolean("notifyUploads", value).apply()
+
+    /**
+     * When uploads were last announced (or, the first time, when the app first asked): videos
+     * found before then aren't announced.
+     */
+    var notifiedUntil: Long
+        get() = prefs.getLong("notifiedUntil", 0L).takeIf { it > 0 } ?: System.currentTimeMillis().also { notifiedUntil = it }
+        set(value) = prefs.edit().putLong("notifiedUntil", value).apply()
+
     /** How often the feed refreshes in the background, in hours; 0 turns it off. */
     var refreshHours: Int
         get() = prefs.getInt("refreshHours", FeedWorker.DEFAULT_INTERVAL_HOURS)

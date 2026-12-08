@@ -282,4 +282,9 @@
     <string name="queue_up">Move up</string>
     <string name="queue_down">Move down</string>
     <string name="queue_open">Show the queue</string>
+    <string name="notify_channel">New uploads</string>
+    <string name="notify_channel_description">New videos from channels you subscribe to</string>
+    <string name="notify_many">%1$d new videos</string>
+    <string name="settings_notify">Notify about new uploads</string>
+    <string name="settings_notify_summary">After the background refresh finds new videos</string>
 </resources>
