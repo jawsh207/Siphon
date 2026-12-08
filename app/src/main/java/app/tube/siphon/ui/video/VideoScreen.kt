@@ -202,6 +202,7 @@ fun VideoScreen(
         CaptionFetch.Empty -> stringResource(R.string.captions_empty)
         CaptionFetch.NeedsToken -> stringResource(R.string.captions_token)
         is CaptionFetch.Failed -> if (result.code == 0) stringResource(R.string.captions_offline) else stringResource(R.string.captions_failed, result.code)
+        is CaptionFetch.Loaded -> if (result.fromTranscript) stringResource(R.string.captions_transcript, captions.selected?.label.orEmpty()) else null
         else -> null
     }
     LaunchedEffect(captions.result) { captionProblem?.let { messenger.show(it) } }

@@ -48,7 +48,7 @@ class TranscriptSource(private val client: OkHttpClient) {
             client.newCall(request).execute().use { reply ->
                 if (!reply.isSuccessful) return@withContext CaptionFetch.Failed(reply.code)
                 val cues = parseTranscriptPanel(reply.body.string())
-                if (cues.isEmpty()) CaptionFetch.Empty else CaptionFetch.Loaded(cues)
+                if (cues.isEmpty()) CaptionFetch.Empty else CaptionFetch.Loaded(cues, fromTranscript = true)
             }
         } catch (_: IOException) {
             CaptionFetch.Failed(0)

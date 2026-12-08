@@ -1,5 +1,6 @@
 package app.tube.siphon.ui.video
 
+import app.tube.siphon.extract.CaptionFetch
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalContext
 import app.tube.siphon.ui.LocalScreenPull
@@ -470,7 +471,16 @@ private fun SettingsSheet(player: Player, state: PlaybackState, settings: Player
                         FilterChip(
                             selected = chosen,
                             onClick = { captions.choose(track) },
-                            label = { Text(if (chosen && captions.loading) "$name…" else name) },
+                            label = {
+                                val fromTranscript = chosen && (captions.result as? CaptionFetch.Loaded)?.fromTranscript == true
+                                Text(
+                                    when {
+                                        chosen && captions.loading -> "$name…"
+                                        fromTranscript -> stringResource(R.string.captions_transcript_chip, name)
+                                        else -> name
+                                    },
+                                )
+                            },
                         )
                     }
                 }

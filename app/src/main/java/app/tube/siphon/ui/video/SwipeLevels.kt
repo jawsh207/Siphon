@@ -121,17 +121,28 @@ class SwipeLevels(private val context: Context) {
         window.attributes = window.attributes.apply { screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE }
     }
 
-    /** This window's brightness if set here, otherwise roughly the phone's. */
+    /**
+     * This window's brightness if set here; otherwise the level last swiped to this run (so only
+     * the very first swipe has to guess); otherwise roughly the phone's. The phone's setting
+     * isn't on the same scale as a window's brightness on every phone, so that guess can be off.
+     */
     private fun currentBrightness(): Float {
         val own = activity?.window?.attributes?.screenBrightness ?: -1f
         if (own >= 0f) return own
+        lastBrightness?.let { return it }
         return runCatching { Settings.System.getInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS) / 255f }.getOrDefault(0.5f)
     }
 
     private fun setBrightness(value: Float) {
+        lastBrightness = value
         val window = activity?.window ?: return
         // Never fully black: 1% is the lowest.
         window.attributes = window.attributes.apply { screenBrightness = value.coerceAtLeast(0.01f) }
+    }
+
+    private companion object {
+        /** The brightness last swiped to while the app runs. */
+        var lastBrightness: Float? = null
     }
 }
 

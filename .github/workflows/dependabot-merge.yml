@@ -3,7 +3,7 @@ name: Merge library updates
 # Dependabot's minor and patch updates (see .github/dependabot.yml) merge themselves once "Build
 # APK" passes on them (for these that includes the shrunk build's emulator walk-through); major updates wait for a person. Runs after each build of a Dependabot
 # pull request: reads which versions it changes from the pull request's text ("from 1.2.3 to
-# 1.4.0" on Dependabot's own lines) and squashes it into main if none of them changes the first number.
+# 1.4.0" on Dependabot's own lines) and squashes it into main (as the owner's commit) if none of them changes the first number.
 # Only the pull request's text is read; its code isn't run here. Merged updates go out with the
 # next release.
 
@@ -23,6 +23,10 @@ jobs:
       && startsWith(github.event.workflow_run.head_branch, 'dependabot/')
     runs-on: ubuntu-24.04
     steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
       - env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -44,4 +48,17 @@ jobs:
           ')
           if [ "$MAJOR" = "none" ]; then echo "Couldn't tell which versions change; leaving it for a person."; exit 0; fi
           if [ -n "$MAJOR" ]; then echo "Major update ($MAJOR); leaving it for a person."; exit 0; fi
-          gh pr merge "$PR" --squash --delete-branch
+          # Squashed here rather than with GitHub's merge button, so the commit on main is the
+          # owner's like every other one; Dependabot then sees its update on main, closes the
+          # pull request and deletes its branch.
+          TITLE=$(gh pr view "$PR" --json title --jq .title)
+          git config user.name jawsh207
+          git config user.email 76641448+jawsh207@users.noreply.github.com
+          git fetch -q origin main
+          git checkout -q -B main origin/main
+          git fetch -q origin "$BRANCH"
+          git merge --squash -q FETCH_HEAD
+          git commit -q -m "$TITLE (#$PR)"
+          git push -q origin main
+          gh pr comment "$PR" --body "Merged into main as $(git rev-parse --short HEAD)."
+          gh pr close "$PR" --delete-branch

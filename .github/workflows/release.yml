@@ -102,9 +102,13 @@ jobs:
           fi
           LAST=$(git tag --list 'v*' --sort=-v:refname | head -1)
           RANGE=${LAST:+$LAST..}HEAD
-          # One line per change since the last release, skipping release bookkeeping.
-          git log --no-merges --format='%s' "$RANGE" \
-            | grep -v -E '^(Version [0-9]|Discard changes since|Move version tags)' \
+          # One line per change to the app itself since the last release: its code, its build and
+          # its libraries, not the workflows, scripts, docs or tests. Release bookkeeping is
+          # skipped, and a change that was reverted within the range is left out with its revert.
+          git log --no-merges --format='%s' "$RANGE" -- app/src/main app/build.gradle.kts gradle/libs.versions.toml extractor-hotfix.txt \
+            | grep -v -E '^(Version [0-9]|Discard changes since|Move version tags)' > "$RUNNER_TEMP/subjects.txt" || true
+          grep -E '^Revert "' "$RUNNER_TEMP/subjects.txt" | sed -E 's/^Revert "(.*)"$/\1/' > "$RUNNER_TEMP/reverted.txt" || true
+          grep -v -E '^Revert "' "$RUNNER_TEMP/subjects.txt" | grep -v -x -F -f "$RUNNER_TEMP/reverted.txt" \
             | sed 's/^/- /' > "$RUNNER_TEMP/changes.md" || true
           if [ ! -s "$RUNNER_TEMP/changes.md" ] && [ -z "$NOTES" ]; then
             echo "::error::Nothing has changed since ${LAST:-the start}."

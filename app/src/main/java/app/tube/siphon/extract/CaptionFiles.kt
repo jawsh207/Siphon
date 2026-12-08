@@ -30,8 +30,11 @@ data class CaptionCue(val startMs: Long, val endMs: Long, val text: String)
 
 /** What fetching a caption track came to. */
 sealed interface CaptionFetch {
-    /** The captions, in order. */
-    data class Loaded(val cues: List<CaptionCue>) : CaptionFetch
+    /**
+     * The captions, in order. [fromTranscript] when they came from YouTube's transcript instead
+     * of the track asked for, so they may be in another language.
+     */
+    data class Loaded(val cues: List<CaptionCue>, val fromTranscript: Boolean = false) : CaptionFetch
 
     /** YouTube answered, but with no captions in it. */
     data object Empty : CaptionFetch
