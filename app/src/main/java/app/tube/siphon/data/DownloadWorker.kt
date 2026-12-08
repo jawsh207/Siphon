@@ -1,0 +1,224 @@
+package app.tube.siphon.data
+
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.media.MediaCodec
+import android.media.MediaExtractor
+import android.media.MediaMuxer
+import android.net.Uri
+import androidx.core.app.NotificationCompat
+import androidx.work.CoroutineWorker
+import androidx.work.ForegroundInfo
+import androidx.work.WorkerParameters
+import app.tube.siphon.MainActivity
+import app.tube.siphon.R
+import app.tube.siphon.SiphonApplication
+import app.tube.siphon.extract.DownloadPlan
+import app.tube.siphon.extract.chooseDownload
+import java.io.File
+import java.io.IOException
+import java.io.RandomAccessFile
+import java.nio.ByteBuffer
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+
+/** How much is fetched per request: YouTube's servers send files in ranges, not whole. */
+private const val CHUNK = 4L * 1024 * 1024
+
+/**
+ * Downloads one video for watching offline (see [Downloads]), shown as a notification with its
+ * progress while it runs, so Android lets it finish with the app closed:
+ *
+ * 1. Gets the video's page afresh (stream addresses expire) and picks the files ([chooseDownload]).
+ * 2. Fetches each in 4 MB ranges, the way YouTube's servers want (StreamRequests turns each range
+ *    into the request they expect). An interrupted file carries on from where it stopped.
+ * 3. Puts separate picture and sound files together into one MP4 with Android's own MediaMuxer;
+ *    nothing is re-encoded, so it's quick and loses nothing.
+ * 4. Writes the file's description beside it and tells [Downloads].
+ *
+ * A failure is reported to [Downloads] (the page and list show it) and the partial files kept for
+ * the next try.
+ */
+class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    private val app = context.applicationContext as SiphonApplication
+    private val notifications = context.getSystemService(NotificationManager::class.java)
+
+    override suspend fun doWork(): Result {
+        val url = inputData.getString("url") ?: return Result.failure()
+        val videoId = inputData.getString("videoId") ?: return Result.failure()
+        val audioOnly = inputData.getBoolean("audioOnly", false)
+        val quality = inputData.getInt("quality", 720)
+        val downloads = app.downloads
+        return try {
+            app.source.forget(url)
+            val details = app.source.video(url)
+            val video = details.video
+            setForeground(foreground(video.title, -1f))
+            val plan = chooseDownload(details.streams, audioOnly, quality) ?: throw IOException("No downloadable streams")
+            val folder = downloads.folder
+            val out = File(folder, "$videoId.${if (plan is DownloadPlan.Audio) "m4a" else "mp4"}")
+            val client = app.httpClient
+            withContext(Dispatchers.IO) {
+                when (plan) {
+                    is DownloadPlan.Audio -> fetch(client, plan.audio.url, File(folder, "$videoId.audio.part"), 0f, 1f, video.title, videoId).renameTo(out)
+                    is DownloadPlan.Muxed -> fetch(client, plan.stream.url, File(folder, "$videoId.part"), 0f, 1f, video.title, videoId).renameTo(out)
+                    is DownloadPlan.Split -> {
+                        val picture = fetch(client, plan.video.url, File(folder, "$videoId.video.part"), 0f, 0.85f, video.title, videoId)
+                        val sound = fetch(client, plan.audio.url, File(folder, "$videoId.audio.part"), 0.85f, 0.15f, video.title, videoId)
+                        mux(picture, sound, out)
+                        picture.delete()
+                        sound.delete()
+                    }
+                }
+            }
+            downloads.saved(
+                DownloadedVideo(
+                    videoId = videoId, url = video.url, title = video.title, channelName = video.channelName,
+                    channelUrl = video.channelUrl, thumbnailUrl = video.thumbnailUrl, durationSeconds = video.durationSeconds,
+                    audioOnly = plan is DownloadPlan.Audio, quality = plan.quality, sizeBytes = out.length(),
+                    savedAt = System.currentTimeMillis(), path = out.absolutePath,
+                ),
+            )
+            done(video.title, videoId)
+            Result.success()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Any failure (YouTube refusing, no connection, a file that wouldn't combine): report it.
+            downloads.report(videoId, DownloadProgress(0f, failed = true))
+            Result.failure()
+        }
+    }
+
+    /**
+     * Fetches [url] into [part] in ranges, carrying on from what's already there; [from] and
+     * [share] place this file's progress within the whole download. Returns [part].
+     */
+    private suspend fun fetch(client: OkHttpClient, url: String, part: File, from: Float, share: Float, title: String, videoId: String): File {
+        val total = Uri.parse(url).getQueryParameter("clen")?.toLongOrNull()
+        RandomAccessFile(part, "rw").use { file ->
+            var position = file.length()
+            file.seek(position)
+            var lastShown = -1
+            while (total == null || position < total) {
+                currentCoroutineContext().ensureActive()
+                val start = position
+                val end = (position + CHUNK - 1).let { if (total != null) minOf(it, total - 1) else it }
+                val request = Request.Builder().url(url).header("Range", "bytes=$position-$end").build()
+                val got = client.newCall(request).execute().use { reply ->
+                    if (reply.code == 416) return@use 0L
+                    if (!reply.isSuccessful) throw IOException("HTTP ${reply.code}")
+                    var count = 0L
+                    reply.body.byteStream().use { input ->
+                        val buffer = ByteArray(64 * 1024)
+                        while (true) {
+                            val n = input.read(buffer)
+                            if (n < 0) break
+                            file.write(buffer, 0, n)
+                            count += n
+                        }
+                    }
+                    count
+                }
+                position += got
+                val fraction = if (total != null && total > 0) from + share * position / total else -1f
+                app.downloads.report(videoId, DownloadProgress(fraction))
+                val percent = (fraction * 100).toInt()
+                if (percent != lastShown) {
+                    lastShown = percent
+                    setForeground(foreground(title, fraction))
+                }
+                // Nothing more, or (without a known size) a short range: the end was reached.
+                if (got == 0L || (total == null && got < end - start + 1)) break
+            }
+        }
+        return part
+    }
+
+    /** Puts the picture in [video] and the sound in [audio] into one MP4 at [out], unchanged. */
+    private fun mux(video: File, audio: File, out: File) {
+        val temp = File(out.path + ".tmp")
+        val muxer = MediaMuxer(temp.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+        val sources = listOf(video, audio).map { file ->
+            MediaExtractor().apply { setDataSource(file.path) }
+        }
+        try {
+            val tracks = sources.map { extractor ->
+                val index = (0 until extractor.trackCount).first { i ->
+                    val mime = extractor.getTrackFormat(i).getString(android.media.MediaFormat.KEY_MIME).orEmpty()
+                    mime.startsWith("video/") || mime.startsWith("audio/")
+                }
+                extractor.selectTrack(index)
+                muxer.addTrack(extractor.getTrackFormat(index))
+            }
+            muxer.start()
+            val buffer = ByteBuffer.allocate(4 * 1024 * 1024)
+            val info = MediaCodec.BufferInfo()
+            sources.zip(tracks).forEach { (extractor, track) ->
+                while (true) {
+                    val size = extractor.readSampleData(buffer, 0)
+                    if (size < 0) break
+                    info.set(0, size, extractor.sampleTime, if (extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0)
+                    muxer.writeSampleData(track, buffer, info)
+                    extractor.advance()
+                }
+            }
+            muxer.stop()
+        } finally {
+            muxer.release()
+            sources.forEach { it.release() }
+        }
+        if (!temp.renameTo(out)) throw IOException("Couldn't save the file")
+    }
+
+    /** The notification shown while downloading, with progress ([fraction] -1 when unknown). */
+    private fun foreground(title: String, fraction: Float): ForegroundInfo {
+        channel()
+        val notification = NotificationCompat.Builder(applicationContext, CHANNEL)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(applicationContext.getString(R.string.download_running))
+            .setContentText(title)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setProgress(100, (fraction * 100).toInt().coerceIn(0, 100), fraction < 0)
+            .build()
+        return ForegroundInfo(NOTIFICATION, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+    }
+
+    /** Says the video at [videoId] is saved; tapping opens the app. */
+    private fun done(title: String, videoId: String) {
+        channel()
+        val open = PendingIntent.getActivity(
+            applicationContext, videoId.hashCode(),
+            Intent(applicationContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_IMMUTABLE,
+        )
+        val notification = NotificationCompat.Builder(applicationContext, CHANNEL)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(applicationContext.getString(R.string.download_done))
+            .setContentText(title)
+            .setAutoCancel(true)
+            .setContentIntent(open)
+            .build()
+        runCatching { notifications.notify(videoId.hashCode(), notification) }
+    }
+
+    private fun channel() {
+        notifications.createNotificationChannel(
+            NotificationChannel(CHANNEL, applicationContext.getString(R.string.download_channel), NotificationManager.IMPORTANCE_LOW),
+        )
+    }
+
+    private companion object {
+        const val CHANNEL = "downloads"
+        const val NOTIFICATION = 7001
+    }
+}

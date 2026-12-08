@@ -1,5 +1,9 @@
 package app.tube.siphon.ui
 
+import kotlinx.coroutines.launch
+import app.tube.siphon.player.mediaItemForDownload
+import app.tube.siphon.data.resumePositionMs
+import app.tube.siphon.data.DownloadedVideo
 import app.tube.siphon.data.watchedFraction
 import app.tube.siphon.ui.components.LocalWatched
 import app.tube.siphon.LocalIncomingLink
@@ -222,6 +226,16 @@ fun SiphonApp() {
                 onOpenChannel = { open(Screen.Channel(it)) },
                 onOpenVideo = { open(Screen.Video(it.url)) },
                 onOpenMyPlaylist = { open(Screen.MyPlaylist(it)) },
+                onPlayDownload = { video ->
+                    // Played from the phone, from where it was left; the page opens over it.
+                    scope.launch {
+                        val start = resumePositionMs(app.database.history().get(video.videoId))
+                        player?.setMediaItem(mediaItemForDownload(video), start)
+                        player?.prepare()
+                        player?.play()
+                        open(Screen.Video(video.url))
+                    }
+                },
             )
             Screen.Search -> SearchScreen(
                 source = app.source,
@@ -376,6 +390,7 @@ private fun Home(
     onOpenChannel: (String) -> Unit,
     onOpenVideo: (FeedVideo) -> Unit,
     onOpenMyPlaylist: (Long) -> Unit,
+    onPlayDownload: (DownloadedVideo) -> Unit,
 ) {
     var tab by rememberSaveable { mutableStateOf(Tab.Home) }
     val subscriptions = app.subscriptions
@@ -475,6 +490,8 @@ private fun Home(
                     playlists = app.playlists,
                     onOpen = { onOpenItemUrl(it, onOpenItem) },
                     onOpenPlaylist = onOpenMyPlaylist,
+                    downloads = app.downloads,
+                    onPlayDownload = onPlayDownload,
                     modifier = Modifier.padding(padding),
                 )
             }

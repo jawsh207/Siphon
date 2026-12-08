@@ -1,5 +1,8 @@
 package app.tube.siphon.ui.history
 
+import app.tube.siphon.data.DownloadedVideo
+import app.tube.siphon.data.Downloads
+import androidx.compose.runtime.mutableIntStateOf
 import app.tube.siphon.ui.components.rememberTopListState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -57,7 +60,8 @@ import java.time.ZoneId
 import kotlinx.coroutines.launch
 
 /**
- * The History tab, with chips to switch between **Watched** and **Playlists**.
+ * The History tab, with chips to switch between **Watched**, **Playlists** and **Downloads**
+ * ([DownloadsList]).
  *
  * Watched: every video watched, most recent first, under Today, Yesterday, This week, This
  * month and Older (by when it was last watched). Each shows how far it got; tapping one opens it
@@ -73,15 +77,23 @@ fun HistoryTab(
     playlists: Playlists,
     onOpen: (String) -> Unit,
     onOpenPlaylist: (Long) -> Unit,
+    downloads: Downloads,
+    onPlayDownload: (DownloadedVideo) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var showPlaylists by rememberSaveable { mutableStateOf(false) }
+    // 0 Watched, 1 Playlists, 2 Downloads.
+    var view by rememberSaveable { mutableIntStateOf(0) }
     Column(modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = !showPlaylists, onClick = { showPlaylists = false }, label = { Text(stringResource(R.string.history_watched)) })
-            FilterChip(selected = showPlaylists, onClick = { showPlaylists = true }, label = { Text(stringResource(R.string.history_playlists)) })
+            FilterChip(selected = view == 0, onClick = { view = 0 }, label = { Text(stringResource(R.string.history_watched)) })
+            FilterChip(selected = view == 1, onClick = { view = 1 }, label = { Text(stringResource(R.string.history_playlists)) })
+            FilterChip(selected = view == 2, onClick = { view = 2 }, label = { Text(stringResource(R.string.history_downloads)) })
         }
-        if (showPlaylists) PlaylistList(playlists, onOpenPlaylist) else Watched(history, keepingHistory, onOpen)
+        when (view) {
+            1 -> PlaylistList(playlists, onOpenPlaylist)
+            2 -> DownloadsList(downloads, onPlayDownload)
+            else -> Watched(history, keepingHistory, onOpen)
+        }
     }
 }
 

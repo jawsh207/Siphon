@@ -1,5 +1,6 @@
 package app.tube.siphon.player
 
+import androidx.media3.datasource.DefaultDataSource
 import android.app.PendingIntent
 import android.content.Intent
 import androidx.media3.common.AudioAttributes
@@ -31,7 +32,7 @@ class PlaybackService : MediaSessionService() {
         super.onCreate()
         val app = application as SiphonApplication
         val player = ExoPlayer.Builder(this)
-            .setMediaSourceFactory(StreamSourceFactory(OkHttpDataSource.Factory(app.httpClient)))
+            .setMediaSourceFactory(StreamSourceFactory(DefaultDataSource.Factory(this, OkHttpDataSource.Factory(app.httpClient))))
             .setAudioAttributes(
                 AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),
                 /* handleAudioFocus = */ true,

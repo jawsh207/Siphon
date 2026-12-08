@@ -1,0 +1,149 @@
+package app.tube.siphon.data
+
+import android.content.Context
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.workDataOf
+import java.io.File
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.longOrNull
+import kotlinx.serialization.json.put
+
+/** A downloaded video (or its sound): what it is, and the file. */
+data class DownloadedVideo(
+    val videoId: String,
+    val url: String,
+    val title: String,
+    val channelName: String,
+    val channelUrl: String?,
+    val thumbnailUrl: String?,
+    val durationSeconds: Long,
+    val audioOnly: Boolean,
+    val quality: Int,
+    val sizeBytes: Long,
+    val savedAt: Long,
+    val path: String,
+)
+
+/** A download under way: how far it's got (0 to 1, or -1 before the size is known), or that it failed. */
+data class DownloadProgress(val fraction: Float, val failed: Boolean = false)
+
+/** [video] as the JSON kept next to its file. */
+fun encodeDownload(video: DownloadedVideo): String = buildJsonObject {
+    put("videoId", video.videoId)
+    put("url", video.url)
+    put("title", video.title)
+    put("channelName", video.channelName)
+    put("channelUrl", video.channelUrl)
+    put("thumbnailUrl", video.thumbnailUrl)
+    put("durationSeconds", video.durationSeconds)
+    put("audioOnly", video.audioOnly)
+    put("quality", video.quality)
+    put("sizeBytes", video.sizeBytes)
+    put("savedAt", video.savedAt)
+    put("path", video.path)
+}.toString()
+
+/** A download's JSON, or null if it isn't one. */
+fun decodeDownload(text: String): DownloadedVideo? = runCatching {
+    val json = Json.parseToJsonElement(text).jsonObject
+    fun s(key: String) = (json[key] as? JsonPrimitive)?.contentOrNull
+    DownloadedVideo(
+        videoId = s("videoId")!!,
+        url = s("url")!!,
+        title = s("title").orEmpty(),
+        channelName = s("channelName").orEmpty(),
+        channelUrl = s("channelUrl"),
+        thumbnailUrl = s("thumbnailUrl"),
+        durationSeconds = (json["durationSeconds"] as? JsonPrimitive)?.longOrNull ?: -1,
+        audioOnly = (json["audioOnly"] as? JsonPrimitive)?.booleanOrNull ?: false,
+        quality = (json["quality"] as? JsonPrimitive)?.intOrNull ?: 0,
+        sizeBytes = (json["sizeBytes"] as? JsonPrimitive)?.longOrNull ?: 0,
+        savedAt = (json["savedAt"] as? JsonPrimitive)?.longOrNull ?: 0,
+        path = s("path")!!,
+    )
+}.getOrNull()
+
+/**
+ * Videos saved for watching offline. Each is a file in the app's own folder on the phone's storage
+ * (removed with the app) with a small JSON file beside it saying what it is, so there's no
+ * database table to keep in step. Downloading itself is done by [DownloadWorker], one video at a
+ * time, which reports its progress here ([active]); finished ones are in [saved].
+ */
+class Downloads(private val context: Context) {
+    /** Where downloads are kept. */
+    val folder: File = File(context.getExternalFilesDir(null) ?: context.filesDir, "downloads").apply { mkdirs() }
+
+    private val _saved = MutableStateFlow(scan())
+    private val _active = MutableStateFlow<Map<String, DownloadProgress>>(emptyMap())
+
+    /** Finished downloads, newest first. */
+    val saved: StateFlow<List<DownloadedVideo>> = _saved.asStateFlow()
+
+    /** Downloads under way (or failed), by video id. */
+    val active: StateFlow<Map<String, DownloadProgress>> = _active.asStateFlow()
+
+    /** The finished download of [videoId], if any. */
+    fun find(videoId: String): DownloadedVideo? = _saved.value.firstOrNull { it.videoId == videoId }
+
+    /**
+     * Queues the video at [url] to download: its sound alone ([audioOnly]) or its picture at
+     * [quality] or below with sound. Downloads run one after another, with a notification.
+     */
+    fun start(url: String, videoId: String, audioOnly: Boolean, quality: Int) {
+        report(videoId, DownloadProgress(-1f))
+        val request = OneTimeWorkRequestBuilder<DownloadWorker>()
+            .setInputData(workDataOf("url" to url, "videoId" to videoId, "audioOnly" to audioOnly, "quality" to quality))
+            .addTag("download")
+            .build()
+        WorkManager.getInstance(context).beginUniqueWork("downloads", ExistingWorkPolicy.APPEND_OR_REPLACE, request).enqueue()
+    }
+
+    /** Deletes [video]'s file. */
+    fun delete(video: DownloadedVideo) {
+        File(video.path).delete()
+        sidecar(video.videoId).delete()
+        rescan()
+    }
+
+    /** Forgets a failed download, so it can be tried again. */
+    fun dismiss(videoId: String) {
+        _active.value = _active.value - videoId
+    }
+
+    /** Called by [DownloadWorker] as a download moves on; null when it's finished. */
+    internal fun report(videoId: String, progress: DownloadProgress?) {
+        _active.value = if (progress == null) _active.value - videoId else _active.value + (videoId to progress)
+    }
+
+    /** Called by [DownloadWorker] when [video] is saved. */
+    internal fun saved(video: DownloadedVideo) {
+        sidecar(video.videoId).writeText(encodeDownload(video))
+        report(video.videoId, null)
+        rescan()
+    }
+
+    /** The JSON file describing [videoId]'s download. */
+    private fun sidecar(videoId: String) = File(folder, "$videoId.json")
+
+    private fun rescan() {
+        _saved.value = scan()
+    }
+
+    /** Reads every download's JSON (skipping any whose file has gone). */
+    private fun scan(): List<DownloadedVideo> =
+        folder.listFiles { f -> f.name.endsWith(".json") }.orEmpty()
+            .mapNotNull { runCatching { decodeDownload(it.readText()) }.getOrNull() }
+            .filter { File(it.path).exists() }
+            .sortedByDescending { it.savedAt }
+}

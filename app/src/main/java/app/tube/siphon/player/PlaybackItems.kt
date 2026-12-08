@@ -24,7 +24,7 @@ private const val DURATION = "siphon.duration"
 private const val AUDIO_TRACK = "siphon.audioTrack"
 
 /** The kinds of [PlaybackPlan], as stored in a MediaItem. */
-internal enum class StreamKind { Split, Muxed, Hls, AudioOnly }
+internal enum class StreamKind { Split, Muxed, Hls, AudioOnly, Local, LocalAudio }
 
 /**
  * A MediaItem for [details] played by [plan] (with the audio track [audioTrack] if one was
@@ -74,6 +74,33 @@ fun mediaItemFor(details: VideoDetails, plan: PlaybackPlan, audioTrack: String? 
 }
 
 /**
+ * A MediaItem for a downloaded video (or its sound), played from its file on the phone; otherwise
+ * like [mediaItemFor]'s, so history, the mini player and the notification treat it the same.
+ */
+fun mediaItemForDownload(video: app.tube.siphon.data.DownloadedVideo): MediaItem {
+    val extras = Bundle()
+    extras.putString(VIDEO_ID, video.videoId)
+    extras.putString(CHANNEL_URL, video.channelUrl)
+    extras.putLong(DURATION, video.durationSeconds)
+    extras.putString(KIND, if (video.audioOnly) StreamKind.LocalAudio.name else StreamKind.Local.name)
+    extras.putString(FIRST, Uri.fromFile(java.io.File(video.path)).toString())
+    return MediaItem.Builder()
+        .setMediaId(video.url)
+        .setMediaMetadata(
+            MediaMetadata.Builder()
+                .setTitle(video.title)
+                .setArtist(video.channelName)
+                .setArtworkUri(video.thumbnailUrl?.let(Uri::parse))
+                .build(),
+        )
+        .setRequestMetadata(MediaItem.RequestMetadata.Builder().setMediaUri(Uri.parse(video.url)).setExtras(extras).build())
+        .build()
+}
+
+/** Whether this item plays a download from the phone (see [mediaItemForDownload]). */
+fun MediaItem.isDownload(): Boolean = requestMetadata.extras?.getString(KIND).let { it == StreamKind.Local.name || it == StreamKind.LocalAudio.name }
+
+/**
  * The streams a MediaItem made by [mediaItemFor] asks for: its kind, one or two addresses, the
  * DASH manifest for each when there is one.
  */
@@ -118,7 +145,7 @@ fun MediaItem.nowPlaying(): NowPlaying? {
         channelUrl = extras.getString(CHANNEL_URL),
         thumbnailUrl = mediaMetadata.artworkUri?.toString(),
         durationSeconds = extras.getLong(DURATION, -1),
-        audioOnly = extras.getString(KIND) == StreamKind.AudioOnly.name,
+        audioOnly = extras.getString(KIND) == StreamKind.AudioOnly.name || extras.getString(KIND) == StreamKind.LocalAudio.name,
         audioTrack = extras.getString(AUDIO_TRACK),
     )
 }

@@ -63,6 +63,8 @@ class StreamSourceFactory(private val dataSourceFactory: DataSource.Factory) : M
             StreamKind.AudioOnly -> listOf(file(request.first, request.firstManifest))
             StreamKind.Muxed -> listOf(progressive.createMediaSource(part(request.first)))
             StreamKind.Hls -> listOf(hls.createMediaSource(part(request.first).buildUpon().setMimeType(MimeTypes.APPLICATION_M3U8).build()))
+            // A download: one file on the phone (the data source reads files as well as the web).
+            StreamKind.Local, StreamKind.LocalAudio -> listOf(progressive.createMediaSource(part(request.first)))
         }
         // Offsets adjusted, since the files' timestamps needn't start at the same point.
         return if (main.size == 1) main.single() else MergingMediaSource(/* adjustPeriodTimeOffsets = */ true, *main.toTypedArray())

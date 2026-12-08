@@ -89,6 +89,9 @@ class SiphonApplication : Application() {
     /** Caption files, fetched one track at a time when the user turns captions on. */
     val captionSource: app.tube.siphon.extract.CaptionSource by lazy { app.tube.siphon.extract.CaptionSource(this, httpClient) }
 
+    /** Videos saved for watching offline. */
+    val downloads: app.tube.siphon.data.Downloads by lazy { app.tube.siphon.data.Downloads(this) }
+
     /** Where to skip in videos, from SponsorBlock. */
     val sponsors: SponsorSource by lazy { SponsorSource(httpClient) }
 

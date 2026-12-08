@@ -98,6 +98,8 @@ fun PlaybackCare(player: Player?, app: SiphonApplication, onSkipped: (SkipSegmen
     }
 
     fun reload() {
+        // A download plays from the phone; there's nothing to fetch again.
+        if (player.currentMediaItem?.isDownload() == true) return
         val now = player.currentMediaItem?.nowPlaying() ?: return
         val time = System.currentTimeMillis()
         if (time - (lastReload[now.url] ?: 0) < RELOAD_GAP_MS) return

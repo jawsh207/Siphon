@@ -241,6 +241,18 @@ fun VideoScreen(
     // player are ready.
     fun play(details: VideoDetails, startAtMs: Long?) {
         val p = player ?: return
+        // A downloaded video plays from the phone (unless sound alone was saved and the picture is wanted).
+        val saved = app.downloads.find(details.video.id)?.takeIf { !it.audioOnly || audioOnly }
+        if (saved != null) {
+            playError = null
+            scope.launch {
+                val start = startAtMs ?: resumePositionMs(app.database.history().get(details.video.id))
+                p.setMediaItem(app.tube.siphon.player.mediaItemForDownload(saved), start)
+                p.prepare()
+                p.play()
+            }
+            return
+        }
         val plan = choosePlayback(details.streams, details.video.isLive, maxHeight, audioOnly, audioTrack)
         if (plan == null) {
             playError = context.getString(R.string.play_no_streams)
@@ -593,6 +605,7 @@ private fun Details(
                     label = { Text(stringResource(R.string.save)) },
                     leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, null, Modifier.size(18.dp)) },
                 )
+                DownloadChip(details, (LocalContext.current.applicationContext as SiphonApplication).downloads)
                 AssistChip(
                     onClick = onBackground,
                     label = { Text(stringResource(R.string.play_in_background)) },

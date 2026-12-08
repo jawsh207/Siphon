@@ -298,4 +298,21 @@
     <string name="backup_failed">Couldn\'t save the backup</string>
     <string name="restore_not_backup">That isn\'t a Siphon backup</string>
     <string name="restore_too_new">That backup is from a newer Siphon; update Siphon first</string>
+    <string name="download">Download</string>
+    <string name="download_start">Download</string>
+    <string name="download_retry">Try again</string>
+    <string name="download_saved">Downloaded</string>
+    <string name="download_failed">Download failed</string>
+    <string name="download_starting">Downloading…</string>
+    <string name="download_percent">Downloading %1$d%%</string>
+    <string name="download_running">Downloading</string>
+    <string name="download_running_body">Downloading now; it carries on with Siphon closed.</string>
+    <string name="download_done">Downloaded</string>
+    <string name="download_channel">Downloads</string>
+    <string name="download_saved_body">Saved on this phone (%1$s, %2$d MB). Play it from History → Downloads, even offline.</string>
+    <string name="download_delete">Delete download</string>
+    <string name="download_where">Kept in Siphon\'s own folder on this phone, and removed if Siphon is uninstalled.</string>
+    <string name="history_downloads">Downloads</string>
+    <string name="downloads_empty_title">No downloads</string>
+    <string name="downloads_empty_body">Download a video from its page to watch it offline.</string>
 </resources>
