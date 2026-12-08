@@ -260,7 +260,8 @@ fun VideoPlayer(
         captions?.let {
             CaptionOverlay(player, it.cues, raised = !inPip && (visible || !state.playWhenReady), compact = inPip, modifier = Modifier.align(Alignment.BottomCenter))
         }
-        SwipeLevelBadge(levels, Modifier.align(Alignment.Center))
+        // At the top middle, clear of play/pause and the seek bar when the controls show.
+        SwipeLevelBadge(levels, Modifier.align(Alignment.TopCenter).padding(top = 16.dp))
         if (inPip) return@Box
         AnimatedVisibility(visible || !state.playWhenReady, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f))) {

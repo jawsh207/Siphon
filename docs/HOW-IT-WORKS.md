@@ -217,7 +217,7 @@ another video, or from Shorts, sits over the screen those came from, so closing 
 always lands on Home, a channel, a playlist or search, never on another video. In full screen,
 swiping down in the middle of the video leaves full screen, while swiping up or down on its left
 third changes the brightness (Siphon's window only; it goes back to the phone's own setting when
-full screen ends) and on its right third the volume, with a small level badge in the middle
+full screen ends) and on its right third the volume, with a small level badge at the top middle
 (`ui/video/SwipeLevels.kt`). They hold: the arrow that shrinks the video to the mini
 player, back 10 / play-pause / ahead 10 (a spinner while waiting for data), the time, a seek bar,
 **CC** (when the video has captions), **settings** and full screen. Settings opens a sheet with

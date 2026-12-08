@@ -146,7 +146,7 @@ class SwipeLevels(private val context: Context) {
     }
 }
 
-/** A small badge in the middle of the video while brightness or volume is being swiped. */
+/** A small badge (placed at the top middle of the video) while brightness or volume is being swiped. */
 @Composable
 fun SwipeLevelBadge(levels: SwipeLevels, modifier: Modifier = Modifier) {
     val zone = levels.showing
