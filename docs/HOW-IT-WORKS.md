@@ -32,7 +32,7 @@ its scroll position and typed text.
 | Shorts tab | Shorts from subscribed channels as a grid (shown when Shorts aren't in the feed) | `ui/shorts/ShortsTab.kt` |
 | Shorts viewer | Full-screen Shorts, swiping up and down | `ui/shorts/ShortsViewer.kt` |
 | Subs tab | Subscribed channels as a list or grid | `ui/subscriptions/SubscriptionsTab.kt` |
-| History tab | Watched videos by day, with how far each got; your playlists under Playlists | `ui/history/HistoryTab.kt` |
+| History tab | Watched videos by day, with how far each got; your playlists under Playlists; downloads under Downloads | `ui/history/HistoryTab.kt`, `ui/history/DownloadsList.kt` |
 | Search | Typing with suggestions, then results with filters | `ui/search/SearchScreen.kt`, `ui/search/SearchState.kt` |
 | Channel | A channel's header, Subscribe button and tabs | `ui/channel/ChannelScreen.kt`, `ui/channel/ChannelState.kt` |
 | Video | The player, pinned at the top, with details, comments and Up next under it | `ui/video/VideoScreen.kt`, `ui/video/VideoState.kt`, `ui/video/Comments.kt`, `ui/video/PlayerControls.kt` |
@@ -345,6 +345,44 @@ The feed uses each channel's **RSS feed**, a simple list of its latest 15 or so 
 YouTube has offered for years. It's fast and rarely affected by YouTube's changes, but doesn't
 include video lengths.
 
+## Opening links, notifications, downloads and backups
+
+**Links from outside** (`MainActivity.kt`, `ui/Links.kt`): the app tells Android it can open
+youtube.com (with www., m. and music.) and youtu.be links, and accepts text shared to it. Android
+16 sends such links to YouTube's own app unless "Open supported links" is turned on for Siphon in
+its app info (Settings → Links opens that page). Whatever arrives, the first link in it opens the
+video, playlist or channel; anything else gets a message.
+
+**Upload notifications** (`data/UploadNotifications.kt`): after the background refresh, videos
+it found since the last announcement, uploaded within two days (so a channel just subscribed to
+doesn't announce its older videos), not live, and Shorts only if they're in the feed, are
+announced: one notification each, or a single summary for more than four. Tapping one opens the
+video. They're on unless turned off in Settings → Feed, and need Android's notification
+permission.
+
+**Downloads** (`data/Downloads.kt`, `data/DownloadWorker.kt`, `extract/DownloadChoice.kt`): the
+video page's Download chip saves the video at a chosen quality (up to 1080p) or its sound alone.
+A background job, shown as a notification with progress, gets the page afresh, picks MP4-family
+files (H.264 pictures first, then AV1; AAC sound in the video's own language), fetches them in 4
+MB ranges as YouTube's servers want, and puts picture and sound together into one MP4 with
+Android's MediaMuxer, without re-encoding. Each download is a file in Siphon's own folder on the
+phone with a small JSON description beside it (no database table). History → Downloads lists
+them and plays them from the phone; a downloaded video opened anywhere plays from the phone too.
+Uninstalling Siphon removes them.
+
+**Backup** (`data/Backup.kt`): Settings → Backup writes one zip holding the whole database
+(subscriptions, feed, history, playlists, searches), the settings and a small description of
+which Siphon made it. Restoring replaces everything with the backup's and restarts the app; a
+backup from an older Siphon is upgraded as its database opens, and one from a newer Siphon is
+refused.
+
+**Smaller things**: thumbnails everywhere show a red bar for how much of a video was watched
+(`ui/components/ItemRows.kt`, from the history). The player's settings sheet has a sleep timer
+that pauses after 15 to 60 minutes or stops at the end of the video instead of going on
+(`player/SleepTimer.kt`, checked by `player/PlaybackCare.kt`). Playing a playlist through builds
+a queue; tapping the banner on the video page opens it (`ui/video/QueueSheet.kt`) to play any
+video, move videos up or down, or remove them.
+
 ## What's kept on the phone
 
 The database file is `siphon.db` (`data/SiphonDatabase.kt`, tables in `data/Entities.kt`,
@@ -402,9 +440,10 @@ All in `.github/workflows/` and `.github/dependabot.yml`:
 | --- | --- |
 | Internet | Reaching YouTube (and Return YouTube Dislike and SponsorBlock) |
 | Foreground service (media playback) | Playing on with the screen off or the app in the background |
-| Notifications | The playback controls in the notification; asked for the first time a video plays |
+| Foreground service (data sync) | Letting a download finish with the app closed, with its progress notification |
+| Notifications | The playback controls in the notification, download progress and new-upload notifications; asked for the first time a video plays (or when upload notifications are turned on) |
 | Wake lock | Keeping the connection awake while a video streams with the screen off |
 
-Importing and exporting need no permission: Android's file picker gives access to just the
+Importing, exporting, backing up and restoring need no permission: Android's file picker gives access to just the
 chosen file. The background feed refresh needs none either; WorkManager runs it within Android's
 usual limits.

@@ -7,7 +7,8 @@ same bottom bar.
 No account and no Google services. Siphon reads YouTube the way a browser does, through
 [NewPipe Extractor](https://github.com/TeamNewPipe/NewPipeExtractor), and keeps subscriptions,
 history and playlists in a database on the phone. There's no sync between devices; the database
-is included in Android's backups.
+is included in Android's backups, and Settings → Backup saves everything to one file and
+restores it.
 
 ## Status
 
@@ -26,11 +27,20 @@ Early. Done so far:
   Settings), both in NewPipe's file format, so subscriptions move between the two apps either way.
 - **Playlists:** YouTube playlists with Play all and Shuffle; your own playlists (Save on a
   video's page, listed under History → Playlists) to play, reorder, rename and delete.
-- **Settings:** default quality, captions, picture-in-picture, dislikes, SponsorBlock, Shorts, background
-  refresh interval, import/export, watch and search history, about.
+- **Settings:** default quality, captions, picture-in-picture, dislikes, SponsorBlock, opening
+  YouTube links, Shorts, upload notifications, background refresh interval, import/export,
+  backup and restore, watch and search history, about.
+- **Opening links:** YouTube links tapped in other apps (once "Open supported links" is on for
+  Siphon; Settings → Links opens that page) and anything shared to Siphon open the video,
+  playlist or channel.
+- **Downloads:** save a video (up to 1080p) or its sound from its page; it downloads in the
+  background with a progress notification and plays from the phone, offline too. Listed under
+  History → Downloads. Kept in Siphon's own folder, so uninstalling removes them.
+- **Upload notifications:** after the background refresh, new videos from your subscriptions
+  get a notification each (or one summary for more than four).
 - **Feed:** uploads from every subscribed channel in the last 90 days, newest first, grouped
   into Today, Yesterday, This week, This month and Older, with New on videos found since you
-  last looked, and video lengths. Pull down to refresh; it also refreshes when opened (if it's been half an hour)
+  last looked, video lengths, and red bars on videos you've started (as on every thumbnail). Pull down to refresh; it also refreshes when opened (if it's been half an hour)
   and in the background about every 3 hours. Shows each video's views.
 - **Video page:** the video stays pinned at the top while the title, views, likes and dislikes
   (dislikes estimated by Return YouTube Dislike), date, channel with Subscribe, description,
@@ -45,12 +55,15 @@ Early. Done so far:
   the description, and tapping the chapter name lists them all. YouTube's chapters are used
   when it gives them, otherwise a timestamp list in the description (from 0:00, three or more).
 - **Player:** the app's own controls (double-tap to skip 10 seconds) with a settings sheet for
-  quality (and audio only), speed and audio track; autoplay of Up next; resume where you left off; a mini player
+  quality (and audio only), speed, audio track and a sleep timer (15 to 60 minutes, or the end
+  of the video); autoplay of Up next; resume where you left off; a mini player
   that keeps the video going while you browse; captions (CC); background play with notification and
   lock-screen controls; picture-in-picture when leaving the app; full screen sideways. Swipe down
   on the video to drag the page away and reveal the screen underneath (or leave full screen). In
   full screen, swipe up or down on the left side for brightness and on the right for volume. Captions are fetched only
-  when turned on, and if YouTube won't give them a message says why.
+  when turned on; if YouTube won't give the track chosen, its transcript is shown instead (and
+  a message says so), and otherwise a message says why. Playing a playlist builds a queue:
+  tap the playlist banner on the video's page to see it, play any video, reorder or remove.
 - The database: subscriptions, feed, watch history with resume positions, playlists and past
   searches. Home's lists are also kept between launches, so Home opens showing what it showed
   last time and downloads less, and while the app runs, video pages, comments, channels,
@@ -61,7 +74,7 @@ Early. Done so far:
   the mini player springs in and out, and buttons change shape when pressed.
 - Builds, releases and keeping up with YouTube's changes, all in GitHub Actions (below).
 
-Next: notifications for new uploads.
+Next: whatever comes up.
 
 ## Building
 
@@ -104,9 +117,10 @@ check everything except playback; to check playback as well, run them on a compu
 ## Permissions
 
 - **Internet:** to reach YouTube, Return YouTube Dislike for dislike counts, and SponsorBlock for parts to skip.
-- **Notifications:** for the playback controls; asked the first time a video plays.
+- **Notifications:** for the playback controls, download progress and new uploads; asked the
+  first time a video plays.
 - **Foreground service and wake lock:** to keep playing with the screen off or the app in the
-  background.
+  background, and to let a download finish with the app closed.
 
 ## License
 
