@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A drop (what a siphon draws off) with a play triangle cut out, inside the 66dp safe zone. -->
+<!-- A drop (what a siphon draws off) with a play triangle cut out, inside the 66dp safe zone.
+     The triangle is drawn the opposite way round to the drop, which is what makes it a hole.
+     Don't use fillType="evenOdd" instead: Zapstore ignores it and fills the hole in. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
@@ -7,6 +9,5 @@
     android:viewportHeight="108">
     <path
         android:fillColor="#FFFFFF"
-        android:fillType="evenOdd"
-        android:pathData="M54,25 C54,25 34,46 34,60 A20,20 0 0 0 74,60 C74,46 54,25 54,25 Z M48.5,51 L48.5,69 L63.5,60 Z" />
+        android:pathData="M54,25 C54,25 34,46 34,60 A20,20 0 0 0 74,60 C74,46 54,25 54,25 Z M48.5,51 L63.5,60 L48.5,69 Z" />
 </vector>
