@@ -122,6 +122,24 @@ check everything except playback; to check playback as well, run them on a compu
 - **Foreground service and wake lock:** to keep playing with the screen off or the app in the
   background, and to let a download finish with the app closed.
 
+## Zapstore
+
+Siphon is set up for [Zapstore](https://zapstore.dev), the Nostr app store. `zapstore.yaml` is
+the listing: Zapstore takes each GitHub release's signed `siphon-release.apk` and its notes, so once
+the app is claimed, a release made here reaches Zapstore with nothing more to do.
+
+Zapstore only lists releases for the Nostr key that claimed the app. To claim it (once, renewed
+every two years), from a phone:
+
+1. On zapstore.dev, sign in with your Nostr key, open Siphon and tap **Claim this app**. Copy the
+   message it asks you to sign.
+2. Here, open **Actions › Zapstore claim › Run workflow**, paste the message and run it.
+3. Open the finished run. Copy the `signature:` and `cert:` lines from its summary into the
+   claim dialog, and finish there.
+
+The run signs only a message in Zapstore's own form, with the release key from this
+repository's secrets; the key never leaves the run.
+
 ## License
 
 GPL-3.0-or-later, because NewPipe Extractor is GPL. See LICENSE and NOTICE.
