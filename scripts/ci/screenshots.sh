@@ -74,26 +74,37 @@ adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS || true
 demo_mode
 adb shell am start -W -n "$PKG/.MainActivity" > /dev/null
 sleep 15
-shot home
+# A fresh install has watched nothing, so Home opens on YouTube's music list.
+tap Music && sleep 8 && shot home
 
-if tap "Search YouTube"; then
+# Search, then a channel page, subscribed to; two more channels fill the feed.
+subscribe() { # search words, channel name
+  tap "Search YouTube" || return 1
   sleep 3
-  adb shell input text nasa
+  adb shell input text "$1"
   adb shell input keyevent KEYCODE_ENTER
   sleep 10
-  shot search
-  # A video in the results: its line shows the views.
-  if tap containing views; then
-    sleep 12
-    shot video
+  [ "$3" = shoot ] && shot search
+  if tap containing "$2"; then
+    sleep 8
+    [ "$3" = shoot ] && shot channel
+    tap Subscribe && sleep 2
     adb shell input keyevent KEYCODE_BACK
-    sleep 3
+    sleep 2
   fi
   adb shell input keyevent KEYCODE_BACK
   sleep 2
-fi
+}
+subscribe nasa NASA shoot
+subscribe veritasium Veritasium
+subscribe kurzgesagt Kurzgesagt
 
-tap Shorts && sleep 6 && shot shorts
+if tap Feed; then
+  sleep 4
+  adb shell input swipe 540 700 540 1600 300
+  sleep 20
+  shot feed
+fi
 tap Subs && sleep 4 && shot subscriptions
 if tap Settings; then
   sleep 3
@@ -104,7 +115,7 @@ fi
 
 adb shell cmd uimode night yes
 sleep 4
-tap Home && sleep 6 && shot home-dark
+tap Home && sleep 4 && tap Music && sleep 6 && shot home-dark
 adb shell cmd uimode night no
 
 ls -la "$OUT"/*.png

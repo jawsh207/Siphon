@@ -28,6 +28,9 @@ jobs:
           distribution: temurin
           java-version: "21"
 
+      # Caches downloaded libraries between runs, as the main build does.
+      - uses: gradle/actions/setup-gradle@v6
+
       - name: Prepare the Android SDK
         run: |
           SDKMANAGER=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | head -1)
