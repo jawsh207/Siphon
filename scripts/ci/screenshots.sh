@@ -84,10 +84,10 @@ subscribe() { # search words, channel name
   adb shell input text "$1"
   adb shell input keyevent KEYCODE_ENTER
   sleep 10
-  [ "$3" = shoot ] && shot search
+  [ "${3:-}" = shoot ] && shot search
   if tap containing "$2"; then
     sleep 8
-    [ "$3" = shoot ] && shot channel
+    [ "${3:-}" = shoot ] && shot channel
     tap Subscribe && sleep 2
     adb shell input keyevent KEYCODE_BACK
     sleep 2

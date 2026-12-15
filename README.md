@@ -17,7 +17,7 @@ Early. Done so far:
 - The app's frame and theme, with the search bar above five tabs: **Home** (continue watching,
   suggestions from what you've watched, and YouTube's music, gaming, podcast, movie and live
   lists), **Feed**, **Shorts** (from your subscriptions, with a full-screen swipe viewer; or in the feed instead, set in Settings),
-  **Subs** and **History**.
+  **Subs** and **History**. Tapping the open tab again scrolls it back to the top.
 - **Search:** suggestions from YouTube and from your past searches while you type, results for
   videos, channels and playlists with All / Videos / Channels / Playlists filters, and more
   results as you scroll. Past searches can be removed one by one or all at once.
@@ -29,7 +29,12 @@ Early. Done so far:
   video's page, listed under History → Playlists) to play, reorder, rename and delete.
 - **Settings:** default quality, captions, picture-in-picture, dislikes, SponsorBlock, opening
   YouTube links, Shorts, upload notifications, background refresh interval, import/export,
-  backup and restore, watch and search history, about.
+  backup and restore, watch and search history, the playback log (what played, stream requests
+  YouTube refused, playback errors, reloads and stalls, with Copy to share it), about.
+- **Sturdier playback:** videos are fetched in pieces the way NewPipe's player asks for them,
+  and when YouTube stops accepting a video's address part way through, a fresh one is swapped
+  in at once and the video carries on. Downloads cope with YouTube sending a whole file instead
+  of a piece.
 - **Opening links:** YouTube links tapped in other apps (once "Open supported links" is on for
   Siphon; Settings → Links opens that page) and anything shared to Siphon open the video,
   playlist or channel.
