@@ -442,7 +442,9 @@ All in `.github/workflows/` and `.github/dependabot.yml`:
 - **Build release** (`release.yml`): makes a release, by hand or for the two jobs above.
 - **Screenshots** (`screenshots.yml`, `scripts/ci/screenshots.sh`): run by hand. Opens the app
   on an emulator, saves each main screen and pushes the pictures to the `screenshots` branch,
-  to be looked over before they're used.
+  to be looked over before they're used. The ones picked live in
+  `fastlane/metadata/android/en-US/images/phoneScreenshots/`, shown in the README and on
+  Zapstore.
 - **Zapstore claim** (`zapstore-claim.yml`): run by hand from the Actions tab. It signs
   Zapstore's claim message with the release key, so the Zapstore listing is tied to that key.
   `zapstore.yaml` at the top of the repository is the listing itself: where releases come from
