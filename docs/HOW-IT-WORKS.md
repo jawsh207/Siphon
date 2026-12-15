@@ -440,6 +440,9 @@ All in `.github/workflows/` and `.github/dependabot.yml`:
   broken, it tries the extractor's newest unreleased fix and releases with it if that works
   (`extractor-hotfix.txt` records which), or opens an issue if not.
 - **Build release** (`release.yml`): makes a release, by hand or for the two jobs above.
+- **Screenshots** (`screenshots.yml`, `scripts/ci/screenshots.sh`): run by hand. Opens the app
+  on an emulator, saves each main screen and pushes the pictures to the `screenshots` branch,
+  to be looked over before they're used.
 - **Zapstore claim** (`zapstore-claim.yml`): run by hand from the Actions tab. It signs
   Zapstore's claim message with the release key, so the Zapstore listing is tied to that key.
   `zapstore.yaml` at the top of the repository is the listing itself: where releases come from
