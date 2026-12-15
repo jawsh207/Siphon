@@ -1,6 +1,13 @@
 # Changelog
 
 What changed in each release, newest first. Each section becomes that release's notes.
+## 0.1.5
+
+A playback log, to find out why a video failed or stalled.
+
+- Settings → Playback log: what played, stream requests YouTube refused, playback errors,
+  reloads and stalls, with Copy to share it
+
 ## 0.1.4
 
 Fixes videos failing to play, and stalling about a minute in.
