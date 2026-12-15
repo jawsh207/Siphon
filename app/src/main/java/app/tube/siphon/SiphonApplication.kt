@@ -71,6 +71,9 @@ class SiphonApplication : Application() {
         FeedWorker.schedule(this, feedPrefs.refreshHours)
     }
 
+    /** What went wrong while playing, for Settings → Playback log. */
+    val playbackLog: app.tube.siphon.data.PlaybackLog by lazy { app.tube.siphon.data.PlaybackLog(filesDir) }
+
     /** The app's one HTTP client, shared by the extractor, the player and Return YouTube Dislike. */
     val httpClient: OkHttpClient by lazy { NewPipeSource.httpClient(cacheDir) }
 

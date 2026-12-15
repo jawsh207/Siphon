@@ -15,6 +15,10 @@ import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.ui.platform.LocalContext
 import android.net.Uri
 import android.content.Intent
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
+import android.content.ClipboardManager
+import android.content.ClipData
 import androidx.compose.material.icons.outlined.Link
 import app.tube.siphon.ui.video.categoryColor
 import app.tube.siphon.ui.video.categoryLabel
@@ -105,7 +109,7 @@ private val REFRESH_HOURS = listOf(0, 1, 3, 6, 12)
 private const val SOURCE_URL = "https://github.com/jawsh207/Siphon"
 
 /** Which choice dialog is open, if any. */
-private enum class Dialog { Quality, Refresh, SponsorCategories, ClearHistory, ClearSearches, Restore, Licenses }
+private enum class Dialog { Quality, Refresh, SponsorCategories, ClearHistory, ClearSearches, Restore, PlaybackLog, Licenses }
 
 /**
  * The app's settings, opened from the gear in the search bar, as grouped lists like Gallery's:
@@ -338,24 +342,31 @@ fun SettingsScreen(app: SiphonApplication, files: SubscriptionFiles, onBack: () 
 
             item(key = "about") { SectionHeader(stringResource(R.string.settings_about)) }
             item(key = "version") {
-                ListRow(Icons.Outlined.Info, stringResource(R.string.settings_version), segmentShape(0, 4), row, summary = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+                ListRow(Icons.Outlined.Info, stringResource(R.string.settings_version), segmentShape(0, 5), row, summary = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
             }
             item(key = "extractor") {
                 ListRow(
-                    Icons.Outlined.ManageSearch, stringResource(R.string.settings_youtube_support), segmentShape(1, 4), row,
+                    Icons.Outlined.ManageSearch, stringResource(R.string.settings_youtube_support), segmentShape(1, 5), row,
                     summary = stringResource(R.string.settings_youtube_support_summary, BuildConfig.EXTRACTOR_VERSION),
+                )
+            }
+            item(key = "playback-log") {
+                ListRow(
+                    Icons.AutoMirrored.Outlined.ReceiptLong, stringResource(R.string.settings_playback_log), segmentShape(2, 5), row,
+                    summary = stringResource(R.string.settings_playback_log_summary),
+                    onClick = { dialog = Dialog.PlaybackLog },
                 )
             }
             item(key = "source") {
                 ListRow(
-                    Icons.Outlined.Code, stringResource(R.string.settings_source), segmentShape(2, 4), row,
+                    Icons.Outlined.Code, stringResource(R.string.settings_source), segmentShape(3, 5), row,
                     summary = SOURCE_URL.removePrefix("https://"),
                     onClick = { runCatching { uriHandler.openUri(SOURCE_URL) } },
                 )
             }
             item(key = "licenses") {
                 ListRow(
-                    Icons.Outlined.Balance, stringResource(R.string.settings_licenses), segmentShape(3, 4), row,
+                    Icons.Outlined.Balance, stringResource(R.string.settings_licenses), segmentShape(4, 5), row,
                     summary = stringResource(R.string.settings_licenses_summary),
                     onClick = { dialog = Dialog.Licenses },
                 )
@@ -406,6 +417,40 @@ fun SettingsScreen(app: SiphonApplication, files: SubscriptionFiles, onBack: () 
             confirmButton = { TextButton(onClick = { dialog = null; backups.restore() }) { Text(stringResource(R.string.restore_choose)) } },
             dismissButton = { TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.cancel)) } },
         )
+        Dialog.PlaybackLog -> {
+            val context = LocalContext.current
+            val lines = remember { app.playbackLog.lines() }
+            val copied = stringResource(R.string.settings_playback_log_copied)
+            val text = lines.joinToString("\n").ifEmpty { stringResource(R.string.settings_playback_log_empty) }
+            AlertDialog(
+                onDismissRequest = { dialog = null },
+                title = { Text(stringResource(R.string.settings_playback_log)) },
+                text = {
+                    Text(
+                        text,
+                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                        modifier = Modifier.verticalScroll(rememberScrollState(Int.MAX_VALUE)),
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = lines.isNotEmpty(),
+                        onClick = {
+                            val header = "Siphon ${BuildConfig.VERSION_NAME}, YouTube support ${BuildConfig.EXTRACTOR_VERSION}"
+                            context.getSystemService(ClipboardManager::class.java)
+                                ?.setPrimaryClip(ClipData.newPlainText("Siphon playback log", header + "\n" + lines.joinToString("\n")))
+                            messenger.show(copied)
+                            dialog = null
+                        },
+                    ) { Text(stringResource(R.string.settings_playback_log_copy)) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { app.playbackLog.clear(); dialog = null }, enabled = lines.isNotEmpty()) {
+                        Text(stringResource(R.string.settings_playback_log_clear))
+                    }
+                },
+            )
+        }
         Dialog.Licenses -> AlertDialog(
             onDismissRequest = { dialog = null },
             title = { Text(stringResource(R.string.settings_licenses)) },

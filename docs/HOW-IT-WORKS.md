@@ -270,7 +270,9 @@ trying that piece again, as long as the server asks or 2, 4, 8… seconds, up to
 than failing within seconds (`player/YouTubeRetryPolicy.kt`). A refused address (403, 404, 410)
 isn't asked again. YouTube sometimes stops accepting an address after about its first megabyte;
 then the video is looked up again at once and the rest of that file loads from its fresh
-address while what's loaded keeps playing (`player/FreshAddresses.kt`).
+address while what's loaded keeps playing (`player/FreshAddresses.kt`). What played, refused
+stream requests, playback errors, reloads and stalls are written to the playback log
+(`data/PlaybackLog.kt`, Settings → Playback log), which can be copied to report a problem.
 
 **Looked after app-wide** (`player/PlaybackCare.kt`): where the video is gets saved to the
 history every few seconds while it plays and whenever it pauses, so it resumes from there unless

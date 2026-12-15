@@ -3,6 +3,10 @@ package app.tube.siphon.player
 import androidx.media3.datasource.DefaultDataSource
 import android.app.PendingIntent
 import android.content.Intent
+import app.tube.siphon.data.describeError
+import androidx.media3.common.Player
+import androidx.media3.common.PlaybackException
+import android.net.Uri
 import android.util.Log
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -41,9 +45,17 @@ class PlaybackService : MediaSessionService() {
                 val streams = runBlocking { app.source.video(videoUrl) }.streams
                 (streams.muxed + streams.videoOnly + streams.audio).map { it.url }
             },
-            note = { Log.i("SiphonPlayer", it) },
+            note = { note(app, it) },
         )
-        val client = app.httpClient.newBuilder().addInterceptor(fresh).build()
+        // Refused stream requests are written to the playback log, to see why a video stopped.
+        val client = app.httpClient.newBuilder().addInterceptor(fresh).addNetworkInterceptor { chain ->
+            val response = chain.proceed(chain.request())
+            if (response.code >= 400) {
+                val url = chain.request().url
+                note(app, "Stream request refused with ${response.code} (itag ${url.queryParameter("itag")}, client ${url.queryParameter("c")}, ${chain.request().header("Range") ?: "whole file"})")
+            }
+            response
+        }.build()
         val player = ExoPlayer.Builder(this)
             .setMediaSourceFactory(StreamSourceFactory(DefaultDataSource.Factory(this, OkHttpDataSource.Factory(client)), fresh::remember))
             .setAudioAttributes(
@@ -60,6 +72,17 @@ class PlaybackService : MediaSessionService() {
             Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
+        player.addListener(object : Player.Listener {
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                val id = mediaItem?.mediaId ?: return
+                val request = mediaItem.requestMetadata.extras
+                note(app, "Playing ${id.substringAfter("v=")} (${request?.getString("siphon.kind") ?: "?"}, itags ${listOfNotNull(request?.getString("siphon.first"), request?.getString("siphon.second")).joinToString("+") { Uri.parse(it).getQueryParameter("itag") ?: "file" }})")
+            }
+
+            override fun onPlayerError(error: PlaybackException) {
+                note(app, "Error on ${player.currentMediaItem?.mediaId?.substringAfter("v=")}: ${error.errorCodeName}: ${describeError(error.cause ?: error)}")
+            }
+        })
         session = MediaSession.Builder(this, player)
             .setSessionActivity(open)
             .setCallback(Callback())
@@ -98,4 +121,10 @@ class PlaybackService : MediaSessionService() {
             }.toMutableList(),
         )
     }
+}
+
+/** Writes [text] to the playback log (Settings → Playback log) and Android's log. */
+internal fun note(app: SiphonApplication, text: String) {
+    Log.i("SiphonPlayer", text)
+    app.playbackLog.add(text)
 }

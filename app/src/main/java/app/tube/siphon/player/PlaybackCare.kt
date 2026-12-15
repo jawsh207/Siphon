@@ -105,12 +105,14 @@ fun PlaybackCare(player: Player?, app: SiphonApplication, onSkipped: (SkipSegmen
         if (time - (lastReload[now.url] ?: 0) < RELOAD_GAP_MS) return
         lastReload[now.url] = time
         val position = player.currentPosition
+        note(app, "Reloading ${now.url.substringAfter("v=")} at ${position / 1000} s")
         app.appScope.launch {
             val details = try {
                 // The kept page has the addresses that stopped working.
                 app.source.forget(now.url)
                 app.source.video(now.url)
-            } catch (_: SourceException) {
+            } catch (e: SourceException) {
+                note(app, "Reloading failed: ${e.message}")
                 return@launch
             }
             val plan = choosePlayback(details.streams, details.video.isLive, app.playerPrefs.maxHeight, now.audioOnly, now.audioTrack) ?: return@launch
@@ -245,6 +247,7 @@ fun PlaybackCare(player: Player?, app: SiphonApplication, onSkipped: (SkipSegmen
                 bufferingSince = System.currentTimeMillis()
             } else if (System.currentTimeMillis() - bufferingSince > STALL_MS) {
                 bufferingSince = 0
+                note(app, "Stuck loading for ${STALL_MS / 1000} s")
                 reload()
             }
             if (player.isPlaying && ++tick % 5 == 0) save()
