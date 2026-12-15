@@ -138,20 +138,27 @@ check everything except playback; to check playback as well, run them on a compu
 ## Zapstore
 
 Siphon is set up for [Zapstore](https://zapstore.dev), the Nostr app store. `zapstore.yaml` is
-the listing: Zapstore takes each GitHub release's signed `siphon-release.apk` and its notes, so once
-the app is claimed, a release made here reaches Zapstore with nothing more to do.
+the listing: where releases come from (each GitHub release's signed `siphon-release.apk` and its notes)
+and the text the store shows.
 
-Zapstore only lists releases for the Nostr key that claimed the app. To claim it (once, renewed
-every two years), from a phone:
+Releases reach Zapstore through **Actions › Zapstore publish**, run from a phone after each
+release. It needs a signer app that holds your Nostr key, such as Amber or nsec.app:
 
-1. On zapstore.dev, sign in with your Nostr key, open Siphon and tap **Claim this app**. Copy the
-   message it asks you to sign.
-2. Here, open **Actions › Zapstore claim › Run workflow**, paste the message and run it.
-3. Open the finished run. Copy the `signature:` and `cert:` lines from its summary into the
-   claim dialog, and finish there.
+1. In the signer, make a bunker connection and copy its `bunker://` link.
+2. Here, under **Settings › Secrets and variables › Actions**, add it as a secret named
+   `SIGN_WITH`. The same link works for every app and every run.
+3. Open **Actions › Zapstore publish › Run workflow**, give your `npub` and run it. Keep the
+   signer open: it asks you to approve the connection, then each signature, within about 30
+   seconds each.
 
-The run signs only a message in Zapstore's own form, with the release key from this
-repository's secrets; the key never leaves the run.
+The first run also claims the app for your key, signing Zapstore's claim with the release key
+from this repository's secrets; the key never leaves the run. A claim lasts about two years.
+The listing shows on zapstore.dev a few minutes after a run. **Dry run** checks everything
+(listing, APK, claim) without a signer and sends nothing.
+
+**Zapstore claim** does the claim alone, for the **Claim this app** button on zapstore.dev:
+paste the message it asks you to sign into **Actions › Zapstore claim › Run workflow**, then
+copy the `signature:` and `cert:` lines from the run's summary back into the claim dialog.
 
 ## License
 
