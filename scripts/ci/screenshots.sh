@@ -115,7 +115,7 @@ fi
 
 adb shell cmd uimode night yes
 sleep 4
-tap Home && sleep 4 && tap Music && sleep 6 && shot home-dark
+tap Feed && sleep 6 && shot feed-dark
 adb shell cmd uimode night no
 
 ls -la "$OUT"/*.png
