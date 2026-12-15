@@ -1,6 +1,16 @@
 # Changelog
 
 What changed in each release, newest first. Each section becomes that release's notes.
+## 0.1.4
+
+Fixes videos failing to play, and stalling about a minute in.
+
+- Ask for pieces of videos the way NewPipe's player does. YouTube had started sending whole
+  files when Siphon asked for a piece, which made videos fail with an error.
+- When YouTube stops accepting a video's address part way through, a fresh one is swapped in
+  at once and the video carries on, instead of stalling while the refused one was asked again.
+- Downloads cope with YouTube sending a whole file instead of a piece.
+
 ## 0.1.3
 
 The brightness and volume badge in full screen now shows at the top middle, clear of the play controls.

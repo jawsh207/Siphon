@@ -267,7 +267,10 @@ was open, the next video's page takes its place.
 
 When YouTube's video server answers "too many requests" (HTTP 429), the player waits before
 trying that piece again, as long as the server asks or 2, 4, 8… seconds, up to six times, rather
-than failing within seconds (`player/YouTubeRetryPolicy.kt`).
+than failing within seconds (`player/YouTubeRetryPolicy.kt`). A refused address (403, 404, 410)
+isn't asked again. YouTube sometimes stops accepting an address after about its first megabyte;
+then the video is looked up again at once and the rest of that file loads from its fresh
+address while what's loaded keeps playing (`player/FreshAddresses.kt`).
 
 **Looked after app-wide** (`player/PlaybackCare.kt`): where the video is gets saved to the
 history every few seconds while it plays and whenever it pauses, so it resumes from there unless
@@ -277,8 +280,10 @@ after some hours), fresh addresses are fetched and playback carries on from the 
 the same choices, at most once every two minutes per video.
 
 YouTube's video servers only answer requests shaped like YouTube's own apps': sent as POST with
-a small body, numbered, asking for one small piece of the file at a time with the piece named in
-the address, and with a browser identity that matches where the stream came from. A single
+a small body, numbered per file, asking for one small piece of the file at a time in a Range
+header (as NewPipe's player does for whole files), and with a browser identity that matches
+where the stream came from. If a whole file comes back instead of a piece, the player skips to
+the piece it asked for itself. A single
 request for a whole file is refused. So each separate video and audio file is described to the
 player as a DASH stream (a manifest built on the phone from what the extractor knows about the
 file), which makes it fetch the file in pieces, and `extract/StreamRequests.kt` shapes every

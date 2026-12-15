@@ -1,23 +1,48 @@
 package app.tube.siphon.extract
 
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
 class StreamRequestsTest {
-    @Test fun boundedAndOpenRanges() {
-        assertEquals(100L to 199L, parseRange("bytes=100-199"))
-        assertEquals(100L to null, parseRange("bytes=100-"))
-        assertEquals(0L to 1023L, parseRange("bytes=0-1023"))
+    private val sent = mutableListOf<Request>()
+    private val client = OkHttpClient.Builder().addInterceptor(StreamRequests()).addInterceptor { chain ->
+        sent += chain.request()
+        Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(206).message("")
+            .body("".toResponseBody()).build()
+    }.build()
+
+    private fun get(url: String, range: String? = null) {
+        val request = Request.Builder().url(url).apply { if (range != null) header("Range", range) }.build()
+        client.newCall(request).execute().close()
     }
 
-    @Test fun wholeFileNeedsNoRange() {
-        assertNull(parseRange("bytes=0-"))
+    @Test fun audioRequestsKeepTheRangeHeaderAndCount() {
+        val url = "https://rr1.googlevideo.com/videoplayback?id=o-AB&itag=251&clen=100"
+        get(url, "bytes=500-999")
+        get(url, "bytes=1000-")
+        val (first, second) = sent
+        assertEquals("POST", first.method)
+        assertEquals("bytes=500-999", first.header("Range"))
+        assertNull(first.url.queryParameter("range"))
+        assertEquals("1", first.url.queryParameter("rn"))
+        assertEquals("bytes=1000-", second.header("Range"))
+        assertEquals("2", second.url.queryParameter("rn"))
     }
 
-    @Test fun otherFormsStayHeaders() {
-        assertNull(parseRange("bytes=0-10,20-30"))
-        assertNull(parseRange("bytes=-500"))
-        assertNull(parseRange("bytes=200-100"))
+    @Test fun theWholeFileNeedsNoRange() {
+        get("https://rr1.googlevideo.com/videoplayback?id=o-AB&itag=251", "bytes=0-")
+        assertNull(sent.single().header("Range"))
+    }
+
+    @Test fun otherRequestsPassThrough() {
+        get("https://i.ytimg.com/vi/abc/hq.jpg", "bytes=0-10")
+        assertEquals("GET", sent.single().method)
+        assertEquals("bytes=0-10", sent.single().header("Range"))
     }
 }

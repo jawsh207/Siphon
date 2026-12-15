@@ -38,8 +38,9 @@ private const val CHUNK = 4L * 1024 * 1024
  * progress while it runs, so Android lets it finish with the app closed:
  *
  * 1. Gets the video's page afresh (stream addresses expire) and picks the files ([chooseDownload]).
- * 2. Fetches each in 4 MB ranges, the way YouTube's servers want (StreamRequests turns each range
- *    into the request they expect). An interrupted file carries on from where it stopped.
+ * 2. Fetches each in 4 MB ranges, the way YouTube's servers want (StreamRequests shapes each
+ *    request as they expect). An interrupted file carries on from where it stopped; if YouTube
+ *    sends a whole file instead of a part, it's written from the start.
  * 3. Puts separate picture and sound files together into one MP4 with Android's own MediaMuxer;
  *    nothing is re-encoded, so it's quick and loses nothing.
  * 4. Writes the file's description beside it and tells [Downloads].
@@ -116,6 +117,13 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
                 val got = client.newCall(request).execute().use { reply ->
                     if (reply.code == 416) return@use 0L
                     if (!reply.isSuccessful) throw IOException("HTTP ${reply.code}")
+                    // YouTube sometimes answers a part with the whole file (200): then it's
+                    // written from the start, replacing anything kept from before.
+                    if (reply.code == 200 && start > 0) {
+                        file.setLength(0)
+                        file.seek(0)
+                        position = 0
+                    }
                     var count = 0L
                     reply.body.byteStream().use { input ->
                         val buffer = ByteArray(64 * 1024)

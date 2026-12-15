@@ -3,6 +3,7 @@ package app.tube.siphon.player
 import androidx.media3.datasource.DefaultDataSource
 import android.app.PendingIntent
 import android.content.Intent
+import android.util.Log
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -14,6 +15,7 @@ import app.tube.siphon.MainActivity
 import app.tube.siphon.SiphonApplication
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import kotlinx.coroutines.runBlocking
 
 /**
  * Plays videos, on screen or in the background. Running as a media session service is what lets
@@ -23,7 +25,8 @@ import com.google.common.util.concurrent.ListenableFuture
  * MediaController (see rememberPlayer).
  *
  * Video requests go through the app's own OkHttp client, so they get the shaping YouTube's video
- * servers expect (StreamRequests). Audio pauses when headphones are unplugged and for calls.
+ * servers expect (StreamRequests), and a refused address is swapped for a fresh one
+ * (FreshAddresses). Audio pauses when headphones are unplugged and for calls.
  */
 class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
@@ -31,8 +34,18 @@ class PlaybackService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
         val app = application as SiphonApplication
+        // When YouTube turns an address down part way through, a fresh one is swapped in.
+        val fresh = FreshAddresses(
+            lookUp = { videoUrl ->
+                app.source.forget(videoUrl)
+                val streams = runBlocking { app.source.video(videoUrl) }.streams
+                (streams.muxed + streams.videoOnly + streams.audio).map { it.url }
+            },
+            note = { Log.i("SiphonPlayer", it) },
+        )
+        val client = app.httpClient.newBuilder().addInterceptor(fresh).build()
         val player = ExoPlayer.Builder(this)
-            .setMediaSourceFactory(StreamSourceFactory(DefaultDataSource.Factory(this, OkHttpDataSource.Factory(app.httpClient))))
+            .setMediaSourceFactory(StreamSourceFactory(DefaultDataSource.Factory(this, OkHttpDataSource.Factory(client)), fresh::remember))
             .setAudioAttributes(
                 AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),
                 /* handleAudioFocus = */ true,

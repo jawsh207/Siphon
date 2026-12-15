@@ -25,7 +25,10 @@ import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
  * part keeps the item's title and artwork, so the notification shows them
  * whichever part ExoPlayer reports as current.
  */
-class StreamSourceFactory(private val dataSourceFactory: DataSource.Factory) : MediaSource.Factory {
+class StreamSourceFactory(
+    private val dataSourceFactory: DataSource.Factory,
+    private val onStream: (videoUrl: String, streamUrl: String) -> Unit = { _, _ -> },
+) : MediaSource.Factory {
     // Waits and tries again when YouTube says "too many requests" (YouTubeRetryPolicy).
     private val retry = YouTubeRetryPolicy()
     private val progressive = ProgressiveMediaSource.Factory(dataSourceFactory).setLoadErrorHandlingPolicy(retry)
@@ -48,6 +51,9 @@ class StreamSourceFactory(private val dataSourceFactory: DataSource.Factory) : M
 
     override fun createMediaSource(mediaItem: MediaItem): MediaSource {
         val request = mediaItem.streamRequest() ?: return progressive.createMediaSource(mediaItem)
+        // So a refused address can be swapped for a fresh one (FreshAddresses).
+        onStream(mediaItem.mediaId, request.first)
+        request.second?.let { onStream(mediaItem.mediaId, it) }
         fun part(url: String) = mediaItem.buildUpon().setUri(url).build()
         fun file(url: String, manifest: String?): MediaSource {
             val parsed = manifest?.let { text ->
