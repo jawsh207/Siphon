@@ -1,6 +1,15 @@
 # Changelog
 
 What changed in each release, newest first. Each section becomes that release's notes.
+## 0.1.6
+
+_Automatic release._
+
+Updates YouTube support (NewPipe Extractor v0.27.2).
+
+- Update NewPipe Extractor to v0.27.2
+- Draw the launcher icon's holes so Zapstore shows them
+
 ## 0.1.5
 
 A playback log, to find out why a video failed or stalled.
