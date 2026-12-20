@@ -20,7 +20,7 @@ media3 = "1.8.0"
 # YouTube support. Updated from the extractor's GitHub releases by extractor-update.yml, and
 # released automatically once the live YouTube tests pass. A commit can override this for a
 # hotfix: see CONTRIBUTING.md, Automatic releases.
-newpipeExtractor = "v0.27.1"
+newpipeExtractor = "v0.27.2"
 junit = "4.13.2"
 
 [libraries]
