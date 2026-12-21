@@ -432,10 +432,13 @@ All in `.github/workflows/` and `.github/dependabot.yml`:
   YouTube won't hand video streams to GitHub's servers, so there the playback check is skipped
   and reported as not checked; on a computer at home (a "self-hosted runner") it runs in full.
 - **Extractor updates** (`extractor-update.yml`): every three hours, checks for a new NewPipe
-  Extractor release; the live tests run with it, and if they pass it's adopted and released.
-  If not, an issue says so and it's tried again later.
-- **Library updates:** GitHub's Dependabot proposes them weekly; minor and patch ones merge
-  themselves once the build passes (`dependabot-merge.yml`).
+  Extractor release. One that changes nothing for YouTube is skipped
+  (`scripts/ci/extractor-changes.sh`). Otherwise the live tests run with it, and if they pass
+  it's adopted and released. If not, an issue says so and it's tried again later; the issue
+  closes itself once that version or a newer one is in use.
+- **Library updates:** GitHub's Dependabot proposes them weekly; they merge themselves once
+  the build and emulator walk-through pass (`dependabot-merge.yml`). Updates of the GitHub
+  Actions need the `MERGE_TOKEN` secret for that.
 - **Nightly YouTube check** (`youtube-check.yml`): tests the latest release each night. If it's
   broken, it tries the extractor's newest unreleased fix and releases with it if that works
   (`extractor-hotfix.txt` records which), or opens an issue if not.

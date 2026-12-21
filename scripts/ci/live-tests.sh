@@ -41,6 +41,11 @@ if run "$@"; then report; exit 0; fi
 grep -E ' > .* FAILED$' live.log | head -20 | while IFS= read -r line; do
   echo "::error title=Live YouTube test failed::${line}"
 done
+# Why the build itself failed, if it did (code that doesn't fit the extractor, or a library that
+# couldn't be downloaded).
+grep -E '^e: |^ *> (Could not|Received status code)' live.log | sort -u | head -8 | while IFS= read -r line; do
+  echo "::error title=Build failed::${line}"
+done
 # The full reasons (including the extractor's own message, such as where YouTube redirected).
 if [ -f "$RESULTS" ]; then
   python3 - "$RESULTS" <<'PY'

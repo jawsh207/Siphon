@@ -77,10 +77,14 @@ pass and the release opens on the emulator:
 
 - **Extractor updates** (`extractor-update.yml`): every three hours, looks for a new NewPipe
   Extractor release and runs the live YouTube tests (which compile and unit-test the app) with
-  it. If they pass, it writes the version into `gradle/libs.versions.toml` on main and makes a
-  patch release with the note "Updates YouTube support". If not, it opens an issue for that
-  version linking the extractor's release notes and NewPipe's matching pull requests, and tries
-  again next run. Changing the version by hand on main releases it too (`auto-release.yml`).
+  it. A release that changes nothing for YouTube since the version in use is skipped
+  (`scripts/ci/extractor-changes.sh` decides; other services, tests and library updates don't
+  count, code the services share does). To take one anyway, run the workflow by hand and tick
+  "Take the newest release even if it changes nothing for YouTube". If the tests pass, it writes
+  the version into `gradle/libs.versions.toml` on main and makes a patch release with the note
+  "Updates YouTube support". If not, it opens an issue for that version linking the extractor's changes and NewPipe's own update commits, and tries again next
+  run; the issue closes itself once that version or a newer one is in use.
+  Changing the version by hand on main releases it too (`auto-release.yml`).
 - **Nightly check** (`youtube-check.yml`): runs the live tests against the latest release. If
   they fail, it tries the newest commit on the extractor's `dev` branch (JitPack builds it). If
   that passes, it writes the commit to `extractor-hotfix.txt` on main and releases. If not, it
@@ -91,9 +95,15 @@ pass and the release opens on the emulator:
   a tagged extractor release that contains the commit is adopted. To try a commit by hand:
   `./gradlew :app:testDebugUnitTest -Plive -PextractorCommit=<first 10 characters of the hash>`.
 - **Other dependencies** (`.github/dependabot.yml`, `dependabot-merge.yml`): Dependabot opens
-  updates on Monday mornings; minor and patch ones (judged from the versions in the pull
-  request) are squashed into main once the build passes (for these, the shrunk build and the
-  emulator walk-through too, so an update that crashes the app isn't merged), and go out with the next release. Major updates wait for review.
+  updates on Monday mornings. They're squashed into main once the build passes, major ones
+  included (for these, the shrunk build and the emulator walk-through run too, so an update that
+  crashes the app isn't merged), and go out with the next release. One that fails stays open.
+- **Updates of GitHub Actions** merge the same way only if the repository has a `MERGE_TOKEN`
+  secret, because GitHub doesn't let a workflow's own token change workflow files. Make a
+  fine-grained personal access token (GitHub → Settings → Developer settings) for this repository
+  with "Contents" and "Workflows" set to read and write, and add it under the repository's
+  Settings → Secrets and variables → Actions. Without it, or once it expires, these wait for a
+  person.
 
 Automatic releases say "Automatic release." at the top of their notes.
 

@@ -1,7 +1,9 @@
 name: Extractor update
 
 # Every three hours, looks for a new NewPipe Extractor release (NewPipe Extractor is how Siphon
-# reads YouTube, and each release usually fixes something YouTube changed). When there is one:
+# reads YouTube, and most releases fix something YouTube changed). One that changes nothing for
+# YouTube, only SoundCloud, Bandcamp and the like, is left out (scripts/ci/extractor-changes.sh);
+# its changes come along with the next one that does. When there is one for YouTube:
 #
 #  1. Runs the live YouTube tests with it (live-tests.yml), which also compiles and unit-tests
 #     the app against it.
@@ -9,7 +11,8 @@ name: Extractor update
 #     hotfix pin the release already contains, see youtube-check.yml) and releases, with the note
 #     "Updates YouTube support".
 #  3. If they fail: opens an issue for that version (once), pointing at what changed, and tries
-#     again on the next run in case YouTube only refused this machine.
+#     again on the next run in case YouTube only refused this machine. The issue is closed once
+#     that version, or a newer one, is in use.
 #
 # Everything runs here in GitHub Actions; no outside service is involved.
 
@@ -17,6 +20,11 @@ on:
   schedule:
     - cron: '41 */3 * * *'
   workflow_dispatch:
+    inputs:
+      any:
+        description: Take the newest release even if it changes nothing for YouTube
+        type: boolean
+        default: false
 
 concurrency:
   group: extractor-update
@@ -41,6 +49,7 @@ jobs:
       - id: find
         env:
           GH_TOKEN: ${{ github.token }}
+          ANY: ${{ inputs.any }}
         run: |
           LATEST=$(gh api repos/TeamNewPipe/NewPipeExtractor/releases/latest --jq .tag_name)
           CURRENT=$(grep -E '^newpipeExtractor *=' gradle/libs.versions.toml | sed -E 's/.*"(.*)".*/\1/')
@@ -48,9 +57,32 @@ jobs:
           # Newer only if it sorts after the current one as a version (never goes backwards).
           if [ -n "$LATEST" ] && [ "$LATEST" != "$CURRENT" ] && [ "$(printf '%s\n%s\n' "$CURRENT" "$LATEST" | sort -V | tail -1)" = "$LATEST" ]; then
             NEWER=true
+            # Compared with the version in use, so what skipped releases changed still counts.
+            CHANGES=$(scripts/ci/extractor-changes.sh "$CURRENT" "$LATEST")
+            if [ -n "$CHANGES" ]; then
+              printf 'Changed for YouTube since %s:\n%s\n' "$CURRENT" "$CHANGES"
+            elif [ "$ANY" != "true" ]; then
+              NEWER=false
+              echo "::notice title=Skipped NewPipe Extractor ${LATEST}::It changes nothing for YouTube since ${CURRENT}."
+            fi
           fi
           { echo "latest=$LATEST"; echo "current=$CURRENT"; echo "newer=$NEWER"; } >> "$GITHUB_OUTPUT"
-          echo "Siphon uses NewPipe Extractor $CURRENT; the latest release is $LATEST (newer: $NEWER)."
+          echo "Siphon uses NewPipe Extractor $CURRENT; the latest release is $LATEST (to adopt: $NEWER)."
+
+      # Issues opened below for a version that has since been adopted, or passed over by a newer one.
+      - name: Close issues about versions that work now
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          CURRENT: ${{ steps.find.outputs.current }}
+        run: |
+          gh issue list --state open --limit 100 --json number,title,author \
+            --jq '.[] | select(.author.is_bot) | select(.title | test("^NewPipe Extractor v[0-9.]+ doesn.t pass yet$")) | "\(.number) \(.title | split(" ")[2])"' \
+            | while read -r NUMBER VERSION; do
+                if [ "$(printf '%s\n%s\n' "$VERSION" "$CURRENT" | sort -V | tail -1)" = "$CURRENT" ]; then
+                  gh issue close "$NUMBER" --comment "Siphon uses NewPipe Extractor $CURRENT now."
+                fi
+              done
 
   test:
     needs: find
@@ -105,6 +137,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           VERSION: ${{ needs.find.outputs.latest }}
+          CURRENT: ${{ needs.find.outputs.current }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           TITLE="NewPipe Extractor ${VERSION} doesn't pass yet"
@@ -115,7 +148,8 @@ jobs:
           gh issue create --title "$TITLE" --body "The live YouTube tests (or the build) failed with NewPipe Extractor ${VERSION}, so Siphon keeps using the current version for now. This is tried again every three hours; if it was only YouTube refusing GitHub's machine, it will pass on its own. Run: $RUN
 
           - What changed in the extractor: https://github.com/TeamNewPipe/NewPipeExtractor/releases/tag/${VERSION}
-          - How NewPipe adapted its app: https://github.com/TeamNewPipe/NewPipe/pulls?q=is%3Apr+${VERSION}
+          - Every line it changed since the version in use: https://github.com/TeamNewPipe/NewPipeExtractor/compare/${CURRENT}...${VERSION}
+          - How NewPipe adapted its app (look for the commit that updates the extractor, and those around it): https://github.com/TeamNewPipe/NewPipe/commits/dev/gradle/libs.versions.toml
           - Siphon's code that talks to the extractor is all in \`app/src/main/java/app/tube/siphon/extract/\` (mostly \`Mapping.kt\` and \`NewPipeSource.kt\`).
 
-          Once it passes, the update is released and this can be closed."
+          Once it passes, the update is released and this closes itself."
