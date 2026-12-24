@@ -448,9 +448,10 @@ All in `.github/workflows/` and `.github/dependabot.yml`:
   to be looked over before they're used. The ones picked live in
   `fastlane/metadata/android/en-US/images/phoneScreenshots/`, shown in the README and on
   Zapstore.
-- **Zapstore publish** (`zapstore-publish.yml`, `scripts/ci/zapstore/ci_proof_signer.go`): run by
-  hand after each release. Builds Zapstore's zsp tool with one added file that signs the app's
-  claim with the release key, then publishes the newest release to Zapstore, signed through a
+- **Zapstore publish** (`zapstore-publish.yml`, `scripts/ci/zapstore/ci_proof_signer.go`,
+  `scripts/ci/zapstore/zsp-signer.patch`): run by hand after each release. Builds Zapstore's zsp tool with one added file that signs the app's
+  claim with the release key and a patch that keeps a relay that is down from blocking the
+  signer, then publishes the newest release to Zapstore, signed through a
   bunker from the `SIGN_WITH` secret.
 - **Zapstore claim** (`zapstore-claim.yml`): run by hand from the Actions tab. It signs
   Zapstore's claim message with the release key, so the Zapstore listing is tied to that key.
