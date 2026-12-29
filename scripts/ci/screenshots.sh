@@ -127,7 +127,7 @@ subscribe() { # search words, channel name
   back
 }
 subscribe nasa NASA shoot
-subscribe "european%sspace%sagency" "European Space Agency"
+subscribe astrum Astrum
 subscribe kurzgesagt Kurzgesagt
 subscribe veritasium Veritasium
 subscribe "smarter%severy%sday" SmarterEveryDay
@@ -146,7 +146,7 @@ group() { # name, then the channels in it
 }
 if tap Subs; then
   sleep 4
-  group Space NASA "European Space Agency"
+  group Space NASA Astrum
   group Science Kurzgesagt Veritasium SmarterEveryDay
   sleep 1
   tap All && sleep 2
