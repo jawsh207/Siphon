@@ -50,7 +50,7 @@ fun DownloadsList(downloads: Downloads, onPlay: (DownloadedVideo) -> Unit) {
     val saved by downloads.saved.collectAsState()
     val active by downloads.active.collectAsState()
     if (saved.isEmpty() && active.isEmpty()) {
-        EmptyState(Icons.Rounded.Download, stringResource(R.string.downloads_empty_title), stringResource(R.string.downloads_empty_body), Modifier.padding(top = 32.dp))
+        EmptyState(Icons.Rounded.Download, stringResource(R.string.downloads_empty_title), stringResource(R.string.downloads_empty_body))
         return
     }
     LazyColumn(Modifier.fillMaxSize(), state = rememberTopListState(), contentPadding = PaddingValues(bottom = 16.dp)) {

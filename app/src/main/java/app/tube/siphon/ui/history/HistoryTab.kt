@@ -143,7 +143,8 @@ private fun PlaylistList(playlists: Playlists, onOpen: (Long) -> Unit) {
                     Icons.AutoMirrored.Rounded.PlaylistPlay,
                     stringResource(R.string.playlists_empty_title),
                     stringResource(R.string.playlists_empty_body),
-                    Modifier.padding(top = 16.dp),
+                    // The middle of what New playlist leaves.
+                    Modifier.fillParentMaxHeight(0.85f),
                 )
             }
         }

@@ -148,7 +148,7 @@ fun FeedTab(
                                 Icons.Rounded.VideoLibrary,
                                 stringResource(R.string.feed_empty_title),
                                 stringResource(R.string.feed_empty_body),
-                                Modifier.padding(top = 32.dp),
+                                Modifier.fillParentMaxHeight(),
                             )
                         }
                     }

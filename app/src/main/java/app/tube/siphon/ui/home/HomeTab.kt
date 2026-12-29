@@ -110,7 +110,9 @@ private fun ForYou(state: HomeState, onOpenVideo: (String) -> Unit, onOpenItem: 
                         Icons.Rounded.AutoAwesome,
                         stringResource(R.string.home_empty_title),
                         stringResource(if (state.hasHistory) R.string.home_empty_body_retry else R.string.home_empty_body),
-                        Modifier.padding(top = 32.dp),
+                        // In the middle of the page when it's all there is (just short of the
+                        // whole height, so it doesn't scroll).
+                        if (state.continuing.isEmpty()) Modifier.fillParentMaxHeight(0.98f) else Modifier.padding(top = 32.dp),
                     )
                 }
             }
