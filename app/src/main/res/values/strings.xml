@@ -192,10 +192,8 @@
     <!-- Home -->
     <string name="home_for_you">For you</string>
     <string name="home_continue">Continue watching</string>
-    <string name="home_music">Music</string>
     <string name="home_gaming">Gaming</string>
     <string name="home_podcasts">Podcasts</string>
-    <string name="home_movies">Movies &amp; shows</string>
     <string name="home_live">Live</string>
     <string name="home_empty_title">Nothing for you yet</string>
     <string name="home_empty_body">Watch a few videos and suggestions based on them show up here. Meanwhile, try the lists above.</string>

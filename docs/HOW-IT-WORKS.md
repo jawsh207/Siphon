@@ -69,8 +69,8 @@ finished, with how far each got), then suggestions made from the Up next lists o
 recently watched videos, taken in turns so no single video dominates, leaving out Shorts, live
 streams and videos already finished (`data/Suggestions.kt`). YouTube gives no personal
 recommendations without an account, so this is built on the phone; it's remade when Home opens
-if it's more than half an hour old, or by pulling down. The other chips are YouTube's public
-lists: **Music**, **Gaming**, **Podcasts**, **Movies & shows** and **Live**. (YouTube removed its
+if it's more than three hours old, or by pulling down. The other chips are YouTube's public
+lists: **Gaming**, **Podcasts** and **Live**. (YouTube removed its
 general Trending page in 2025.)
 
 **Shorts** shows Shorts from subscribed channels (the last 90 days, from the feed) as a grid of

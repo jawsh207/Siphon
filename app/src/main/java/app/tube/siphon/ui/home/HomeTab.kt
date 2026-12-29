@@ -56,8 +56,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 
 /**
  * The Home tab. Chips across the top choose what it shows: **For you** (videos to continue, then
- * suggestions made from what was watched recently) or one of YouTube's public lists (Music,
- * Gaming, Podcasts, Movies & shows, Live). Pull down to refresh For you.
+ * suggestions made from what was watched recently) or one of YouTube's public lists (Gaming,
+ * Podcasts, Live). Pull down to refresh For you.
  */
 @Composable
 fun HomeTab(state: HomeState, onOpenVideo: (String) -> Unit, onOpenItem: (ListItem) -> Unit, modifier: Modifier = Modifier) {
@@ -165,9 +165,7 @@ private fun KioskView(state: HomeState, list: KioskList, onOpenItem: (ListItem) 
 
 /** A public list's chip label. */
 private fun kioskLabel(kiosk: Kiosk): Int = when (kiosk) {
-    Kiosk.Music -> R.string.home_music
     Kiosk.Gaming -> R.string.home_gaming
     Kiosk.Podcasts -> R.string.home_podcasts
-    Kiosk.Movies -> R.string.home_movies
     Kiosk.Live -> R.string.home_live
 }

@@ -20,8 +20,6 @@ import org.schabi.newpipe.extractor.kiosk.KioskInfo
 import org.schabi.newpipe.extractor.playlist.PlaylistInfo
 import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeLiveLinkHandlerFactory
 import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeTrendingGamingVideosLinkHandlerFactory
-import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeTrendingMoviesAndShowsTrailersLinkHandlerFactory
-import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeTrendingMusicLinkHandlerFactory
 import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeTrendingPodcastsEpisodesLinkHandlerFactory
 import org.schabi.newpipe.extractor.comments.CommentsInfo
 import org.schabi.newpipe.extractor.exceptions.AgeRestrictedContentException
@@ -102,10 +100,8 @@ class NewPipeSource private constructor(private val youtube: StreamingService) :
 
     override suspend fun kiosk(kiosk: Kiosk, page: NextPage?) = call {
         val id = when (kiosk) {
-            Kiosk.Music -> YoutubeTrendingMusicLinkHandlerFactory.KIOSK_ID
             Kiosk.Gaming -> YoutubeTrendingGamingVideosLinkHandlerFactory.KIOSK_ID
             Kiosk.Podcasts -> YoutubeTrendingPodcastsEpisodesLinkHandlerFactory.KIOSK_ID
-            Kiosk.Movies -> YoutubeTrendingMoviesAndShowsTrailersLinkHandlerFactory.KIOSK_ID
             Kiosk.Live -> YoutubeLiveLinkHandlerFactory.KIOSK_ID
         }
         val extractor = youtube.kioskList.getExtractorById(id, page?.page)

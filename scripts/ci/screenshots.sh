@@ -74,8 +74,8 @@ adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS || true
 demo_mode
 adb shell am start -W -n "$PKG/.MainActivity" > /dev/null
 sleep 15
-# A fresh install has watched nothing, so Home opens on YouTube's music list.
-tap Music && sleep 8 && shot home
+# A fresh install has watched nothing, so Home opens on For you with nothing in it; the gaming list has more to show.
+tap Gaming && sleep 8 && shot home
 
 # Search, then a channel page, subscribed to; two more channels fill the feed.
 subscribe() { # search words, channel name

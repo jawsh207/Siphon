@@ -54,7 +54,7 @@ class LiveYouTubeTest {
     }
 
     @Test fun publicLists() = runBlocking {
-        // Home's chips; one empty list is fine (YouTube varies them by country), all empty isn't.
+        // Home's chips; one empty list is fine (YouTube varies them by country), two aren't.
         val sizes = Kiosk.entries.associateWith { kiosk ->
             try {
                 source.kiosk(kiosk).items.size
@@ -62,7 +62,22 @@ class LiveYouTubeTest {
                 0
             }
         }
-        assertTrue("every public list is empty: $sizes", sizes.values.count { it > 0 } >= 3)
+        assertTrue("public lists are empty: $sizes", sizes.values.count { it > 0 } >= 2)
+    }
+
+    @Test fun shortsFromOtherChannels() = runBlocking {
+        // The Shorts tab finds channels behind lists like this one, by id, and reads their Shorts tabs.
+        val videos = source.search("#shorts", SearchFilter.Videos).items.filterIsInstance<Video>()
+        val channels = videos.mapNotNull { it.channelUrl?.let(::channelIdOf) }.distinct()
+        assertTrue("no channel ids in search results", channels.isNotEmpty())
+        val found = channels.take(5).any { id ->
+            try {
+                source.channelShorts(id).any { videoIdOf(it.url) != null }
+            } catch (_: SourceException.Unavailable) {
+                false
+            }
+        }
+        assertTrue("no Shorts on any of the channels", found)
     }
 
     @Test fun suggestions() = runBlocking {

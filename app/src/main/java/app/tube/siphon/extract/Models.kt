@@ -95,7 +95,7 @@ data class PlaylistPage(
 )
 
 /** YouTube's public lists that need no account: what's trending in a few areas, and live now. */
-enum class Kiosk { Music, Gaming, Podcasts, Movies, Live }
+enum class Kiosk { Gaming, Podcasts, Live }
 
 /** What sort of search to run, matching YouTube's own search filters. */
 enum class SearchFilter { All, Videos, Channels, Playlists }
