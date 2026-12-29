@@ -1,6 +1,35 @@
 # Changelog
 
 What changed in each release, newest first. Each section becomes that release's notes.
+
+## 0.2.0
+
+Watch later, channel groups, a way to hide suggestions, and Shorts from beyond your subscriptions.
+
+Home and suggestions:
+- Home opens with Continue watching in view
+- Not interested: press and hold a suggested video or Short to hide it, or everything from its
+  channel, with Undo. Settings lists what's hidden
+- The Music and Movies & shows lists are gone, since YouTube always left them empty
+
+Watch later:
+- Save a video from its page, or by pressing and holding it anywhere. Saved videos get a row on Home
+
+Subscriptions:
+- Channel groups: make them in the Subs tab, then show one group at a time there and in the feed
+
+Shorts:
+- Shorts now come from other channels too, not only the ones you subscribe to
+- They always have their own tab, and a switch in Settings turns them off
+
+Player:
+- Next in the playback notification, and Previous goes back a video
+- Drag the mini player up to open the player, which can no longer get stuck part way
+
+Everywhere:
+- Press and hold Siphon's icon for Search, Continue watching and Watch later
+- Messages on empty screens sit in the middle
+
 ## 0.1.6
 
 _Automatic release._
