@@ -16,7 +16,6 @@ import app.tube.siphon.data.isFinished
 import app.tube.siphon.extract.SkipSegment
 import app.tube.siphon.extract.SourceException
 import app.tube.siphon.extract.segmentAt
-import app.tube.siphon.extract.Video
 import app.tube.siphon.extract.choosePlayback
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -41,9 +40,8 @@ private const val RELOAD_GAP_MS = 120_000L
  *   It does this at most once every two minutes per video; after that the error stands.
  * - **Playlists:** when a playlist is being played through (PlayQueue), its next video plays
  *   when one ends; opening any other video ends the queue.
- * - **Autoplay:** when a video ends and autoplay is on (Settings), the first video in its Up next
- *   that isn't a Short, live, or the one just played starts, wherever the user is; the video page
- *   follows along ([SiphonApplication.autoplayed]).
+ * - **Autoplay:** when a video ends and autoplay is on (Settings), the next one starts, wherever
+ *   the user is ([VideoSkipper] chooses and starts it, for playlists too).
  * - **Sleep timer:** pauses at the time set, or stops at the end of the video instead of going
  *   on to the next one ([SiphonApplication.sleepTimer]).
  * - **SponsorBlock:** when a video starts, asks SponsorBlock for its marked parts (sponsors and
@@ -179,32 +177,7 @@ fun PlaybackCare(player: Player?, app: SiphonApplication, onSkipped: (SkipSegmen
         val queued = queue?.next
         if (queue != null && queued == null) app.queue.value = null
         if (queued == null && !app.playerPrefs.autoplay) return
-        app.appScope.launch {
-            val nextUrl = queued?.url ?: run {
-                val related = app.relatedCache[now.url] ?: try {
-                    app.source.video(now.url).related
-                } catch (_: SourceException) {
-                    return@launch
-                }
-                related.filterIsInstance<Video>().firstOrNull { !it.isShort && !it.isLive && it.url != now.url }?.url
-            } ?: return@launch
-            val details = try {
-                app.source.video(nextUrl)
-            } catch (_: SourceException) {
-                return@launch
-            }
-            app.relatedCache[details.video.url] = details.related
-            val plan = choosePlayback(details.streams, details.video.isLive, app.playerPrefs.maxHeight, now.audioOnly) ?: return@launch
-            withContext(Dispatchers.Main) {
-                // Only if nothing else has been started since.
-                if (player.currentMediaItem?.mediaId != now.url || player.playbackState != Player.STATE_ENDED) return@withContext
-                if (queued != null) app.queue.value = queue.advanced()
-                player.setMediaItem(mediaItemFor(details, plan))
-                player.prepare()
-                player.play()
-                app.autoplayed.value = now.url to details.video.url
-            }
-        }
+        app.skipper.next(player, onlyIfEnded = true)
     }
 
     DisposableEffect(player) {

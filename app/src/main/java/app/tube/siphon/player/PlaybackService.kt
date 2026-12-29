@@ -25,7 +25,8 @@ import kotlinx.coroutines.runBlocking
  * Plays videos, on screen or in the background. Running as a media session service is what lets
  * playback carry on with the screen off or the app in the background, with controls in the
  * notification, on the lock screen and on headphones and watches; Android shows the
- * notification by itself while something plays. The app's screens control it through a
+ * notification by itself while something plays, with Previous, play/pause and Next
+ * ([SkippingPlayer]). The app's screens control it through a
  * MediaController (see rememberPlayer).
  *
  * Video requests go through the app's own OkHttp client, so they get the shaping YouTube's video
@@ -83,7 +84,7 @@ class PlaybackService : MediaSessionService() {
                 note(app, "Error on ${player.currentMediaItem?.mediaId?.substringAfter("v=")}: ${error.errorCodeName}: ${describeError(error.cause ?: error)}")
             }
         })
-        session = MediaSession.Builder(this, player)
+        session = MediaSession.Builder(this, SkippingPlayer(player, app.skipper))
             .setSessionActivity(open)
             .setCallback(Callback())
             .build()

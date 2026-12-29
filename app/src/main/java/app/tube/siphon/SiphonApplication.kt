@@ -52,13 +52,16 @@ class SiphonApplication : Application() {
     val relatedCache: MutableMap<String, List<ListItem>> = java.util.concurrent.ConcurrentHashMap()
 
     /**
-     * The last time autoplay moved on: from which video address to which. The video page follows
-     * it when it was showing the video that ended.
+     * The last time playback moved to another video by itself or from the notification: from which
+     * video address to which. The video page follows it when it was showing the first.
      */
     val autoplayed = kotlinx.coroutines.flow.MutableStateFlow<Pair<String, String>?>(null)
 
     /** The playlist being played through, if any (see [app.tube.siphon.player.PlayQueue]). */
     val queue = kotlinx.coroutines.flow.MutableStateFlow<app.tube.siphon.player.PlayQueue?>(null)
+
+    /** Goes to the next or previous video, for autoplay and the notification's buttons. */
+    val skipper: app.tube.siphon.player.VideoSkipper by lazy { app.tube.siphon.player.VideoSkipper(this) }
 
     /** The sleep timer, if one is set (see PlaybackCare). */
     val sleepTimer = kotlinx.coroutines.flow.MutableStateFlow<app.tube.siphon.player.SleepTimer?>(null)

@@ -16,6 +16,9 @@ class PlayQueueTest {
         val second = queue.advanced()
         assertEquals(b, second.current)
         assertNull(second.next)
+        assertEquals(a, second.previous)
+        assertEquals(queue, second.wentBack())
+        assertNull(queue.previous)
     }
 
     @Test fun currentComparedByVideo() {

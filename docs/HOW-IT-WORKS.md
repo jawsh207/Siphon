@@ -262,10 +262,18 @@ picture-in-picture) only the sound is fetched, as in NewPipe; the picture comes 
 does. Turning the phone sideways (or the full-screen button) shows the video alone.
 
 **Autoplay** (on by default; Settings): when a video ends, the first video in its Up next that
-isn't a Short, live, or the same video plays, wherever you are in the app; if the video's page
+isn't a Short, live, the same video or one just played on the way there plays, wherever you are in the app; if the video's page
 was open, the next video's page takes its place.
 
 When YouTube's video server answers "too many requests" (HTTP 429), the player waits before
+The controls are **Previous**, play/pause and **Next**, as in Pluck (`player/SkippingPlayer.kt`).
+Next plays the playlist's next video, or else the first suitable one in Up next, even with
+autoplay off. Previous starts the video again, or in its first three seconds goes back to the video
+played before it, if there was one (`player/PlayTrail.kt`). A paused video stays paused when
+skipping. If the video's page was open, it follows. Finding and starting the other video is in
+`player/VideoSkipper.kt`, which autoplay uses too. Shorts have no Next there; swipe in their viewer
+instead.
+
 trying that piece again, as long as the server asks or 2, 4, 8… seconds, up to six times, rather
 than failing within seconds (`player/YouTubeRetryPolicy.kt`). A refused address (403, 404, 410)
 isn't asked again. YouTube sometimes stops accepting an address after about its first megabyte;
