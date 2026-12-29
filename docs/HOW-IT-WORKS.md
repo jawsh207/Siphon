@@ -256,7 +256,10 @@ play YouTube's live playlist.
 **Mini player** (`ui/video/MiniPlayer.kt`): Back, or the arrow on the video, closes the page but
 keeps the video playing in a bar above the tabs (and at the bottom of search and channel pages),
 with the moving picture, title, play/pause, close and a progress line. Tapping it opens the page
-again; close stops playback.
+again, and so does dragging it up: the page follows the finger out of the mini player, and let go
+past a point (or flicked) it opens, otherwise it goes back. A page can be caught while it's
+opening or shrinking, and always ends up at one or the other (`ui/ScreenPull.kt`). Close stops
+playback.
 
 **Playing in the background:** playback runs in a media service (`player/PlaybackService.kt`),
 so it carries on with the screen off, with controls in the notification, on the lock screen and

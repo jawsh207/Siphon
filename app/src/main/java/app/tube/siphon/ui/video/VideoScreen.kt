@@ -391,7 +391,7 @@ fun VideoScreen(
         // is the video and what's under it, with the screen below showing above.
         Box(
             Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars)
-                .graphicsLayer { alpha = 1f - ((pull?.offset?.value ?: 0f) / 32.dp.toPx()).coerceIn(0f, 1f) }
+                .graphicsLayer { alpha = 1f - ((pull?.offset ?: 0f) / 32.dp.toPx()).coerceIn(0f, 1f) }
                 .background(pageColor),
         )
     }

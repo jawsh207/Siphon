@@ -125,6 +125,7 @@ import app.tube.siphon.player.rememberPlayer
 import app.tube.siphon.player.rememberPlaybackState
 import app.tube.siphon.player.PlaybackCare
 import app.tube.siphon.ui.video.MiniPlayer
+import app.tube.siphon.ui.video.MiniPlayerPull
 import androidx.compose.foundation.layout.Column
 import app.tube.siphon.ui.video.VideoScreen
 import androidx.compose.runtime.CompositionLocalProvider
@@ -152,7 +153,19 @@ fun SiphonApp() {
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val messenger = remember { Messenger(snackbar, scope) }
-    val open: (Screen) -> Unit = { stack.add(it) }
+    val pull = remember { ScreenPull(scope) }
+    val open: (Screen) -> Unit = { screen ->
+        // The same thing twice is a double tap.
+        if (screen != stack.last()) {
+            if (screen is Screen.Video) {
+                // It starts at full size whatever the last page was doing, unless it's being
+                // pulled up out of the mini player, and doesn't follow a move made before it opened.
+                if (!pull.opening) pull.reset()
+                app.autoplayed.value = null
+            }
+            stack.add(screen)
+        }
+    }
     // Closing a video's page goes back to the screen it sits over (pageBase): past any video
     // pages opened from it, so shrinking a video always lands on the same kind of screen.
     // Closing anything else goes back one screen.
@@ -209,14 +222,26 @@ fun SiphonApp() {
         val what = context.getString(categoryLabel(segment.category))
         messenger.show(context.getString(R.string.sponsor_skipped, what), context.getString(R.string.undo)) { player?.seekTo(segment.startMs) }
     })
+    // Opening the page from the mini player. If a page is still on its way down into it, that one
+    // comes back up rather than another opening on top.
+    val openPlaying: (String) -> Unit = { url -> if (stack.last() is Screen.Video) pull.expand() else open(Screen.Video(url)) }
+    val miniPull = remember {
+        object : MiniPlayerPull {
+            override fun start(url: String) {
+                if (stack.last() !is Screen.Video) pull.startOpening { open(Screen.Video(url)) }
+            }
+            override fun drag(amount: Float) = pull.drag(amount)
+            override fun release(far: Float, velocity: Float) = pull.releaseOpening(far, velocity) { if (stack.last() is Screen.Video) back() }
+            override fun interrupted() = pull.expand()
+        }
+    }
     val miniPlayer: @Composable () -> Unit = {
-        MiniPlayer(player, playback, onOpen = { open(Screen.Video(it)) })
+        MiniPlayer(player, playback, onOpen = openPlaying, pull = miniPull)
     }
 
-    val pull = remember { ScreenPull(scope) }
     val miniSpot = remember { MiniPlayerSpot() }
     // What each kind of screen shows.
-    val screenContent: @Composable (Int, Screen) -> Unit = { _, screen ->
+    val screenContent: @Composable (Int, Screen) -> Unit = { index, screen ->
         when (screen) {
             Screen.Home -> Home(
                 app = app,
@@ -256,7 +281,8 @@ fun SiphonApp() {
             is Screen.Video -> VideoScreen(
                 url = screen.url,
                 app = app,
-                onBack = back,
+                // Only while it's on top: Back may already have closed it as it was shrinking.
+                onBack = { if (stack.lastIndex == index && stack.last() is Screen.Video) back() },
                 onFollow = { next ->
                     // Autoplay moved on: the next video's page takes this one's place.
                     saved.removeState(entryKey(stack.lastIndex, stack.last()))
@@ -317,7 +343,8 @@ fun SiphonApp() {
             // The mini player floats at the bottom of other screens; Home has it above its tabs.
             // It's drawn under a video's page too, for the page to shrink into.
             val base = stack[baseIndex]
-            if (base is Screen.Search || base is Screen.Channel || base is Screen.Playlist || base is Screen.MyPlaylist) {
+            val floating = base is Screen.Search || base is Screen.Channel || base is Screen.Playlist || base is Screen.MyPlaylist
+            if (floating) {
                 CompositionLocalProvider(LocalOnTop provides !overlay) {
                     Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding()) { miniPlayer() }
                 }
@@ -334,8 +361,8 @@ fun SiphonApp() {
                     val slide = spring<IntOffset>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
                     val fade = spring<Float>(stiffness = Spring.StiffnessMedium)
                     when {
-                        // Dragged away: already off screen.
-                        pull.closing -> EnterTransition.None togetherWith ExitTransition.None
+                        // Dragged away, already off screen, or pulled up from the mini player.
+                        pull.closing || pull.opening -> EnterTransition.None togetherWith ExitTransition.None
                         initialState == null && grew -> (slideInVertically(slide) { it / 4 } + fadeIn(fade)) togetherWith ExitTransition.None
                         initialState == null -> fadeIn(fade) togetherWith ExitTransition.None
                         targetState == null && !grew -> EnterTransition.None togetherWith (slideOutVertically(slide) { it / 4 } + fadeOut(fade))
@@ -351,11 +378,11 @@ fun SiphonApp() {
                         .graphicsLayer {
                             val target = spot
                             if (target == null) {
-                                translationY = pull.offset.value
+                                translationY = pull.offset
                             } else {
                                 // Its picture moves and shrinks onto the mini player's, and the
                                 // rest of the page is cut away below the picture as it goes.
-                                val f = (pull.offset.value / pull.height).coerceIn(0f, 1f)
+                                val f = (pull.offset / pull.height).coerceIn(0f, 1f)
                                 val scale = lerp(1f, target.width / size.width, f)
                                 transformOrigin = TransformOrigin(0f, 0f)
                                 scaleX = scale
@@ -375,7 +402,9 @@ fun SiphonApp() {
                     }
                 }
             }
-            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp))
+            // Above the floating mini player, so a message doesn't cover it.
+            val raise = if (floating && !overlay && playback.item != null) 74.dp else 0.dp
+            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = raise).padding(16.dp))
         }
     }
 }

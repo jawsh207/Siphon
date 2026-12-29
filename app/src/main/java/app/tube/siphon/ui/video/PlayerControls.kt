@@ -201,46 +201,56 @@ fun VideoPlayer(
             .pointerInput(inPip, pagePull, fullScreen) {
                 if (inPip) return@pointerInput
                 val far = 96.dp.toPx()
-                detectVerticalDragGestures(
-                    onDragStart = { start ->
-                        zone = if (fullScreen) swipeZone(start.x, size.width.toFloat()) else SwipeZone.Middle
-                        if (zone != SwipeZone.Middle) levels.start(zone)
-                    },
-                    onDragEnd = {
-                        if (zone != SwipeZone.Middle) {
-                            levels.end()
-                        } else if (pagePull != null) {
-                            pagePull.release(far) { currentDismiss() }
-                        } else {
-                            val gone = pull.value > far
-                            pullScope.launch {
-                                if (gone) currentDismiss()
-                                pull.animateTo(0f, spring(dampingRatio = Spring.DampingRatioMediumBouncy))
+                // Whether the page is being dragged, to put it back if this is cut off part way
+                // (another video taking the page's place, the phone turned).
+                var held = false
+                try {
+                    detectVerticalDragGestures(
+                        onDragStart = { start ->
+                            zone = if (fullScreen) swipeZone(start.x, size.width.toFloat()) else SwipeZone.Middle
+                            if (zone != SwipeZone.Middle) levels.start(zone)
+                            held = true
+                        },
+                        onDragEnd = {
+                            held = false
+                            if (zone != SwipeZone.Middle) {
+                                levels.end()
+                            } else if (pagePull != null) {
+                                pagePull.release(far) { currentDismiss() }
+                            } else {
+                                val gone = pull.value > far
+                                pullScope.launch {
+                                    if (gone) currentDismiss()
+                                    pull.animateTo(0f, spring(dampingRatio = Spring.DampingRatioMediumBouncy))
+                                }
                             }
-                        }
-                    },
-                    onDragCancel = {
-                        if (zone != SwipeZone.Middle) {
-                            levels.end()
-                        } else if (pagePull != null) {
-                            pagePull.release(Float.MAX_VALUE) {}
-                        } else {
-                            pullScope.launch { pull.animateTo(0f, spring()) }
-                        }
-                    },
-                    onVerticalDrag = { change, amount ->
-                        change.consume()
-                        if (zone != SwipeZone.Middle) {
-                            levels.drag(amount, size.height.toFloat())
-                            touched++
-                        } else if (pagePull != null) {
-                            pagePull.drag(amount)
-                        } else {
-                            // Down only, with some resistance so it feels attached.
-                            pullScope.launch { pull.snapTo((pull.value + amount * 0.6f).coerceAtLeast(0f)) }
-                        }
-                    },
-                )
+                        },
+                        onDragCancel = {
+                            held = false
+                            if (zone != SwipeZone.Middle) {
+                                levels.end()
+                            } else if (pagePull != null) {
+                                pagePull.expand()
+                            } else {
+                                pullScope.launch { pull.animateTo(0f, spring()) }
+                            }
+                        },
+                        onVerticalDrag = { change, amount ->
+                            change.consume()
+                            if (zone != SwipeZone.Middle) {
+                                levels.drag(amount, size.height.toFloat())
+                                touched++
+                            } else if (pagePull != null) {
+                                pagePull.drag(amount)
+                            } else {
+                                // Down only, with some resistance so it feels attached.
+                                pullScope.launch { pull.snapTo((pull.value + amount * 0.6f).coerceAtLeast(0f)) }
+                            }
+                        },
+                    )
+                } finally {
+                    if (held) pagePull?.expand()
+                }
             }
             .pointerInput(player) {
             detectTapGestures(
