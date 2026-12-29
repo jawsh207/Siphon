@@ -12,9 +12,9 @@ restores it.
 
 ## Screenshots
 
-<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="200" alt="The feed from your subscriptions"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="200" alt="Search"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="200" alt="A channel page">
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="200" alt="The feed, with channel groups"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="200" alt="Subscriptions, sorted into groups"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="200" alt="A video's menu, with Watch later">
 
-<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" width="200" alt="Subscriptions"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/5.png" width="200" alt="The feed in dark mode"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/6.png" width="200" alt="Settings">
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" width="200" alt="Search"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/5.png" width="200" alt="The feed in dark mode"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/6.png" width="200" alt="A channel">
 
 Taken on an emulator by the Screenshots workflow (`.github/workflows/screenshots.yml`).
 
