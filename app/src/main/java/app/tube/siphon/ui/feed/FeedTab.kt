@@ -72,9 +72,8 @@ private const val FEED_LIMIT = 500
  * The Feed tab: every subscribed channel's uploads from the last 90 days, newest first, under
  * Today, Yesterday, This week, This month and Older. Videos found since the feed was last looked
  * at are marked New. Pull down to refresh; it also refreshes by itself when opened if it hasn't
- * for half an hour (and in the background, see FeedWorker). Shorts are included only when
- * Settings → Show Shorts in feed is on; otherwise they have their own tab. Each video shows its
- * channel, views and age.
+ * for half an hour (and in the background, see FeedWorker). Shorts are left out; they have their
+ * own tab. Each video shows its channel, views and age.
  */
 @Composable
 fun FeedTab(
@@ -89,8 +88,7 @@ fun FeedTab(
     val scope = rememberCoroutineScope()
     val messenger = LocalMessenger.current
     val resources = LocalContext.current.resources
-    val showShorts by prefs.showShortsFlow.collectAsState()
-    val videosFlow = remember(showShorts) { feed.observe(showShorts, FEED_LIMIT) }
+    val videosFlow = remember { feed.observe(FEED_LIMIT) }
     val videos by videosFlow.collectAsState(initial = null)
     val subscriptionCount by remember { subscriptions.observeAll().map { it.size } }.collectAsState(initial = null)
     val progress by refresher.progress.collectAsState()
@@ -167,7 +165,7 @@ fun FeedTab(
 }
 
 /**
- * One video in the feed: a full-width thumbnail (with its length when known, or Short), then the
+ * One video in the feed: a full-width thumbnail (with its length when known), then the
  * title, and "channel · 3 hours ago", with a New label for videos found since the feed was last
  * looked at.
  */
@@ -179,7 +177,6 @@ private fun FeedCard(video: FeedVideo, isNew: Boolean, now: Long, onClick: () ->
             Thumbnail(video.thumbnailUrl)
             val badge = when {
                 video.isLive -> stringResource(R.string.live)
-                video.isShort -> stringResource(R.string.short_video)
                 else -> formatDuration(video.durationSeconds).ifEmpty { null }
             }
             if (badge != null) Badge(badge, live = video.isLive, modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp))

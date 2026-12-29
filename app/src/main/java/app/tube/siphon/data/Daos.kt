@@ -54,13 +54,13 @@ interface SubscriptionDao {
 /** The subscription feed. */
 @Dao
 interface FeedDao {
-    /** The feed, newest first, with or without Shorts, updating as it changes. */
-    @Query("SELECT * FROM feed WHERE (:includeShorts OR NOT isShort) ORDER BY uploadedAt DESC LIMIT :limit")
-    fun observe(includeShorts: Boolean, limit: Int): Flow<List<FeedVideo>>
+    /** The feed without its Shorts, newest first, updating as it changes. */
+    @Query("SELECT * FROM feed WHERE NOT isShort ORDER BY uploadedAt DESC LIMIT :limit")
+    fun observe(limit: Int): Flow<List<FeedVideo>>
 
-    /** Just the Shorts in the feed, newest first, updating as it changes. */
+    /** Subscribed channels' Shorts, newest first, for the Shorts tab. */
     @Query("SELECT * FROM feed WHERE isShort ORDER BY uploadedAt DESC LIMIT :limit")
-    fun observeShorts(limit: Int): Flow<List<FeedVideo>>
+    suspend fun shorts(limit: Int): List<FeedVideo>
 
     /** One channel's videos in the feed, for merging with freshly fetched ones. */
     @Query("SELECT * FROM feed WHERE channelId = :channelId")

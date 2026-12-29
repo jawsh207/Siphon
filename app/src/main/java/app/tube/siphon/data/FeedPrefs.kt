@@ -8,8 +8,8 @@ import kotlinx.coroutines.flow.asStateFlow
 /**
  * The feed's small settings and bookkeeping, kept in the app's preferences (backed up with the
  * database): when it was last refreshed, up to when its videos have been seen (anything found
- * after that is marked New), and whether it shows Shorts, and how often it
- * refreshes in the background.
+ * after that is marked New), whether the app has a Shorts tab, and how often the feed refreshes
+ * in the background.
  */
 class FeedPrefs(context: Context) {
     private val prefs = context.getSharedPreferences("feed", Context.MODE_PRIVATE)
@@ -24,20 +24,20 @@ class FeedPrefs(context: Context) {
         get() = prefs.getLong("seenUntil", 0)
         set(value) = prefs.edit().putLong("seenUntil", value).apply()
 
-    private val _showShorts = MutableStateFlow(prefs.getBoolean("showShorts", false))
+    private val _shortsOn = MutableStateFlow(prefs.getBoolean("shortsOn", true))
 
     /**
-     * Where Shorts go: in the feed with everything else (true), or in their own Shorts tab
-     * (false, the default), which is shown only then.
+     * Whether the Shorts tab is shown (it is unless turned off). Shorts are never in the feed,
+     * either way.
      */
-    val showShortsFlow: StateFlow<Boolean> = _showShorts.asStateFlow()
+    val shortsOnFlow: StateFlow<Boolean> = _shortsOn.asStateFlow()
 
-    /** The current value of [showShortsFlow]; setting it updates the feed and tabs at once. */
-    var showShorts: Boolean
-        get() = _showShorts.value
+    /** The current value of [shortsOnFlow]; setting it updates the tabs at once. */
+    var shortsOn: Boolean
+        get() = _shortsOn.value
         set(value) {
-            prefs.edit().putBoolean("showShorts", value).apply()
-            _showShorts.value = value
+            prefs.edit().putBoolean("shortsOn", value).apply()
+            _shortsOn.value = value
         }
 
     /** Whether new uploads are announced in notifications after a background refresh. */

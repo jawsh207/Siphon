@@ -12,17 +12,22 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.SmartDisplay
+import androidx.compose.material3.Button
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,48 +38,69 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.tube.siphon.R
-import app.tube.siphon.data.FeedDao
-import app.tube.siphon.data.FeedVideo
+import app.tube.siphon.extract.Video
 import app.tube.siphon.ui.components.EmptyState
+import app.tube.siphon.ui.components.ErrorState
 import coil3.compose.AsyncImage
-
-/** How many Shorts the tab shows at most. */
-private const val SHORTS_LIMIT = 300
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 /**
- * The Shorts tab: Shorts from subscribed channels (from the feed, so the last 90 days), newest
- * first, as a grid of tall cards. Tapping one opens the full-screen viewer at that Short, from
- * where the rest can be swiped through.
+ * The Shorts tab: Shorts from subscribed channels mixed with others ([ShortsState]), as a grid of
+ * tall cards that loads more near the end. Tapping one opens the full-screen viewer at that
+ * Short, from where the rest can be swiped through. Pull down to make the list again.
  */
 @Composable
-fun ShortsTab(feed: FeedDao, onOpen: (List<String>, Int) -> Unit, modifier: Modifier = Modifier) {
-    val shorts by remember { feed.observeShorts(SHORTS_LIMIT) }.collectAsState(initial = null)
-    val list = shorts ?: return
-    if (list.isEmpty()) {
-        EmptyState(
-            Icons.Rounded.SmartDisplay,
-            stringResource(R.string.shorts_empty_title),
-            stringResource(R.string.shorts_empty_body),
-            modifier,
-        )
-        return
+fun ShortsTab(state: ShortsState, onOpen: (List<String>, Int) -> Unit, modifier: Modifier = Modifier) {
+    LaunchedEffect(state) { state.refresh() }
+    val list = state.items
+    val error = state.error
+    val grid = rememberTopGridState()
+    LaunchedEffect(grid, state) {
+        // The size too, so a part too short to fill the screen is followed by another.
+        snapshotFlow { (grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) to state.items.size }
+            .distinctUntilChanged()
+            .collect { (last, size) -> if (size > 0 && last >= size - 9 && state.error == null) state.loadMore() }
     }
-    val ids = remember(list) { list.map { it.videoId } }
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(112.dp),
-        state = rememberTopGridState(),
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(12.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        itemsIndexed(list, key = { _, it -> it.videoId }) { index, short -> ShortCard(short) { onOpen(ids, index) } }
+    PullToRefreshBox(isRefreshing = state.loading, onRefresh = { state.refresh(force = true) }, modifier = modifier.fillMaxSize()) {
+        when {
+            list.isNotEmpty() -> {
+                val ids = remember(list) { list.map { it.id } }
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(112.dp),
+                    state = grid,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    itemsIndexed(list, key = { _, it -> it.id }) { index, short -> ShortCard(short) { onOpen(ids, index) } }
+                    if (state.loadingMore) {
+                        item(key = "more", span = { GridItemSpan(maxLineSpan) }) {
+                            Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { LoadingIndicator() }
+                        }
+                    } else if (error != null) {
+                        item(key = "more-error", span = { GridItemSpan(maxLineSpan) }) {
+                            Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                                TextButton(onClick = { state.loadMore() }) { Text(stringResource(R.string.load_more_failed)) }
+                            }
+                        }
+                    }
+                }
+            }
+            error != null -> ErrorState(error, { state.refresh(force = true) })
+            state.ended -> EmptyState(
+                Icons.Rounded.SmartDisplay,
+                stringResource(R.string.shorts_empty_title),
+                stringResource(R.string.shorts_empty_body),
+                action = { Button(onClick = { state.refresh(force = true) }) { Text(stringResource(R.string.try_again)) } },
+            )
+        }
     }
 }
 
 /** One Short: its picture filling a tall card, with its title over a shade at the bottom. */
 @Composable
-private fun ShortCard(short: FeedVideo, onClick: () -> Unit) {
+private fun ShortCard(short: Video, onClick: () -> Unit) {
     Box(Modifier.fillMaxWidth().aspectRatio(9f / 16f).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest).clickable(onClick = onClick)) {
         AsyncImage(model = short.thumbnailUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         Column(

@@ -110,6 +110,7 @@ import app.tube.siphon.ui.feed.FeedTab
 import app.tube.siphon.ui.home.HomeState
 import app.tube.siphon.ui.home.HomeTab
 import app.tube.siphon.ui.history.HistoryTab
+import app.tube.siphon.ui.shorts.ShortsState
 import app.tube.siphon.ui.shorts.ShortsTab
 import app.tube.siphon.ui.shorts.ShortsViewer
 import app.tube.siphon.extract.videoIdOf
@@ -196,6 +197,8 @@ fun SiphonApp() {
         if (screen != null) open(screen) else messenger.show(notALink)
     }
     val homeState = remember { HomeState(app, app.appScope) }
+    // The Shorts tab's list, kept the same way; the viewer carries on through it.
+    val shortsState = remember { ShortsState(app, homeState, app.appScope) }
     // One connection to the playback service for the whole app, and the care it gets anywhere
     // (history, recovering stuck playback).
     val player = rememberPlayer()
@@ -218,6 +221,7 @@ fun SiphonApp() {
             Screen.Home -> Home(
                 app = app,
                 homeState = homeState,
+                shortsState = shortsState,
                 miniPlayer = miniPlayer,
                 onSettings = { open(Screen.Settings) },
                 onOpenItem = openItem,
@@ -244,7 +248,11 @@ fun SiphonApp() {
                 onOpen = openItem,
             )
             Screen.Settings -> SettingsScreen(app, rememberSubscriptionFiles(app.subscriptions), onBack = back)
-            is Screen.Shorts -> ShortsViewer(screen.ids, screen.index, app, onBack = back, onOpenChannel = { open(Screen.Channel(it)) })
+            is Screen.Shorts -> {
+                // The list as it was when opened, then whatever the tab has loaded since.
+                val ids = remember(screen.ids, shortsState.items) { (screen.ids + shortsState.items.map { it.id }).distinct() }
+                ShortsViewer(ids, screen.index, app, onNearEnd = shortsState::loadMore, onBack = back, onOpenChannel = { open(Screen.Channel(it)) })
+            }
             is Screen.Video -> VideoScreen(
                 url = screen.url,
                 app = app,
@@ -374,7 +382,7 @@ fun SiphonApp() {
 
 /**
  * The main screen: the search bar pinned above the current tab, and the tabs along the bottom:
- * Home, Feed, Shorts, Subs and History, which can also be swiped between; tapping the open
+ * Home, Feed, Shorts (unless turned off), Subs and History, which can also be swiped between; tapping the open
  * tab again takes it back to the top. The search bar ends
  * with Settings, and on the Subscriptions tab a list/grid switch too.
  */
@@ -382,6 +390,7 @@ fun SiphonApp() {
 private fun Home(
     app: SiphonApplication,
     homeState: HomeState,
+    shortsState: ShortsState,
     miniPlayer: @Composable () -> Unit,
     onSettings: () -> Unit,
     onOpenItem: (ListItem) -> Unit,
@@ -407,10 +416,10 @@ private fun Home(
         }
         IconButton(onClick = onSettings) { Icon(Icons.Rounded.Settings, stringResource(R.string.settings)) }
     }
-    // The Shorts tab shows only when Shorts are kept out of the feed (Settings).
-    val shortsInFeed by app.feedPrefs.showShortsFlow.collectAsState()
-    val tabs = Tab.entries.filter { it != Tab.Shorts || !shortsInFeed }
-    LaunchedEffect(shortsInFeed) { if (shortsInFeed && tab == Tab.Shorts) tab = Tab.Feed }
+    // The Shorts tab can be turned off in Settings.
+    val shortsOn by app.feedPrefs.shortsOnFlow.collectAsState()
+    val tabs = Tab.entries.filter { it != Tab.Shorts || shortsOn }
+    LaunchedEffect(shortsOn) { if (!shortsOn && tab == Tab.Shorts) tab = Tab.Feed }
     // Back from another tab returns Home before leaving the app.
     BackHandler(enabled = tab != Tab.Home && LocalOnTop.current) { tab = Tab.Home }
     // The tabs sit side by side and can be swiped between. [tab] follows a swipe once it settles;
@@ -476,7 +485,7 @@ private fun Home(
                     onImport = files.import,
                     modifier = Modifier.padding(padding),
                 )
-                Tab.Shorts -> ShortsTab(feed = app.database.feed(), onOpen = onOpenShorts, modifier = Modifier.padding(padding))
+                Tab.Shorts -> ShortsTab(state = shortsState, onOpen = onOpenShorts, modifier = Modifier.padding(padding))
                 Tab.Subscriptions -> SubscriptionsTab(
                     subscriptions = subscriptions,
                     files = files,

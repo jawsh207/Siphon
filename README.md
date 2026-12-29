@@ -23,8 +23,8 @@ Taken on an emulator by the Screenshots workflow (`.github/workflows/screenshots
 Early. Done so far:
 
 - The app's frame and theme, with the search bar above five tabs: **Home** (continue watching,
-  suggestions from what you've watched, and YouTube's music, gaming, podcast, movie and live
-  lists), **Feed**, **Shorts** (from your subscriptions, with a full-screen swipe viewer; or in the feed instead, set in Settings),
+  suggestions from what you've watched, and YouTube's gaming, podcast and live
+  lists), **Feed**, **Shorts** (from your subscriptions and other channels, with a full-screen swipe viewer; can be turned off in Settings),
   **Subs** and **History**. Tapping the open tab again scrolls it back to the top.
 - **Search:** suggestions from YouTube and from your past searches while you type, results for
   videos, channels and playlists with All / Videos / Channels / Playlists filters, and more

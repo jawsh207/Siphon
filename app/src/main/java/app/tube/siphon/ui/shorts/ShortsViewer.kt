@@ -57,18 +57,22 @@ private const val SHORTS_MAX_HEIGHT = 1080
 /**
  * Full-screen Shorts: swipe up and down between them. The one on screen plays on a loop; tap to
  * pause or play. Its title, channel (tap to open) and views show at the bottom. Each Short's
- * details load as it comes near, a page ahead. Leaving the viewer stops playback.
+ * details load as it comes near, a page ahead. Swiping near the end of [ids] calls [onNearEnd],
+ * which may make the list longer. Leaving the viewer stops playback.
  */
 @Composable
-fun ShortsViewer(ids: List<String>, start: Int, app: SiphonApplication, onBack: () -> Unit, onOpenChannel: (String) -> Unit) {
+fun ShortsViewer(ids: List<String>, start: Int, app: SiphonApplication, onNearEnd: () -> Unit, onBack: () -> Unit, onOpenChannel: (String) -> Unit) {
     val player = LocalPlayer.current
     val playback = rememberPlaybackState(player)
     val pager = rememberPagerState(initialPage = start.coerceIn(0, (ids.size - 1).coerceAtLeast(0))) { ids.size }
     val details = remember { mutableStateMapOf<String, VideoDetails>() }
     val failed = remember { mutableStateMapOf<String, Boolean>() }
 
-    // Load the Short on screen and the next one, so swiping on is quick.
-    LaunchedEffect(pager.currentPage) {
+    LaunchedEffect(pager.currentPage, ids.size) { if (pager.currentPage >= ids.size - 5) onNearEnd() }
+    // Load the Short on screen and the next one, so swiping on is quick. Runs again if the next
+    // one only arrives now, but not each time the list grows, which would restart the loading.
+    val hasNext = pager.currentPage < ids.lastIndex
+    LaunchedEffect(pager.currentPage, hasNext) {
         for (index in listOf(pager.currentPage, pager.currentPage + 1)) {
             val id = ids.getOrNull(index) ?: continue
             if (id in details || failed[id] == true) continue

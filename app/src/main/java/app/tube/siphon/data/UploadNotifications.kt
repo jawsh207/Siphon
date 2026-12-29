@@ -22,11 +22,10 @@ private const val SEPARATE_MAX = 4
 /**
  * The uploads to announce after a background refresh: found since [sinceMs] (the last time
  * uploads were announced), uploaded within the last two days (a channel just subscribed to
- * brings its older videos, which aren't news), not live, and Shorts only if they're shown in the
- * feed ([includeShorts]). Newest first.
+ * brings its older videos, which aren't news), and neither live nor Shorts. Newest first.
  */
-fun uploadsToNotify(videos: List<FeedVideo>, sinceMs: Long, nowMs: Long, includeShorts: Boolean): List<FeedVideo> =
-    videos.filter { it.firstSeenAt > sinceMs && it.uploadedAt > nowMs - NOTIFY_WITHIN_MS && !it.isLive && (includeShorts || !it.isShort) }
+fun uploadsToNotify(videos: List<FeedVideo>, sinceMs: Long, nowMs: Long): List<FeedVideo> =
+    videos.filter { it.firstSeenAt > sinceMs && it.uploadedAt > nowMs - NOTIFY_WITHIN_MS && !it.isLive && !it.isShort }
         .sortedByDescending { it.uploadedAt }
 
 /**

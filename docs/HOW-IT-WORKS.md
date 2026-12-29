@@ -28,8 +28,8 @@ its scroll position and typed text.
 | --- | --- | --- |
 | Home screen | The search bar (with Settings at its end) above the five tabs | `ui/SiphonApp.kt`, `ui/components/SearchPill.kt` |
 | Home tab | Continue watching, For you, and YouTube's public lists | `ui/home/HomeTab.kt`, `ui/home/HomeState.kt` |
-| Feed tab | New videos from subscribed channels, by date (Shorts too, if set) | `ui/feed/FeedTab.kt` |
-| Shorts tab | Shorts from subscribed channels as a grid (shown when Shorts aren't in the feed) | `ui/shorts/ShortsTab.kt` |
+| Feed tab | New videos from subscribed channels, by date (without Shorts) | `ui/feed/FeedTab.kt` |
+| Shorts tab | Shorts from subscribed channels and others as a grid (unless turned off) | `ui/shorts/ShortsTab.kt`, `ui/shorts/ShortsState.kt` |
 | Shorts viewer | Full-screen Shorts, swiping up and down | `ui/shorts/ShortsViewer.kt` |
 | Subs tab | Subscribed channels as a list or grid | `ui/subscriptions/SubscriptionsTab.kt` |
 | History tab | Watched videos by day, with how far each got; your playlists under Playlists; downloads under Downloads | `ui/history/HistoryTab.kt`, `ui/history/DownloadsList.kt` |
@@ -73,8 +73,14 @@ if it's more than three hours old, or by pulling down. The other chips are YouTu
 lists: **Gaming**, **Podcasts** and **Live**. (YouTube removed its
 general Trending page in 2025.)
 
-**Shorts** shows Shorts from subscribed channels (the last 90 days, from the feed) as a grid of
-tall cards. Tapping one opens the full-screen viewer: swipe up and down between them; the one on
+**Shorts** shows a grid of tall cards: Shorts from subscribed channels (the last 90 days, from the
+feed), each followed by two from channels you don't subscribe to (`data/ShortsMix.kt`). YouTube
+gives no Shorts recommendations without an account, so those channels are the ones behind videos
+you've watched and Home's suggestions, in a new order each time; when they run out, or with nothing
+watched yet, they come from a search for "#shorts" and the gaming and podcast lists. The newest
+few Shorts of each channel are used, leaving out ones already watched. More load near the end of
+the list. It's made again when the tab opens if it's more than three hours old or the feed has
+refreshed since, or by pulling down; the first ones are kept for the next launch. Tapping one opens the full-screen viewer: swipe up and down between them, with more loading as you go; the one on
 screen plays on a loop, tap to pause; its channel (tap to open), title and views show at the
 bottom. Leaving the viewer stops it.
 
@@ -139,9 +145,8 @@ day). Each video shows a full-width thumbnail, its title, channel, views (from t
 refreshed each time) and age ("3 hr. ago", in the phone's language). Videos found since the feed
 was last looked at carry a **New** label; leaving the tab marks everything as seen.
 
-Where Shorts go is set in Settings → **Show Shorts in feed**: on, they're in the feed with
-everything else and there's no Shorts tab; off (the default), they're left out of the feed and
-shown in their own Shorts tab instead.
+Shorts are left out of the feed; they have their own tab. Settings → **Shorts** turns that tab off
+(it's on to start with); channel pages keep their Shorts tab either way.
 
 The feed is filled by `data/FeedRefresher.kt`, which fetches each subscribed channel's RSS feed,
 four channels at a time, and merges the result with what's saved. It runs:
@@ -261,11 +266,6 @@ sound with the app out of sight instead. While the app is out of sight (and not 
 picture-in-picture) only the sound is fetched, as in NewPipe; the picture comes back when the app
 does. Turning the phone sideways (or the full-screen button) shows the video alone.
 
-**Autoplay** (on by default; Settings): when a video ends, the first video in its Up next that
-isn't a Short, live, the same video or one just played on the way there plays, wherever you are in the app; if the video's page
-was open, the next video's page takes its place.
-
-When YouTube's video server answers "too many requests" (HTTP 429), the player waits before
 The controls are **Previous**, play/pause and **Next**, as in Pluck (`player/SkippingPlayer.kt`).
 Next plays the playlist's next video, or else the first suitable one in Up next, even with
 autoplay off. Previous starts the video again, or in its first three seconds goes back to the video
@@ -274,6 +274,11 @@ skipping. If the video's page was open, it follows. Finding and starting the oth
 `player/VideoSkipper.kt`, which autoplay uses too. Shorts have no Next there; swipe in their viewer
 instead.
 
+**Autoplay** (on by default; Settings): when a video ends, the first video in its Up next that
+isn't a Short, live, the same video or one just played on the way there plays, wherever you are in the app; if the video's page
+was open, the next video's page takes its place.
+
+When YouTube's video server answers "too many requests" (HTTP 429), the player waits before
 trying that piece again, as long as the server asks or 2, 4, 8… seconds, up to six times, rather
 than failing within seconds (`player/YouTubeRetryPolicy.kt`). A refused address (403, 404, 410)
 isn't asked again. YouTube sometimes stops accepting an address after about its first megabyte;
@@ -330,7 +335,7 @@ The gear at the end of the search bar opens Settings (`ui/settings/SettingsScree
   like-and-subscribe reminders to start with; intros, end cards, previews, filler and non-music
   parts can be added), and whether to skip automatically or show a Skip button. These apply from
   the next video that starts.
-- **Feed:** show Shorts in the feed (on) or in their own tab (off), and how often it refreshes in the
+- **Feed:** whether there's a Shorts tab, and how often the feed refreshes in the
   background: off, or about every 1, 3 (the default), 6 or 12 hours.
 - **Subscriptions:** import from NewPipe, export.
 - **History:** keep watch history (off stops saving what's watched and where it was left), clear
@@ -370,7 +375,7 @@ video, playlist or channel; anything else gets a message.
 
 **Upload notifications** (`data/UploadNotifications.kt`): after the background refresh, videos
 it found since the last announcement, uploaded within two days (so a channel just subscribed to
-doesn't announce its older videos), not live, and Shorts only if they're in the feed, are
+doesn't announce its older videos), and neither live nor Shorts, are
 announced: one notification each, or a single summary for more than four. Tapping one opens the
 video. They're on unless turned off in Settings → Feed, and need Android's notification
 permission.

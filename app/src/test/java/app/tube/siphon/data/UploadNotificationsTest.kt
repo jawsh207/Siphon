@@ -20,7 +20,6 @@ class UploadNotificationsTest {
             video("short", seen = now, uploaded = now - 1000, short = true),
             video("live", seen = now, uploaded = now - 1000, live = true),
         )
-        assertEquals(listOf("newer", "new"), uploadsToNotify(videos, since, now, includeShorts = false).map { it.videoId })
-        assertEquals(listOf("newer", "new", "short"), uploadsToNotify(videos, since, now, includeShorts = true).map { it.videoId })
+        assertEquals(listOf("newer", "new"), uploadsToNotify(videos, since, now).map { it.videoId })
     }
 }

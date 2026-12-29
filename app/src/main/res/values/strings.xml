@@ -162,8 +162,8 @@
     <string name="settings_pip_summary">Keep the video in a small window when you leave the app from a video\'s page</string>
     <string name="settings_dislikes">Dislikes</string>
     <string name="settings_dislikes_summary">Show dislike estimates from Return YouTube Dislike. Sends the video\'s ID to returnyoutubedislikeapi.com.</string>
-    <string name="settings_shorts">Show Shorts in feed</string>
-    <string name="settings_shorts_summary">On: Shorts appear in the feed with everything else. Off: they get their own Shorts tab.</string>
+    <string name="settings_shorts">Shorts</string>
+    <string name="settings_shorts_summary">Show the Shorts tab, with Shorts from your subscriptions and other channels</string>
     <string name="settings_refresh">Background refresh</string>
     <string name="settings_refresh_off">Off: only when the feed is opened or pulled down</string>
     <plurals name="settings_refresh_every">
@@ -201,7 +201,7 @@
 
     <!-- Shorts -->
     <string name="shorts_empty_title">No Shorts yet</string>
-    <string name="shorts_empty_body">Shorts from channels you subscribe to show up here once the feed has refreshed.</string>
+    <string name="shorts_empty_body">YouTube didn\'t give any Shorts this time.</string>
 
     <!-- History -->
     <string name="history_empty_title">Nothing watched yet</string>

@@ -27,7 +27,7 @@ class FeedWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         // New uploads since the last announcement, as notifications (if they're on).
         if (prefs.notifyUploads) {
             val now = System.currentTimeMillis()
-            UploadNotifications.post(applicationContext, uploadsToNotify(app.database.feed().foundSince(since), since, now, prefs.showShorts))
+            UploadNotifications.post(applicationContext, uploadsToNotify(app.database.feed().foundSince(since), since, now))
             prefs.notifiedUntil = now
         }
         // Offline despite the network condition (a captive portal, say): try again later.

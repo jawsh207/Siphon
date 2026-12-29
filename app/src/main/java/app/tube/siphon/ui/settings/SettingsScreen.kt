@@ -135,7 +135,7 @@ fun SettingsScreen(app: SiphonApplication, files: SubscriptionFiles, onBack: () 
     var sponsorBlock by remember { mutableStateOf(player.sponsorBlock) }
     var sponsorCategories by remember { mutableStateOf(player.sponsorCategories) }
     var sponsorAuto by remember { mutableStateOf(player.sponsorAutoSkip) }
-    var shorts by remember { mutableStateOf(feed.showShorts) }
+    var shorts by remember { mutableStateOf(feed.shortsOn) }
     var notify by remember { mutableStateOf(feed.notifyUploads) }
     val backups = rememberBackups()
     var refreshHours by remember { mutableStateOf(feed.refreshHours) }
@@ -242,8 +242,8 @@ fun SettingsScreen(app: SiphonApplication, files: SubscriptionFiles, onBack: () 
                 ListRow(
                     Icons.Outlined.SmartDisplay, stringResource(R.string.settings_shorts), segmentShape(0, 3), row,
                     summary = stringResource(R.string.settings_shorts_summary),
-                    onClick = { shorts = !shorts; feed.showShorts = shorts },
-                    trailing = { Switch(checked = shorts, onCheckedChange = { shorts = it; feed.showShorts = it }) },
+                    onClick = { shorts = !shorts; feed.shortsOn = shorts },
+                    trailing = { Switch(checked = shorts, onCheckedChange = { shorts = it; feed.shortsOn = it }) },
                 )
             }
             item(key = "refresh") {
