@@ -24,7 +24,7 @@ import java.util.Locale
  * Holds the app's long-lived pieces, made the first time they're needed: the [database] of
  * subscriptions, feed, history and playlists, [subscriptions] on top of it, the [source]
  * that reads YouTube and the [feedRefresher]. Starting the app also schedules the background
- * feed refresh. Screens reach them through [Application], so there's one of each however
+ * feed refresh and offers the icon's shortcuts. Screens reach them through [Application], so there's one of each however
  * many screens are open.
  */
 class SiphonApplication : Application() {
@@ -38,6 +38,12 @@ class SiphonApplication : Application() {
 
     /** The user's own playlists. */
     val playlists: Playlists by lazy { Playlists(database.playlists()) }
+
+    /** What the user doesn't want suggested. */
+    val notInterested: app.tube.siphon.data.NotInterested by lazy { app.tube.siphon.data.NotInterested(database.hidden(), appScope) }
+
+    /** Groups of subscribed channels, for the feed and the Subs tab. */
+    val channelGroups: app.tube.siphon.data.ChannelGroups by lazy { app.tube.siphon.data.ChannelGroups(database.groups()) }
 
     /** The feed's settings and bookkeeping. */
     val feedPrefs: FeedPrefs by lazy { FeedPrefs(this) }
@@ -72,6 +78,7 @@ class SiphonApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         FeedWorker.schedule(this, feedPrefs.refreshHours)
+        Shortcut.offer(this)
     }
 
     /** What went wrong while playing, for Settings → Playback log. */

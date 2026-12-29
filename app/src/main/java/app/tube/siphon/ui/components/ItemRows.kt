@@ -2,7 +2,7 @@ package app.tube.siphon.ui.components
 
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,16 +38,18 @@ import app.tube.siphon.extract.ChannelSummary
 import app.tube.siphon.extract.ListItem
 import app.tube.siphon.extract.PlaylistSummary
 import app.tube.siphon.extract.Video
+import app.tube.siphon.ui.video.LocalVideoMenu
+import app.tube.siphon.ui.video.VideoMenuTarget
 import coil3.compose.AsyncImage
 
 /** Thumbnails in result rows are this wide; the text takes the rest of the row. */
 private val THUMB_WIDTH = 160.dp
 
-/** One search result or list entry, drawn to suit what it is. */
+/** One search result or list entry, drawn to suit what it is. [suggested] marks a video Siphon suggested, which its menu can hide. */
 @Composable
-fun ListItemRow(item: ListItem, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun ListItemRow(item: ListItem, onClick: () -> Unit, modifier: Modifier = Modifier, suggested: Boolean = false) {
     when (item) {
-        is Video -> VideoRow(item, onClick, modifier)
+        is Video -> VideoRow(item, onClick, modifier, suggested)
         is ChannelSummary -> ChannelRow(item, onClick, modifier)
         is PlaylistSummary -> PlaylistRow(item, onClick, modifier)
     }
@@ -56,12 +58,13 @@ fun ListItemRow(item: ListItem, onClick: () -> Unit, modifier: Modifier = Modifi
 /**
  * A video: its thumbnail with the length (or LIVE) in the corner, then the title over two lines
  * and "channel · views · when" under it. YouTube's own "3 days ago" wording is used for when,
- * already in the phone's language.
+ * already in the phone's language. A long press opens its menu (VideoMenuSheet).
  */
 @Composable
-fun VideoRow(video: Video, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun VideoRow(video: Video, onClick: () -> Unit, modifier: Modifier = Modifier, suggested: Boolean = false) {
+    val menu = LocalVideoMenu.current
     val details = listOfNotNull(video.channelName.ifBlank { null }, viewsText(video.viewCount), video.uploadedText)
-    RowFrame(onClick, modifier) {
+    RowFrame(onClick, modifier, onLongClick = { menu(VideoMenuTarget(video, suggested)) }) {
         Box(Modifier.width(THUMB_WIDTH).aspectRatio(16f / 9f)) {
             Thumbnail(video.thumbnailUrl)
             WatchedBar(LocalWatched.current[video.id] ?: 0f, Modifier.align(Alignment.BottomCenter))
@@ -158,9 +161,11 @@ fun PlaylistRow(playlist: PlaylistSummary, onClick: () -> Unit, modifier: Modifi
 
 /** The shared layout of a result row: a picture on the left and text beside it, tappable as a whole. */
 @Composable
-private fun RowFrame(onClick: () -> Unit, modifier: Modifier, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+private fun RowFrame(onClick: () -> Unit, modifier: Modifier, onLongClick: (() -> Unit)? = null, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
     Row(
-        modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier.fillMaxWidth()
+            .combinedClickable(onLongClickLabel = onLongClick?.let { stringResource(R.string.more) }, onLongClick = onLongClick, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.Top,
         content = content,

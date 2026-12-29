@@ -13,6 +13,12 @@ data class PlaylistEntry(
 )
 
 /**
+ * The id of the Watch later playlist, which is one of the user's playlists made the first time
+ * something is saved to it. Room numbers the others from 1.
+ */
+const val WATCH_LATER = -1L
+
+/**
  * The user's own playlists, kept on the phone: making, renaming and deleting them, and adding,
  * removing and reordering their videos. Changing a playlist moves it to the top of the list.
  */
@@ -56,6 +62,19 @@ class Playlists(private val dao: PlaylistDao) {
                 addedAt = System.currentTimeMillis(),
             ),
         )
+    }
+
+    /** Makes the Watch later playlist, called [name], if it isn't there yet. */
+    suspend fun ensureWatchLater(name: String) {
+        val now = System.currentTimeMillis()
+        dao.insertIfMissing(Playlist(id = WATCH_LATER, name = name, createdAt = now, updatedAt = now))
+    }
+
+    /** Saves a video to Watch later (called [name]), once however often it's asked. */
+    suspend fun addToWatchLater(name: String, entry: PlaylistEntry) {
+        ensureWatchLater(name)
+        dao.removeFrom(WATCH_LATER, entry.videoId)
+        add(WATCH_LATER, entry)
     }
 
     /** Takes a video out of a playlist. */

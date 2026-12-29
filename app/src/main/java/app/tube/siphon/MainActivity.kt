@@ -20,7 +20,8 @@ val LocalInPictureInPicture = compositionLocalOf { false }
 
 /**
  * Links handed to the app to open (a YouTube link tapped elsewhere, something shared to Siphon,
- * or a new-upload notification), one at a time; [SiphonApp] opens each and clears it.
+ * or a new-upload notification) or an icon shortcut's action ([Shortcut]), one at a time;
+ * [SiphonApp] opens each and clears it.
  */
 val LocalIncomingLink = compositionLocalOf<MutableStateFlow<String?>> { MutableStateFlow(null) }
 
@@ -57,12 +58,12 @@ class MainActivity : ComponentActivity() {
         take(intent)
     }
 
-    /** The link [intent] carries, if any: a tapped link's address, or shared text. */
+    /** The link [intent] carries, if any: a tapped link's address, or shared text; or the icon shortcut ([Shortcut]) it came from. */
     private fun take(intent: Intent?) {
         val link = when (intent?.action) {
             Intent.ACTION_VIEW -> intent.dataString
             Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)
-            else -> null
+            else -> Shortcut.of(intent?.action)?.action
         }
         if (!link.isNullOrBlank()) incoming.value = link
     }

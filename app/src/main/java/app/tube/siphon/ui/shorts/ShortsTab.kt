@@ -2,7 +2,7 @@ package app.tube.siphon.ui.shorts
 
 import app.tube.siphon.ui.components.rememberTopGridState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,7 +26,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,28 +40,33 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.tube.siphon.R
+import app.tube.siphon.data.HiddenSet
 import app.tube.siphon.extract.Video
 import app.tube.siphon.ui.components.EmptyState
 import app.tube.siphon.ui.components.ErrorState
+import app.tube.siphon.ui.video.LocalVideoMenu
+import app.tube.siphon.ui.video.VideoMenuTarget
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 /**
  * The Shorts tab: Shorts from subscribed channels mixed with others ([ShortsState]), as a grid of
  * tall cards that loads more near the end. Tapping one opens the full-screen viewer at that
- * Short, from where the rest can be swiped through. Pull down to make the list again.
+ * Short, from where the rest can be swiped through; a long press opens its menu, where it or its
+ * channel can be hidden ([hidden]). Pull down to make the list again.
  */
 @Composable
-fun ShortsTab(state: ShortsState, onOpen: (List<String>, Int) -> Unit, modifier: Modifier = Modifier) {
+fun ShortsTab(state: ShortsState, hidden: HiddenSet, onOpen: (List<String>, Int) -> Unit, modifier: Modifier = Modifier) {
     LaunchedEffect(state) { state.refresh() }
-    val list = state.items
+    val list = remember(state.items, hidden) { state.items.filterNot(hidden::hides) }
+    val size by rememberUpdatedState(list.size)
     val error = state.error
     val grid = rememberTopGridState()
     LaunchedEffect(grid, state) {
         // The size too, so a part too short to fill the screen is followed by another.
-        snapshotFlow { (grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) to state.items.size }
+        snapshotFlow { (grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) to size }
             .distinctUntilChanged()
-            .collect { (last, size) -> if (size > 0 && last >= size - 9 && state.error == null) state.loadMore() }
+            .collect { (last, count) -> if (count > 0 && last >= count - 9 && state.error == null) state.loadMore() }
     }
     PullToRefreshBox(isRefreshing = state.loading, onRefresh = { state.refresh(force = true) }, modifier = modifier.fillMaxSize()) {
         when {
@@ -101,7 +108,8 @@ fun ShortsTab(state: ShortsState, onOpen: (List<String>, Int) -> Unit, modifier:
 /** One Short: its picture filling a tall card, with its title over a shade at the bottom. */
 @Composable
 private fun ShortCard(short: Video, onClick: () -> Unit) {
-    Box(Modifier.fillMaxWidth().aspectRatio(9f / 16f).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest).clickable(onClick = onClick)) {
+    val menu = LocalVideoMenu.current
+    Box(Modifier.fillMaxWidth().aspectRatio(9f / 16f).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest).combinedClickable(onLongClickLabel = stringResource(R.string.more), onLongClick = { menu(VideoMenuTarget(short, suggested = true)) }, onClick = onClick)) {
         AsyncImage(model = short.thumbnailUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         Column(
             Modifier.align(Alignment.BottomStart).fillMaxWidth()

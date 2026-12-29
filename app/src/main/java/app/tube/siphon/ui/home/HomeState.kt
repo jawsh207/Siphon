@@ -140,7 +140,8 @@ class HomeState(private val app: SiphonApplication, private val scope: Coroutine
                     }
                 }.awaitAll()
                 val watched = history.filter { it.finished }.mapTo(HashSet()) { it.videoId }
-                forYou = mixSuggestions(lists.map { it.filterIsInstance<Video>() }, watched)
+                val hidden = app.notInterested.current()
+                forYou = mixSuggestions(lists.map { list -> list.filterIsInstance<Video>().filterNot(hidden::hides) }, watched)
                 madeAt = System.currentTimeMillis()
                 save(fetched)
             } finally {

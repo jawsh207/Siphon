@@ -33,6 +33,13 @@ Early. Done so far:
   Playlists tabs that load more as you scroll. Subscribe and unsubscribe (with Undo).
 - **Subs tab:** your channels as a list or a grid. Import from NewPipe and export (in
   Settings), both in NewPipe's file format, so subscriptions move between the two apps either way.
+- **Watch later:** one tap on a video's page, or from the menu a long press on any video opens,
+  with its own row on Home.
+- **Not interested:** press and hold a suggestion to hide it, or its whole channel, from Home,
+  Shorts, Up next and autoplay. Undo it there, or later in Settings.
+- **Channel groups:** sort subscriptions into groups, and look at the feed or the Subs tab one
+  group at a time.
+- **Icon shortcuts:** Search, Continue watching and Watch later.
 - **Playlists:** YouTube playlists with Play all and Shuffle; your own playlists (Save on a
   video's page, listed under History → Playlists) to play, reorder, rename and delete.
 - **Settings:** default quality, captions, picture-in-picture, dislikes, SponsorBlock, opening

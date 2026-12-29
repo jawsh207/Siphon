@@ -129,6 +129,12 @@ import app.tube.siphon.ui.video.MiniPlayerPull
 import androidx.compose.foundation.layout.Column
 import app.tube.siphon.ui.video.VideoScreen
 import androidx.compose.runtime.CompositionLocalProvider
+import app.tube.siphon.Shortcut
+import app.tube.siphon.data.WATCH_LATER
+import app.tube.siphon.data.continueWatching
+import app.tube.siphon.ui.video.LocalVideoMenu
+import app.tube.siphon.ui.video.VideoMenuSheet
+import app.tube.siphon.ui.video.VideoMenuTarget
 
 /** The tabs along the bottom, each with its outlined and filled (selected) icon. */
 enum class Tab(@StringRes val label: Int, val icon: ImageVector, val selectedIcon: ImageVector) {
@@ -153,6 +159,9 @@ fun SiphonApp() {
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val messenger = remember { Messenger(snackbar, scope) }
+    // The video whose menu is open, from a long press on it anywhere.
+    var videoMenu by remember { mutableStateOf<VideoMenuTarget?>(null) }
+    val hidden by app.notInterested.hidden.collectAsState()
     val pull = remember { ScreenPull(scope) }
     val open: (Screen) -> Unit = { screen ->
         // The same thing twice is a double tap.
@@ -203,11 +212,26 @@ fun SiphonApp() {
     val incoming = LocalIncomingLink.current
     val pending by incoming.collectAsState()
     val notALink = stringResource(R.string.link_not_youtube)
+    val nothingToContinue = stringResource(R.string.continue_nothing)
+    val watchLater = stringResource(R.string.watch_later)
     LaunchedEffect(pending) {
         val text = pending ?: return@LaunchedEffect
         incoming.value = null
-        val screen = screenForLink(text)
-        if (screen != null) open(screen) else messenger.show(notALink)
+        when (Shortcut.of(text)) {
+            Shortcut.Search -> open(Screen.Search)
+            Shortcut.Continue -> {
+                val last = continueWatching(app.database.history().recent(50)).firstOrNull()
+                if (last != null) open(Screen.Video(last.url)) else messenger.show(nothingToContinue)
+            }
+            Shortcut.WatchLater -> {
+                app.playlists.ensureWatchLater(watchLater)
+                open(Screen.MyPlaylist(WATCH_LATER))
+            }
+            null -> {
+                val screen = screenForLink(text)
+                if (screen != null) open(screen) else messenger.show(notALink)
+            }
+        }
     }
     val homeState = remember { HomeState(app, app.appScope) }
     // The Shorts tab's list, kept the same way; the viewer carries on through it.
@@ -275,7 +299,7 @@ fun SiphonApp() {
             Screen.Settings -> SettingsScreen(app, rememberSubscriptionFiles(app.subscriptions), onBack = back)
             is Screen.Shorts -> {
                 // The list as it was when opened, then whatever the tab has loaded since.
-                val ids = remember(screen.ids, shortsState.items) { (screen.ids + shortsState.items.map { it.id }).distinct() }
+                val ids = remember(screen.ids, shortsState.items, hidden) { (screen.ids + shortsState.items.filterNot(hidden::hides).map { it.id }).distinct() }
                 ShortsViewer(ids, screen.index, app, onNearEnd = shortsState::loadMore, onBack = back, onOpenChannel = { open(Screen.Channel(it)) })
             }
             is Screen.Video -> VideoScreen(
@@ -313,7 +337,8 @@ fun SiphonApp() {
     // How far each watched video got, for the red bars on thumbnails everywhere.
     val history by remember { app.database.history().observe() }.collectAsState(initial = emptyList())
     val watched = remember(history) { history.associate { it.videoId to watchedFraction(it) } }
-    CompositionLocalProvider(LocalMessenger provides messenger, LocalPlayer provides player, LocalMiniPlayerSpot provides miniSpot, LocalWatched provides watched) {
+    CompositionLocalProvider(LocalMessenger provides messenger, LocalPlayer provides player, LocalMiniPlayerSpot provides miniSpot, LocalWatched provides watched, LocalVideoMenu provides { videoMenu = it }) {
+        videoMenu?.let { VideoMenuSheet(it, app, onDismiss = { videoMenu = null }) }
         Box(Modifier.fillMaxSize()) {
             // A video's page is drawn over the screen it was opened from (or, from another video
             // or a Short, the screen those were opened from), which stays underneath: dragging the
@@ -431,6 +456,8 @@ private fun Home(
     onPlayDownload: (DownloadedVideo) -> Unit,
 ) {
     var tab by rememberSaveable { mutableStateOf(Tab.Home) }
+    val hidden by app.notInterested.hidden.collectAsState()
+    val watchLater by remember { app.playlists.observeVideos(WATCH_LATER) }.collectAsState(initial = emptyList())
     val subscriptions = app.subscriptions
     val files = rememberSubscriptionFiles(subscriptions)
     val subscriptionsPrefs = remember { SubscriptionsPrefs(app) }
@@ -501,8 +528,11 @@ private fun Home(
             when (tabs[page]) {
                 Tab.Home -> HomeTab(
                     state = homeState,
+                    watchLater = watchLater,
+                    hidden = hidden,
                     onOpenVideo = { onOpenItemUrl(it, onOpenItem) },
                     onOpenItem = onOpenItem,
+                    onOpenWatchLater = { onOpenMyPlaylist(WATCH_LATER) },
                     modifier = Modifier.padding(padding),
                 )
                 Tab.Feed -> FeedTab(
@@ -510,13 +540,15 @@ private fun Home(
                     refresher = app.feedRefresher,
                     prefs = app.feedPrefs,
                     subscriptions = subscriptions,
+                    channelGroups = app.channelGroups,
                     onOpen = onOpenVideo,
                     onImport = files.import,
                     modifier = Modifier.padding(padding),
                 )
-                Tab.Shorts -> ShortsTab(state = shortsState, onOpen = onOpenShorts, modifier = Modifier.padding(padding))
+                Tab.Shorts -> ShortsTab(state = shortsState, hidden = hidden, onOpen = onOpenShorts, modifier = Modifier.padding(padding))
                 Tab.Subscriptions -> SubscriptionsTab(
                     subscriptions = subscriptions,
+                    channelGroups = app.channelGroups,
                     files = files,
                     asGrid = asGrid,
                     onOpen = { onOpenChannel(it.url) },

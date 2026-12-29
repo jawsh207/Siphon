@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import app.tube.siphon.R
 import app.tube.siphon.SiphonApplication
 import app.tube.siphon.data.PlaylistVideo
+import app.tube.siphon.data.WATCH_LATER
 import app.tube.siphon.data.formatDuration
 import app.tube.siphon.data.moved
 import app.tube.siphon.player.QueuedVideo
@@ -86,7 +87,8 @@ fun MyPlaylistScreen(id: Long, app: SiphonApplication, onBack: () -> Unit, onOpe
                     Box {
                         IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.more)) }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            DropdownMenuItem(text = { Text(stringResource(R.string.playlist_rename)) }, onClick = { menu = false; renaming = true })
+                            // Watch later keeps its name.
+                            if (id != WATCH_LATER) DropdownMenuItem(text = { Text(stringResource(R.string.playlist_rename)) }, onClick = { menu = false; renaming = true })
                             DropdownMenuItem(text = { Text(stringResource(R.string.playlist_delete)) }, onClick = { menu = false; deleting = true })
                         }
                     }

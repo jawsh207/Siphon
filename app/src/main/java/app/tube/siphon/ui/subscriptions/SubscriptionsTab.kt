@@ -37,6 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,6 +47,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.tube.siphon.BuildConfig
 import app.tube.siphon.R
+import app.tube.siphon.data.ChannelGroups
 import app.tube.siphon.data.NotASubscriptionFile
 import app.tube.siphon.data.Subscription
 import app.tube.siphon.data.Subscriptions
@@ -55,6 +57,7 @@ import app.tube.siphon.ui.components.Avatar
 import app.tube.siphon.ui.components.EmptyState
 import app.tube.siphon.ui.components.SEGMENT_GAP
 import app.tube.siphon.ui.components.segmentShape
+import app.tube.siphon.ui.playlist.NameDialog
 import java.io.IOException
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
@@ -66,20 +69,27 @@ private const val MAX_FILE_BYTES = 8 * 1024 * 1024
 
 /**
  * The Subscriptions tab: every subscribed channel by name, as a grouped list or (with [asGrid]) a
- * grid of pictures; tapping one opens its page. With none yet, it offers to import them from
+ * grid of pictures; tapping one opens its page. Chips across the top choose a group to show, change it, or make a
+ * new one. With none yet, it offers to import them from
  * NewPipe.
  */
 @Composable
 fun SubscriptionsTab(
     subscriptions: Subscriptions,
+    channelGroups: ChannelGroups,
     files: SubscriptionFiles,
     asGrid: Boolean,
     onOpen: (Subscription) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val scope = rememberCoroutineScope()
     val all by remember { subscriptions.observeAll() }.collectAsState(initial = null)
-    val list = all ?: return
-    if (list.isEmpty()) {
+    val groups by remember { channelGroups.observeAll() }.collectAsState(initial = emptyList())
+    var groupId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var editing by remember { mutableStateOf(false) }
+    var naming by remember { mutableStateOf(false) }
+    val everyone = all ?: return
+    if (everyone.isEmpty()) {
         EmptyState(
             Icons.Rounded.Subscriptions,
             stringResource(R.string.subscriptions_empty_title),
@@ -89,11 +99,36 @@ fun SubscriptionsTab(
         )
         return
     }
+    // A group deleted while chosen counts as All.
+    val group = groups.firstOrNull { it.id == groupId }
+    if (group != null && editing) GroupSheet(group, everyone, channelGroups, onDismiss = { editing = false })
+    if (naming) {
+        NameDialog(
+            title = stringResource(R.string.group_new),
+            initial = "",
+            // A new group opens for choosing its channels.
+            onConfirm = { name -> scope.launch { groupId = channelGroups.create(name); editing = true } },
+            onDismiss = { naming = false },
+        )
+    }
+    Column(modifier.fillMaxSize()) {
+        GroupChips(groups, group, onSelect = { groupId = it?.id }, onEdit = { editing = true }, onNew = { naming = true })
+        Channels(if (group == null) everyone else everyone.filter { it.channelId in group.channelIds }, asGrid, onOpen)
+    }
+}
+
+/** The channels in [list], as a grouped list or a grid; a group with none in it says so. */
+@Composable
+private fun Channels(list: List<Subscription>, asGrid: Boolean, onOpen: (Subscription) -> Unit) {
+    if (list.isEmpty()) {
+        EmptyState(Icons.Rounded.Subscriptions, stringResource(R.string.group_empty_title), stringResource(R.string.group_empty_body))
+        return
+    }
     if (asGrid) {
         LazyVerticalGrid(
             columns = GridCells.Adaptive(104.dp),
             state = rememberTopGridState(),
-            modifier = modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -123,7 +158,7 @@ fun SubscriptionsTab(
         return
     }
     LazyColumn(
-        modifier.fillMaxSize(),
+        Modifier.fillMaxSize(),
         state = rememberTopListState(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(SEGMENT_GAP),

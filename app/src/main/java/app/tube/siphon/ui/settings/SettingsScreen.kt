@@ -65,6 +65,7 @@ import androidx.compose.material.icons.outlined.SkipNext
 import androidx.compose.material.icons.outlined.SmartDisplay
 import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material.icons.outlined.Upload
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.YoutubeSearchedFor
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -76,6 +77,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -109,14 +111,15 @@ private val REFRESH_HOURS = listOf(0, 1, 3, 6, 12)
 private const val SOURCE_URL = "https://github.com/jawsh207/Siphon"
 
 /** Which choice dialog is open, if any. */
-private enum class Dialog { Quality, Refresh, SponsorCategories, ClearHistory, ClearSearches, Restore, PlaybackLog, Licenses }
+private enum class Dialog { Quality, Refresh, SponsorCategories, ClearHistory, ClearSearches, Restore, Hidden, PlaybackLog, Licenses }
 
 /**
  * The app's settings, opened from the gear in the search bar, as grouped lists like Gallery's:
  * Playback (default quality, captions, autoplay, picture-in-picture, dislikes), SponsorBlock (on or
  * off, what to skip, skip automatically or offer a button), Links (letting Siphon open YouTube
  * links), Backup (everything to one file and back), Feed (Shorts, upload notifications, background
- * refresh), Subscriptions (import and export), History (keep it, clear it, clear searches) and
+ * refresh), Subscriptions (import and export), History (keep it, clear it, clear searches, what's
+ * hidden from suggestions) and
  * About (version, YouTube support version, source code, licences). Each change is saved at once.
  */
 @Composable
@@ -140,6 +143,7 @@ fun SettingsScreen(app: SiphonApplication, files: SubscriptionFiles, onBack: () 
     val backups = rememberBackups()
     var refreshHours by remember { mutableStateOf(feed.refreshHours) }
     var keepHistory by remember { mutableStateOf(player.keepHistory) }
+    val hidden by remember { app.notInterested.all }.collectAsState(initial = emptyList())
     val historyCleared = stringResource(R.string.settings_history_cleared)
     val searchesCleared = stringResource(R.string.settings_searches_cleared)
     val captionLanguage = Locale.getDefault().displayLanguage
@@ -309,17 +313,24 @@ fun SettingsScreen(app: SiphonApplication, files: SubscriptionFiles, onBack: () 
             item(key = "history") { SectionHeader(stringResource(R.string.settings_history)) }
             item(key = "keep-history") {
                 ListRow(
-                    Icons.Outlined.History, stringResource(R.string.settings_keep_history), segmentShape(0, 3), row,
+                    Icons.Outlined.History, stringResource(R.string.settings_keep_history), segmentShape(0, 4), row,
                     summary = stringResource(R.string.settings_keep_history_summary),
                     onClick = { keepHistory = !keepHistory; player.keepHistory = keepHistory },
                     trailing = { Switch(checked = keepHistory, onCheckedChange = { keepHistory = it; player.keepHistory = it }) },
                 )
             }
             item(key = "clear-history") {
-                ListRow(Icons.Outlined.DeleteSweep, stringResource(R.string.settings_clear_history), segmentShape(1, 3), row, onClick = { dialog = Dialog.ClearHistory })
+                ListRow(Icons.Outlined.DeleteSweep, stringResource(R.string.settings_clear_history), segmentShape(1, 4), row, onClick = { dialog = Dialog.ClearHistory })
             }
             item(key = "clear-searches") {
-                ListRow(Icons.Outlined.YoutubeSearchedFor, stringResource(R.string.clear_history), segmentShape(2, 3), row, onClick = { dialog = Dialog.ClearSearches })
+                ListRow(Icons.Outlined.YoutubeSearchedFor, stringResource(R.string.clear_history), segmentShape(2, 4), row, onClick = { dialog = Dialog.ClearSearches })
+            }
+            item(key = "hidden") {
+                ListRow(
+                    Icons.Outlined.VisibilityOff, stringResource(R.string.settings_hidden), segmentShape(3, 4), row,
+                    summary = if (hidden.isEmpty()) stringResource(R.string.settings_hidden_none) else androidx.compose.ui.res.pluralStringResource(R.plurals.settings_hidden_count, hidden.size, hidden.size),
+                    onClick = { dialog = Dialog.Hidden },
+                )
             }
 
             // YouTube links open in YouTube's app until the user lets Siphon have them, in Android's
@@ -451,6 +462,7 @@ fun SettingsScreen(app: SiphonApplication, files: SubscriptionFiles, onBack: () 
                 },
             )
         }
+        Dialog.Hidden -> HiddenDialog(hidden, app.notInterested, onDismiss = { dialog = null })
         Dialog.Licenses -> AlertDialog(
             onDismissRequest = { dialog = null },
             title = { Text(stringResource(R.string.settings_licenses)) },

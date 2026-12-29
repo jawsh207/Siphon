@@ -58,6 +58,10 @@ interface FeedDao {
     @Query("SELECT * FROM feed WHERE NOT isShort ORDER BY uploadedAt DESC LIMIT :limit")
     fun observe(limit: Int): Flow<List<FeedVideo>>
 
+    /** The feed of just [channelIds] (a group's), without Shorts, newest first, updating as it changes. */
+    @Query("SELECT * FROM feed WHERE NOT isShort AND channelId IN (:channelIds) ORDER BY uploadedAt DESC LIMIT :limit")
+    fun observeOf(channelIds: List<String>, limit: Int): Flow<List<FeedVideo>>
+
     /** Subscribed channels' Shorts, newest first, for the Shorts tab. */
     @Query("SELECT * FROM feed WHERE isShort ORDER BY uploadedAt DESC LIMIT :limit")
     suspend fun shorts(limit: Int): List<FeedVideo>
@@ -145,6 +149,10 @@ interface PlaylistDao {
     @Insert
     suspend fun insert(playlist: Playlist): Long
 
+    /** Makes a playlist with a given id, unless there is one already. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIfMissing(playlist: Playlist): Long
+
     /** Renames a playlist. */
     @Query("UPDATE playlists SET name = :name, updatedAt = :at WHERE id = :id")
     suspend fun rename(id: Long, name: String, at: Long)
@@ -186,6 +194,62 @@ interface PlaylistDao {
         rowIds.forEachIndexed { index, rowId -> setPosition(rowId, index) }
         touch(playlistId, at)
     }
+}
+
+/** What the user doesn't want suggested. */
+@Dao
+interface HiddenDao {
+    /** Everything hidden, latest first, updating as it changes. */
+    @Query("SELECT * FROM hidden ORDER BY hiddenAt DESC")
+    fun observe(): Flow<List<HiddenItem>>
+
+    /** Everything hidden, once. */
+    @Query("SELECT * FROM hidden")
+    suspend fun all(): List<HiddenItem>
+
+    /** Hides something. */
+    @Upsert
+    suspend fun upsert(item: HiddenItem)
+
+    /** Stops hiding one thing. */
+    @Query("DELETE FROM hidden WHERE `key` = :key")
+    suspend fun delete(key: String)
+
+    /** Stops hiding everything. */
+    @Query("DELETE FROM hidden")
+    suspend fun clear()
+}
+
+/** Groups of subscribed channels. */
+@Dao
+interface GroupDao {
+    /** Every group, updating as they change. */
+    @Query("SELECT * FROM channel_groups")
+    fun observeGroups(): Flow<List<GroupRow>>
+
+    /** Which channels are in which groups, updating as that changes. */
+    @Query("SELECT * FROM group_channels")
+    fun observeMembers(): Flow<List<GroupMember>>
+
+    /** Makes a group and returns its id. */
+    @Insert
+    suspend fun insert(group: GroupRow): Long
+
+    /** Renames a group. */
+    @Query("UPDATE channel_groups SET name = :name WHERE id = :id")
+    suspend fun rename(id: Long, name: String)
+
+    /** Deletes a group. */
+    @Query("DELETE FROM channel_groups WHERE id = :id")
+    suspend fun delete(id: Long)
+
+    /** Puts a channel in a group. */
+    @Upsert
+    suspend fun add(member: GroupMember)
+
+    /** Takes a channel out of a group. */
+    @Query("DELETE FROM group_channels WHERE groupId = :groupId AND channelId = :channelId")
+    suspend fun remove(groupId: Long, channelId: String)
 }
 
 /** Past searches. */

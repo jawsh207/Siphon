@@ -96,6 +96,36 @@ data class PastSearch(
     val searchedAt: Long,
 )
 
+/**
+ * Something the user doesn't want suggested ([NotInterested]): a video, by its id, or a channel, by
+ * [channelKeyOf]. [name] is its title or name, to list it in Settings.
+ */
+@Entity(tableName = "hidden")
+data class HiddenItem(
+    @PrimaryKey val key: String,
+    val kind: String,
+    val name: String,
+    val hiddenAt: Long,
+) {
+    /** The kinds of thing hidden. */
+    companion object {
+        const val VIDEO = "video"
+        const val CHANNEL = "channel"
+    }
+}
+
+/** A group the user sorts subscribed channels into ([ChannelGroups]). */
+@Entity(tableName = "channel_groups")
+data class GroupRow(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val createdAt: Long,
+)
+
+/** A channel in a group. Removed with the group, but kept when the channel is unsubscribed from. */
+@Entity(tableName = "group_channels", primaryKeys = ["groupId", "channelId"], foreignKeys = [ForeignKey(GroupRow::class, ["id"], ["groupId"], onDelete = ForeignKey.CASCADE)])
+data class GroupMember(val groupId: Long, val channelId: String)
+
 /** A playlist with how many videos it holds and the first one's thumbnail, for the Library list. */
 data class PlaylistSummaryRow(
     val id: Long,

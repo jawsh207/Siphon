@@ -92,7 +92,6 @@ import app.tube.siphon.MainActivity
 import app.tube.siphon.R
 import app.tube.siphon.SiphonApplication
 import app.tube.siphon.data.Subscriptions
-import app.tube.siphon.data.PlaylistEntry
 import app.tube.siphon.data.Playlists
 import app.tube.siphon.extract.PlaylistSummary
 import app.tube.siphon.extract.playlistIdOf
@@ -100,6 +99,9 @@ import app.tube.siphon.player.PlayQueue
 import app.tube.siphon.ui.playlist.SaveToPlaylistSheet
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.WatchLater
+import androidx.compose.material3.FilterChip
+import app.tube.siphon.data.WATCH_LATER
 import app.tube.siphon.data.resumePositionMs
 import app.tube.siphon.data.timestampSeconds
 import app.tube.siphon.extract.Comment
@@ -108,6 +110,7 @@ import app.tube.siphon.extract.VideoDetails
 import app.tube.siphon.extract.availableHeights
 import app.tube.siphon.extract.AudioKind
 import app.tube.siphon.extract.StreamOption
+import app.tube.siphon.extract.Video
 import app.tube.siphon.extract.audioTrackKey
 import app.tube.siphon.extract.audioTracks
 import app.tube.siphon.extract.channelIdOf
@@ -560,14 +563,14 @@ private fun Details(
     val description = rememberRichText(details.description, details.descriptionIsHtml, onLink)
     val date = video.uploadedAt?.atZone(ZoneId.systemDefault())?.let { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale).format(it) }
 
+    val app = LocalContext.current.applicationContext as SiphonApplication
+    val scope = rememberCoroutineScope()
     var saving by remember { mutableStateOf(false) }
-    if (saving) {
-        SaveToPlaylistSheet(
-            playlists,
-            PlaylistEntry(video.id, video.url, video.title, video.channelName, video.thumbnailUrl, video.durationSeconds),
-            onDismiss = { saving = false },
-        )
-    }
+    if (saving) SaveToPlaylistSheet(playlists, video.toPlaylistEntry(), onDismiss = { saving = false })
+    val containing by remember(video.id) { playlists.observeContaining(video.id) }.collectAsState(initial = emptyList())
+    val later = WATCH_LATER in containing
+    val watchLater = stringResource(R.string.watch_later)
+    val hidden by app.notInterested.hidden.collectAsState()
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
         if (queue != null) item(key = "queue") { QueueBanner(queue, onSkip, onOpenQueue) }
@@ -601,12 +604,18 @@ private fun Details(
                     label = { Text(if (dislikes >= 0) compactCount(dislikes, locale) else "–") },
                     leadingIcon = { Icon(Icons.Rounded.ThumbDown, stringResource(R.string.dislikes), Modifier.size(18.dp)) },
                 )
+                FilterChip(
+                    selected = later,
+                    onClick = { scope.launch { if (later) playlists.remove(WATCH_LATER, video.id) else playlists.addToWatchLater(watchLater, video.toPlaylistEntry()) } },
+                    label = { Text(watchLater) },
+                    leadingIcon = { Icon(if (later) Icons.Rounded.Check else Icons.Rounded.WatchLater, null, Modifier.size(18.dp)) },
+                )
                 AssistChip(
                     onClick = { saving = true },
                     label = { Text(stringResource(R.string.save)) },
                     leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, null, Modifier.size(18.dp)) },
                 )
-                DownloadChip(details, (LocalContext.current.applicationContext as SiphonApplication).downloads)
+                DownloadChip(details, app.downloads)
                 AssistChip(
                     onClick = onBackground,
                     label = { Text(stringResource(R.string.play_in_background)) },
@@ -656,10 +665,10 @@ private fun Details(
             item(key = "chapters") { ChaptersCard(details.chapters, chapterPlaying, onSeekChapter, onOpenChapters) }
         }
         item(key = "comments") { CommentsCard(state, onOpenComments, onLink) }
-        val related = details.related
+        val related = details.related.filterNot { it is Video && hidden.hides(it) }
         if (related.isNotEmpty()) {
             item(key = "upnext") { SectionHeader(stringResource(R.string.up_next)) }
-            items(related, key = { "related:${it.url}" }) { item -> ListItemRow(item, onClick = { onOpenItem(item) }) }
+            items(related, key = { "related:${it.url}" }) { item -> ListItemRow(item, onClick = { onOpenItem(item) }, suggested = true) }
         }
     }
 }

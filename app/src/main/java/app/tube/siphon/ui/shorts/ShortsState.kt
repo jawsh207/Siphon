@@ -96,7 +96,7 @@ class ShortsState(private val app: SiphonApplication, private val home: HomeStat
         val channels: ArrayDeque<ShortsChannel>,
         /** Channels used or waiting, and subscribed ones: not to be added again. */
         val known: MutableSet<String>,
-        /** Shorts already watched. */
+        /** Shorts already watched, or hidden. */
         val watched: Set<String>,
     ) {
         /** The channels to fall back on have been added. */
@@ -162,15 +162,17 @@ class ShortsState(private val app: SiphonApplication, private val home: HomeStat
     /** Everything the list can be made from, as things are now; the channels in a new order each time. */
     private suspend fun newSupply(): Supply {
         val history = app.database.history().recent(HISTORY_LOOKED_AT)
+        val hidden = app.notInterested.current()
         val known = app.database.subscriptions().all().mapTo(HashSet()) { it.channelId }
+        known += hidden.channels
         val suggested = home.forYou + app.relatedCache.values.flatten().filterIsInstance<Video>()
         val channels = shortsChannels(history, suggested, known).shuffled()
         channels.forEach { known += it.id }
         return Supply(
-            own = ArrayDeque(app.database.feed().shorts(OWN_LIMIT).map { it.toVideo() }),
+            own = ArrayDeque(app.database.feed().shorts(OWN_LIMIT).map { it.toVideo() }.filterNot(hidden::hides)),
             channels = ArrayDeque(channels),
             known = known,
-            watched = history.mapTo(HashSet()) { it.videoId },
+            watched = history.mapTo(HashSet(hidden.videos)) { it.videoId },
         )
     }
 

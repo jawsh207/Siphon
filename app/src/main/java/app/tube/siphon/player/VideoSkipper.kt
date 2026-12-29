@@ -4,6 +4,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import app.tube.siphon.SiphonApplication
 import app.tube.siphon.extract.SourceException
+import app.tube.siphon.extract.Video
 import app.tube.siphon.extract.choosePlayback
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -15,7 +16,7 @@ import kotlinx.coroutines.launch
  * app closed too.
  *
  * Next is the playlist's next video while one is being played through ([PlayQueue]), otherwise
- * the first suitable one in the video's Up next ([upNext]). Previous is the playlist's previous
+ * the first suitable one in the video's Up next ([upNext]) that isn't hidden (NotInterested). Previous is the playlist's previous
  * video, otherwise the one played before this ([PlayTrail]). The current video carries on until
  * the other is ready, and the new one starts paused if playback was paused. An open video page
  * follows along ([SiphonApplication.autoplayed]). Used from the main thread only.
@@ -33,7 +34,11 @@ class VideoSkipper(private val app: SiphonApplication) {
         val now = player.currentMediaItem?.nowPlaying() ?: return false
         val queued = app.queue.value?.takeIf { it.isCurrent(now.url) }?.next?.url
         move(player, now, forward = true, onlyIfEnded = onlyIfEnded) {
-            queued ?: upNext(app.relatedCache[now.url] ?: app.source.video(now.url).related, now.url, trail)?.url
+            queued ?: run {
+                val hidden = app.notInterested.current()
+                val related = (app.relatedCache[now.url] ?: app.source.video(now.url).related).filterNot { it is Video && hidden.hides(it) }
+                upNext(related, now.url, trail)?.url
+            }
         }
         return true
     }

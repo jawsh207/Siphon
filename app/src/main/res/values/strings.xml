@@ -319,4 +319,39 @@
     <string name="settings_playback_log_copy">Copy</string>
     <string name="settings_playback_log_copied">Playback log copied</string>
     <string name="settings_playback_log_clear">Clear</string>
+
+    <!-- Shortcuts, a video's menu, Watch later and Not interested -->
+    <string name="search">Search</string>
+    <string name="continue_nothing">Nothing to carry on with yet</string>
+    <string name="show_all">Show all</string>
+    <string name="watch_later">Watch later</string>
+    <string name="watch_later_remove">Remove from Watch later</string>
+    <string name="watch_later_added">Saved to Watch later</string>
+    <string name="watch_later_removed">Removed from Watch later</string>
+    <string name="not_interested">Not interested</string>
+    <string name="not_interested_channel">Don\'t suggest %1$s</string>
+    <string name="hidden_video">Video hidden from suggestions</string>
+    <string name="hidden_channel">%1$s won\'t be suggested</string>
+    <string name="hidden_kind_video">Video</string>
+    <string name="hidden_kind_channel">Channel</string>
+    <string name="hidden_show_again">Suggest again</string>
+    <string name="settings_hidden">Not interested</string>
+    <string name="settings_hidden_none">Nothing is hidden. Press and hold a suggestion to hide it.</string>
+    <string name="settings_hidden_all">Suggest all again</string>
+    <plurals name="settings_hidden_count">
+        <item quantity="one">%1$d hidden from suggestions</item>
+        <item quantity="other">%1$d hidden from suggestions</item>
+    </plurals>
+
+    <!-- Channel groups -->
+    <string name="group_all">All</string>
+    <string name="group_new">New group</string>
+    <string name="group_edit">Edit group</string>
+    <string name="group_rename">Rename group</string>
+    <string name="group_delete">Delete</string>
+    <string name="group_delete_title">Delete “%1$s”?</string>
+    <string name="group_delete_body">You stay subscribed to its channels; only the group goes.</string>
+    <string name="group_empty_title">No channels in this group</string>
+    <string name="group_empty_body">Tap Edit group to add some.</string>
+    <string name="feed_empty_group">None of this group\'s channels have uploaded in the last 90 days.</string>
 </resources>

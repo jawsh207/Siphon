@@ -31,7 +31,7 @@ its scroll position and typed text.
 | Feed tab | New videos from subscribed channels, by date (without Shorts) | `ui/feed/FeedTab.kt` |
 | Shorts tab | Shorts from subscribed channels and others as a grid (unless turned off) | `ui/shorts/ShortsTab.kt`, `ui/shorts/ShortsState.kt` |
 | Shorts viewer | Full-screen Shorts, swiping up and down | `ui/shorts/ShortsViewer.kt` |
-| Subs tab | Subscribed channels as a list or grid | `ui/subscriptions/SubscriptionsTab.kt` |
+| Subs tab | Subscribed channels as a list or grid, all or one group | `ui/subscriptions/SubscriptionsTab.kt`, `ui/subscriptions/GroupChips.kt` |
 | History tab | Watched videos by day, with how far each got; your playlists under Playlists; downloads under Downloads | `ui/history/HistoryTab.kt`, `ui/history/DownloadsList.kt` |
 | Search | Typing with suggestions, then results with filters | `ui/search/SearchScreen.kt`, `ui/search/SearchState.kt` |
 | Channel | A channel's header, Subscribe button and tabs | `ui/channel/ChannelScreen.kt`, `ui/channel/ChannelState.kt` |
@@ -39,6 +39,7 @@ its scroll position and typed text.
 | Mini player | The playing video as a bar over the tabs and other screens | `ui/video/MiniPlayer.kt` |
 | Playlist | A YouTube playlist: its videos, Play all and Shuffle | `ui/playlist/PlaylistScreen.kt` |
 | Your playlist | One of your playlists: play, reorder, remove, rename, delete | `ui/playlist/MyPlaylistScreen.kt` |
+| A video's menu | Long press on any video: Watch later, save, share, and for suggestions Not interested | `ui/video/VideoMenu.kt` |
 | Settings | Playback, feed, subscriptions, history and about | `ui/settings/SettingsScreen.kt` |
 
 Messages at the bottom of the screen (such as "Unsubscribed" with Undo) come from
@@ -394,10 +395,28 @@ them and plays them from the phone; a downloaded video opened anywhere plays fro
 Uninstalling Siphon removes them.
 
 **Backup** (`data/Backup.kt`): Settings → Backup writes one zip holding the whole database
-(subscriptions, feed, history, playlists, searches), the settings and a small description of
+(subscriptions and their groups, feed, history, playlists, searches, what's hidden), the settings and a small description of
 which Siphon made it. Restoring replaces everything with the backup's and restarts the app; a
 backup from an older Siphon is upgraded as its database opens, and one from a newer Siphon is
 refused.
+
+**Not interested** (`data/NotInterested.kt`): pressing and holding a suggestion (on Home, Shorts or
+Up next) opens a menu that can hide it, or everything from its channel, with Undo. Hidden videos
+and channels are left out of For you, YouTube's public lists, Shorts, Up next, autoplay and Next;
+they still show in searches, channel pages and the feed. Settings → Not interested lists them, to
+suggest one or all again.
+
+**Watch later** is one of the user's playlists with a fixed id (`WATCH_LATER` in
+`data/Playlists.kt`), made the first time it's used, so it plays through and reorders like any
+other. The video page has a chip for it, and so does a video's long-press menu. Home shows what's
+in it, latest first, without videos watched to the end.
+
+**Channel groups** (`data/ChannelGroups.kt`): the Subs tab's chips make groups of channels, change
+them and show one at a time; once there are any, the feed has the same chips. A channel can be in
+several groups, and stays in them if it's unsubscribed from and subscribed to again.
+
+**Icon shortcuts** (`Shortcuts.kt`): pressing and holding Siphon's icon offers Search, Continue
+watching (the last unfinished video) and Watch later.
 
 **Smaller things**: thumbnails everywhere show a red bar for how much of a video was watched
 (`ui/components/ItemRows.kt`, from the history). The player's settings sheet has a sleep timer
@@ -418,6 +437,8 @@ reading and writing in `data/Daos.kt`).
 | History | Each watched video once, with where to resume and when it was last watched |
 | Playlists, playlist videos | The user's own playlists and the videos in them, in order |
 | Searches | Past searches, offered again under the search bar |
+| Hidden | Videos and channels the user isn't interested in |
+| Channel groups, group channels | The groups subscriptions are sorted into, and the channels in each |
 
 Outside the database, Home's lists are kept in the app's cache folder (`data/ListCache.kt`,
 one small file per list under `lists/`): "For you", each of YouTube's public lists, and the Up

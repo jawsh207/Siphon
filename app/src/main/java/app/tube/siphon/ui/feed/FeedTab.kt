@@ -4,7 +4,7 @@ import app.tube.siphon.ui.components.WatchedBar
 import app.tube.siphon.ui.components.LocalWatched
 import app.tube.siphon.ui.components.rememberTopListState
 import android.text.format.DateUtils
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,6 +44,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.tube.siphon.R
+import app.tube.siphon.data.ChannelGroups
 import app.tube.siphon.data.FeedDao
 import app.tube.siphon.data.FeedPrefs
 import app.tube.siphon.data.FeedRefresher
@@ -52,12 +54,16 @@ import app.tube.siphon.data.FeedVideo
 import app.tube.siphon.data.Subscriptions
 import app.tube.siphon.data.formatDuration
 import app.tube.siphon.data.groupFeed
+import app.tube.siphon.data.toVideo
 import app.tube.siphon.ui.LocalMessenger
 import app.tube.siphon.ui.components.Badge
 import app.tube.siphon.ui.components.EmptyState
 import app.tube.siphon.ui.components.SectionHeader
 import app.tube.siphon.ui.components.Thumbnail
 import app.tube.siphon.ui.components.viewsText
+import app.tube.siphon.ui.subscriptions.GroupChips
+import app.tube.siphon.ui.video.LocalVideoMenu
+import app.tube.siphon.ui.video.VideoMenuTarget
 import java.time.ZoneId
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -73,7 +79,8 @@ private const val FEED_LIMIT = 500
  * Today, Yesterday, This week, This month and Older. Videos found since the feed was last looked
  * at are marked New. Pull down to refresh; it also refreshes by itself when opened if it hasn't
  * for half an hour (and in the background, see FeedWorker). Shorts are left out; they have their
- * own tab. Each video shows its channel, views and age.
+ * own tab. With channel groups, chips across the top show one group's videos at a time. Each video
+ * shows its channel, views and age; a long press opens its menu.
  */
 @Composable
 fun FeedTab(
@@ -81,6 +88,7 @@ fun FeedTab(
     refresher: FeedRefresher,
     prefs: FeedPrefs,
     subscriptions: Subscriptions,
+    channelGroups: ChannelGroups,
     onOpen: (FeedVideo) -> Unit,
     onImport: () -> Unit,
     modifier: Modifier = Modifier,
@@ -88,7 +96,11 @@ fun FeedTab(
     val scope = rememberCoroutineScope()
     val messenger = LocalMessenger.current
     val resources = LocalContext.current.resources
-    val videosFlow = remember { feed.observe(FEED_LIMIT) }
+    val groups by remember { channelGroups.observeAll() }.collectAsState(initial = emptyList())
+    var groupId by rememberSaveable { mutableStateOf<Long?>(null) }
+    // A group deleted while chosen counts as All.
+    val group = groups.firstOrNull { it.id == groupId }
+    val videosFlow = remember(group?.channelIds) { group?.let { feed.observeOf(it.channelIds.toList(), FEED_LIMIT) } ?: feed.observe(FEED_LIMIT) }
     val videos by videosFlow.collectAsState(initial = null)
     val subscriptionCount by remember { subscriptions.observeAll().map { it.size } }.collectAsState(initial = null)
     val progress by refresher.progress.collectAsState()
@@ -115,48 +127,51 @@ fun FeedTab(
             action = { Button(onClick = onImport) { Text(stringResource(R.string.import_newpipe)) } },
         )
         list == null || subscriptionCount == null -> Box(modifier.fillMaxSize())
-        else -> PullToRefreshBox(
-            isRefreshing = progress != null,
-            onRefresh = { scope.launch { report(refresher.refreshAll()) } },
-            modifier = modifier.fillMaxSize(),
-        ) {
-            val now = remember(list) { System.currentTimeMillis() }
-            val zone = remember { ZoneId.systemDefault() }
-            val groups = remember(list, now) { groupFeed(list, now, zone) { it.uploadedAt } }
-            LazyColumn(Modifier.fillMaxSize(), state = rememberTopListState(), contentPadding = PaddingValues(bottom = 16.dp)) {
-                item(key = "top") {
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                        progress?.let { p ->
-                            Text(
-                                stringResource(R.string.feed_checking, p.done, p.total),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            LinearWavyProgressIndicator(
-                                progress = { if (p.total == 0) 0f else p.done.toFloat() / p.total },
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                            )
+        else -> Column(modifier.fillMaxSize()) {
+            if (groups.isNotEmpty()) GroupChips(groups, group, onSelect = { groupId = it?.id })
+            PullToRefreshBox(
+                isRefreshing = progress != null,
+                onRefresh = { scope.launch { report(refresher.refreshAll()) } },
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                val now = remember(list) { System.currentTimeMillis() }
+                val zone = remember { ZoneId.systemDefault() }
+                val sections = remember(list, now) { groupFeed(list, now, zone) { it.uploadedAt } }
+                LazyColumn(Modifier.fillMaxSize(), state = rememberTopListState(), contentPadding = PaddingValues(bottom = 16.dp)) {
+                    item(key = "top") {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                            progress?.let { p ->
+                                Text(
+                                    stringResource(R.string.feed_checking, p.done, p.total),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                LinearWavyProgressIndicator(
+                                    progress = { if (p.total == 0) 0f else p.done.toFloat() / p.total },
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                                )
+                            }
                         }
                     }
-                }
-                if (list.isEmpty()) {
-                    item(key = "empty") {
-                        if (progress != null) {
-                            Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) { LoadingIndicator() }
-                        } else {
-                            EmptyState(
-                                Icons.Rounded.VideoLibrary,
-                                stringResource(R.string.feed_empty_title),
-                                stringResource(R.string.feed_empty_body),
-                                Modifier.fillParentMaxHeight(),
-                            )
+                    if (list.isEmpty()) {
+                        item(key = "empty") {
+                            if (progress != null) {
+                                Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) { LoadingIndicator() }
+                            } else {
+                                EmptyState(
+                                    Icons.Rounded.VideoLibrary,
+                                    stringResource(R.string.feed_empty_title),
+                                    stringResource(if (group == null) R.string.feed_empty_body else R.string.feed_empty_group),
+                                    Modifier.fillParentMaxHeight(),
+                                )
+                            }
                         }
                     }
-                }
-                groups.forEach { (section, items) ->
-                    item(key = "section:${section.name}") { SectionHeader(stringResource(sectionLabel(section))) }
-                    items(items, key = { it.videoId }) { video ->
-                        FeedCard(video, isNew = video.firstSeenAt > seenBefore && seenBefore > 0, now = now, onClick = { onOpen(video) }, modifier = Modifier.animateItem())
+                    sections.forEach { (section, items) ->
+                        item(key = "section:${section.name}") { SectionHeader(stringResource(sectionLabel(section))) }
+                        items(items, key = { it.videoId }) { video ->
+                            FeedCard(video, isNew = video.firstSeenAt > seenBefore && seenBefore > 0, now = now, onClick = { onOpen(video) }, modifier = Modifier.animateItem())
+                        }
                     }
                 }
             }
@@ -171,8 +186,15 @@ fun FeedTab(
  */
 @Composable
 private fun FeedCard(video: FeedVideo, isNew: Boolean, now: Long, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val menu = LocalVideoMenu.current
     val age = DateUtils.getRelativeTimeSpanString(video.uploadedAt, now, DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE)
-    Column(modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp)) {
+    Column(
+        modifier.fillMaxWidth().combinedClickable(
+            onLongClickLabel = stringResource(R.string.more),
+            onLongClick = { menu(VideoMenuTarget(video.toVideo(), suggested = false)) },
+            onClick = onClick,
+        ).padding(horizontal = 16.dp, vertical = 10.dp),
+    ) {
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
             Thumbnail(video.thumbnailUrl)
             val badge = when {
