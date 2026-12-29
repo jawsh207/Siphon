@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -87,11 +88,16 @@ fun HomeTab(state: HomeState, onOpenVideo: (String) -> Unit, onOpenItem: (ListIt
 private fun ForYou(state: HomeState, onOpenVideo: (String) -> Unit, onOpenItem: (ListItem) -> Unit) {
     PullToRefreshBox(isRefreshing = state.loadingForYou, onRefresh = { state.refreshForYou(force = true) }, modifier = Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize(), state = rememberTopListState(), contentPadding = PaddingValues(bottom = 16.dp)) {
-            if (state.continuing.isNotEmpty()) {
-                item(key = "continue-header") { SectionHeader(stringResource(R.string.home_continue)) }
-                item(key = "continue") {
-                    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        items(state.continuing, key = { it.videoId }) { entry -> ContinueCard(entry) { onOpenVideo(entry.url) } }
+            // Always there, if only a pixel or so tall: the list keeps its place by its first
+            // visible item, so Continue watching arriving above "For you" as an item of its own
+            // would end up scrolled out of sight.
+            item(key = "continue") {
+                Column(Modifier.fillMaxWidth().heightIn(min = 1.dp)) {
+                    if (state.continuing.isNotEmpty()) {
+                        SectionHeader(stringResource(R.string.home_continue))
+                        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            items(state.continuing, key = { it.videoId }) { entry -> ContinueCard(entry) { onOpenVideo(entry.url) } }
+                        }
                     }
                 }
             }
