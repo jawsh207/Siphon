@@ -62,6 +62,9 @@ interface VideoSource {
      * [video] asks YouTube again: for fresh stream addresses. Nothing to do where nothing is kept.
      */
     fun forget(url: String) {}
+
+    /** Forgets anything kept of a public list, so the next [kiosk] asks YouTube again. */
+    fun forget(kiosk: Kiosk) {}
 }
 
 /** Why a [VideoSource] call failed, in terms a screen can explain to the user. */

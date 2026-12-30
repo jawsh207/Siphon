@@ -1,6 +1,12 @@
 package app.tube.siphon.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshots.SnapshotStateList
@@ -63,6 +69,18 @@ fun decodeScreen(text: String): Screen? {
             ?.let { Screen.Shorts(it, parts.getOrNull(2)?.toIntOrNull() ?: 0) }
         else -> null
     }
+}
+
+/**
+ * True (until set false) on a page that Android closed the app under and that's now brought back:
+ * its video is made ready but not started, since nobody just asked for it.
+ */
+@Composable
+fun rememberBroughtBack(run: String): MutableState<Boolean> {
+    var openedIn by rememberSaveable { mutableStateOf(run) }
+    val broughtBack = remember { mutableStateOf(openedIn != run) }
+    LaunchedEffect(Unit) { openedIn = run }
+    return broughtBack
 }
 
 /** The back stack, kept across process death. Always starts with Home. */

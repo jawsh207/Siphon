@@ -13,6 +13,7 @@ import app.tube.siphon.ui.components.LocalWatched
 import app.tube.siphon.LocalIncomingLink
 import app.tube.siphon.LocalInPictureInPicture
 import app.tube.siphon.player.nowPlaying
+import app.tube.siphon.player.sameVideo
 import app.tube.siphon.ui.components.LocalScrollToTop
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.util.lerp
@@ -174,6 +175,8 @@ fun SiphonApp() {
     val inPip = LocalInPictureInPicture.current
     val hidden by app.notInterested.hidden.collectAsState()
     val pull = remember { ScreenPull(scope) }
+    // One connection to the playback service for the whole app.
+    val player = rememberPlayer()
     val open: (Screen) -> Unit = { screen ->
         // The same thing twice is a double tap.
         if (screen != stack.last()) {
@@ -182,6 +185,8 @@ fun SiphonApp() {
                 // pulled up out of the mini player, and doesn't follow a move made before it opened.
                 if (!pull.opening) pull.reset()
                 app.autoplayed.value = null
+                // Another video goes quiet at once, rather than when this one has loaded.
+                player?.takeIf { p -> p.currentMediaItem?.mediaId?.let { sameVideo(it, screen.url) } == false }?.pause()
             }
             stack.add(screen)
         }
@@ -250,8 +255,6 @@ fun SiphonApp() {
     val homeState = remember { HomeState(app, app.appScope) }
     // The Shorts tab's list, kept the same way; the viewer carries on through it.
     val shortsState = remember { ShortsState(app, homeState, app.appScope) }
-    // One connection to the playback service for the whole app.
-    val player = rememberPlayer()
     val playback = rememberPlaybackState(player)
     val context = LocalContext.current
     // A skipped SponsorBlock part says so, with Undo to go back and watch it.

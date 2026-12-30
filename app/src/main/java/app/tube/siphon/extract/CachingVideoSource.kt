@@ -58,6 +58,11 @@ class CachingVideoSource(private val source: VideoSource, private val clock: () 
         }
     }
 
+    /** Drops what's kept of [kiosk], so the next call for it asks YouTube again. */
+    override fun forget(kiosk: Kiosk) {
+        synchronized(entries) { entries.remove("kiosk:$kiosk") }
+    }
+
     private companion object {
         const val MINUTE = 60_000L
         const val MAX_ENTRIES = 150

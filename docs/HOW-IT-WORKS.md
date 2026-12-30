@@ -70,8 +70,9 @@ finished, with how far each got), then suggestions made from the Up next lists o
 recently watched videos, taken in turns so no single video dominates, leaving out Shorts, live
 streams and videos already finished (`data/Suggestions.kt`). YouTube gives no personal
 recommendations without an account, so this is built on the phone; it's remade when Home opens
-if it's more than three hours old, or by pulling down. The other chips are YouTube's public
-lists: **Gaming**, **Podcasts** and **Live**. (YouTube removed its
+if it's more than three hours old (also when you come back to the app), or by pulling down. The other chips are YouTube's public
+lists: **Gaming**, **Podcasts** and **Live**, fetched again after half an hour or by pulling down.
+(YouTube removed its
 general Trending page in 2025.)
 
 **Shorts** shows a grid of tall cards: Shorts from subscribed channels (the last 90 days, from the
@@ -154,7 +155,8 @@ The feed is filled by `data/FeedRefresher.kt`, which fetches each subscribed cha
 four channels at a time, and merges the result with what's saved. It runs:
 
 - when you pull down on the feed;
-- when the feed opens, if the last full refresh was more than half an hour ago;
+- when the feed opens, or you come back to the app with it open, if the last full refresh was more
+  than half an hour ago;
 - in the background about every 3 hours, when the phone is online and its battery isn't low
   (`data/FeedWorker.kt`, scheduled by Android's WorkManager when the app starts; Android may
   run it later to save power);

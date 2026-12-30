@@ -98,7 +98,10 @@ class PlaybackService : MediaSessionService() {
     /** Swiping the app away from recents stops playback, unless it's playing in the background on purpose. */
     override fun onTaskRemoved(rootIntent: Intent?) {
         val player = session?.player
-        if (player == null || !player.playWhenReady || player.mediaItemCount == 0) stopSelf()
+        // A video that ended or failed still counts as meant to be playing, so that's asked too.
+        val going = player != null && player.playWhenReady && player.mediaItemCount > 0 &&
+            (player.playbackState == Player.STATE_READY || player.playbackState == Player.STATE_BUFFERING)
+        if (!going) stopSelf()
     }
 
     override fun onDestroy() {

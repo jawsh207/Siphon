@@ -54,6 +54,7 @@ import app.tube.siphon.player.playOrPause
 import app.tube.siphon.player.rememberPlaybackState
 import app.tube.siphon.ui.components.subscribersText
 import app.tube.siphon.ui.components.viewsText
+import app.tube.siphon.ui.rememberBroughtBack
 import app.tube.siphon.ui.video.VideoSurface
 import coil3.compose.AsyncImage
 
@@ -94,6 +95,7 @@ fun ShortsViewer(ids: List<String>, start: Int, app: SiphonApplication, onNearEn
         }
     }
     // Play the Short that's settled on screen.
+    var broughtBack by rememberBroughtBack(app.run)
     val currentId = ids.getOrNull(pager.settledPage)
     val current = currentId?.let { details[it] }
     LaunchedEffect(currentId, current, player) {
@@ -111,7 +113,8 @@ fun ShortsViewer(ids: List<String>, start: Int, app: SiphonApplication, onNearEn
         p.repeatMode = Player.REPEAT_MODE_ONE
         p.setMediaItem(mediaItemFor(d, plan))
         p.prepare()
-        p.play()
+        if (!broughtBack) p.play()
+        broughtBack = false
     }
     DisposableEffect(player) {
         onDispose {
