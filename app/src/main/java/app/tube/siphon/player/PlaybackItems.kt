@@ -74,15 +74,15 @@ fun mediaItemFor(details: VideoDetails, plan: PlaybackPlan, audioTrack: String? 
 }
 
 /**
- * A MediaItem for a downloaded video (or its sound), played from its file on the phone; otherwise
+ * A MediaItem for a downloaded video (its sound alone with [audioOnly], or if that's all that was saved), played from its file on the phone; otherwise
  * like [mediaItemFor]'s, so history, the mini player and the notification treat it the same.
  */
-fun mediaItemForDownload(video: app.tube.siphon.data.DownloadedVideo): MediaItem {
+fun mediaItemForDownload(video: app.tube.siphon.data.DownloadedVideo, audioOnly: Boolean = false): MediaItem {
     val extras = Bundle()
     extras.putString(VIDEO_ID, video.videoId)
     extras.putString(CHANNEL_URL, video.channelUrl)
     extras.putLong(DURATION, video.durationSeconds)
-    extras.putString(KIND, if (video.audioOnly) StreamKind.LocalAudio.name else StreamKind.Local.name)
+    extras.putString(KIND, if (video.audioOnly || audioOnly) StreamKind.LocalAudio.name else StreamKind.Local.name)
     extras.putString(FIRST, Uri.fromFile(java.io.File(video.path)).toString())
     return MediaItem.Builder()
         .setMediaId(video.url)

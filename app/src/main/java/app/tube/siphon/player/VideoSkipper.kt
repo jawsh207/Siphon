@@ -97,7 +97,7 @@ class VideoSkipper(private val app: SiphonApplication) {
      */
     private suspend fun load(url: String, audioOnly: Boolean): MediaItem? {
         val saved = videoIdOf(url)?.let(app.downloads::find)
-        if (saved != null && (!saved.audioOnly || audioOnly)) return mediaItemForDownload(saved)
+        if (saved != null && (!saved.audioOnly || audioOnly)) return mediaItemForDownload(saved, audioOnly)
         val details = try {
             app.source.video(url)
         } catch (e: SourceException) {

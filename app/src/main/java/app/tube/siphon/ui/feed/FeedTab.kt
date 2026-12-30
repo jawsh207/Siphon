@@ -56,6 +56,7 @@ import app.tube.siphon.data.formatDuration
 import app.tube.siphon.data.groupFeed
 import app.tube.siphon.data.toVideo
 import app.tube.siphon.ui.LocalMessenger
+import app.tube.siphon.ui.LocalOnTop
 import app.tube.siphon.ui.components.Badge
 import app.tube.siphon.ui.components.EmptyState
 import app.tube.siphon.ui.components.SectionHeader
@@ -118,8 +119,10 @@ fun FeedTab(
     LaunchedEffect(Unit) { report(refresher.refreshAllIfOlderThan(STALE_AFTER_MS)) }
 
     val list = videos
-    // What's been on screen here isn't news any more, so it isn't announced later.
-    LaunchedEffect(list) { if (list != null) prefs.notifiedUntil = System.currentTimeMillis() }
+    // What's been on screen here isn't news any more, so it isn't announced later. Not under a
+    // video's page (in picture-in-picture too), where the feed is drawn but can't be seen.
+    val onTop = LocalOnTop.current
+    LaunchedEffect(list, onTop) { if (list != null && onTop) prefs.notifiedUntil = System.currentTimeMillis() }
     when {
         subscriptionCount == 0 -> EmptyState(
             Icons.Rounded.Subscriptions,

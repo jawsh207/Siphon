@@ -220,19 +220,22 @@ fun SiphonApp() {
     LaunchedEffect(pending) {
         val text = pending ?: return@LaunchedEffect
         incoming.value = null
-        when (Shortcut.of(text)) {
-            Shortcut.Search -> open(Screen.Search)
-            Shortcut.Continue -> {
-                val last = continueWatching(app.database.history().recent(50)).firstOrNull()
-                if (last != null) open(Screen.Video(last.url)) else messenger.show(nothingToContinue)
-            }
-            Shortcut.WatchLater -> {
-                app.playlists.ensureWatchLater(watchLater)
-                open(Screen.MyPlaylist(WATCH_LATER))
-            }
-            null -> {
-                val screen = screenForLink(text)
-                if (screen != null) open(screen) else messenger.show(notALink)
+        // On its own, since clearing the link above ends this effect.
+        scope.launch {
+            when (Shortcut.of(text)) {
+                Shortcut.Search -> open(Screen.Search)
+                Shortcut.Continue -> {
+                    val last = continueWatching(app.database.history().recent(50)).firstOrNull()
+                    if (last != null) open(Screen.Video(last.url)) else messenger.show(nothingToContinue)
+                }
+                Shortcut.WatchLater -> {
+                    app.playlists.ensureWatchLater(watchLater)
+                    open(Screen.MyPlaylist(WATCH_LATER))
+                }
+                null -> {
+                    val screen = screenForLink(text)
+                    if (screen != null) open(screen) else messenger.show(notALink)
+                }
             }
         }
     }

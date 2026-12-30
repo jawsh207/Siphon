@@ -1,5 +1,6 @@
 package app.tube.siphon.data
 
+import android.app.ForegroundServiceStartNotAllowedException
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -78,7 +79,8 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
             app.source.forget(url)
             val details = app.source.video(url)
             val video = details.video
-            setForeground(foreground(video.title, -1f))
+            downloads.report(videoId, DownloadProgress(-1f, title = video.title))
+            show(foreground(video.title, -1f))
             val plan = chooseDownload(details.streams, audioOnly, quality) ?: throw IOException("No downloadable streams")
             val folder = downloads.folder
             val out = File(folder, "$videoId.${if (plan is DownloadPlan.Audio) "m4a" else "mp4"}")
@@ -121,11 +123,13 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
                     savedAt = System.currentTimeMillis(), path = out.absolutePath,
                 ),
             )
+            notifications.cancel(NOTIFICATION)
             done(video.title, videoId)
             Result.success()
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (_: Exception) {
+            notifications.cancel(NOTIFICATION)
             // Any failure (YouTube refusing, no connection, a file that wouldn't combine): report it.
             downloads.report(videoId, DownloadProgress(0f, failed = true))
             Result.success()
@@ -175,7 +179,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
                 val percent = (fraction * 100).toInt()
                 if (percent != lastShown) {
                     lastShown = percent
-                    setForeground(foreground(title, fraction))
+                    show(foreground(title, fraction))
                 }
                 // Nothing more, or (without a known size) a short range: the end was reached.
                 if (got == 0L || (total == null && got < end - start + 1)) break
@@ -223,6 +227,19 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
             sources.forEach { it.release() }
         }
         if (!temp.renameTo(out)) throw IOException("Couldn't save the file")
+    }
+
+    /**
+     * Keeps the download going in the foreground with [info]'s notification. Android can refuse
+     * that when the app is in the background as a queued download starts; it then carries on
+     * without, rather than failing.
+     */
+    private suspend fun show(info: ForegroundInfo) {
+        try {
+            setForeground(info)
+        } catch (_: ForegroundServiceStartNotAllowedException) {
+            runCatching { notifications.notify(NOTIFICATION, info.notification) }
+        }
     }
 
     /** The notification shown while downloading, with progress ([fraction] -1 when unknown). */

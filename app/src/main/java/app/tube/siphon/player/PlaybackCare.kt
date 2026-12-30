@@ -66,9 +66,9 @@ class PlaybackCare(private val player: Player, private val app: SiphonApplicatio
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             val id = mediaItem?.mediaId
             loadSegments()
-            // Any video that isn't the queue's own ends the queue.
+            // Any video that isn't the queue's own ends the queue, and so does closing the player.
             val queue = app.queue.value
-            if (id != null && queue != null && !queue.isCurrent(id)) app.queue.value = null
+            if (queue != null && (id == null || !queue.isCurrent(id))) app.queue.value = null
         }
 
         override fun onPlayerError(error: PlaybackException) {
@@ -123,7 +123,8 @@ class PlaybackCare(private val player: Player, private val app: SiphonApplicatio
             thumbnailUrl = now.thumbnailUrl,
             durationSeconds = if (duration > 0) duration / 1000 else now.durationSeconds,
             positionMs = position,
-            finished = isFinished(position, duration),
+            // A Short (only their viewer repeats) isn't something to carry on with later.
+            finished = isFinished(position, duration) || player.repeatMode == Player.REPEAT_MODE_ONE,
             lastWatchedAt = System.currentTimeMillis(),
         )
         app.appScope.launch { app.database.history().upsert(entry) }
@@ -151,8 +152,8 @@ class PlaybackCare(private val player: Player, private val app: SiphonApplicatio
             // Only if the same video is still the one loaded.
             if (player.currentMediaItem?.mediaId != now.url) return@launch
             player.setMediaItem(mediaItemFor(details, plan, now.audioTrack).withAddress(), position)
+            // Not play(): one that was paused stays paused.
             player.prepare()
-            player.play()
         }
     }
 

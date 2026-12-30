@@ -83,7 +83,8 @@ few Shorts of each channel are used, leaving out ones already watched. More load
 the list. It's made again when the tab opens if it's more than three hours old or the feed has
 refreshed since, or by pulling down; the first ones are kept for the next launch. Tapping one opens the full-screen viewer: swipe up and down between them, with more loading as you go; the one on
 screen plays on a loop, tap to pause; its channel (tap to open), title and views show at the
-bottom. Leaving the viewer stops it.
+bottom. Leaving the viewer stops it, and leaving the app pauses it. Watched Shorts are in the history
+but not in Continue watching.
 
 **History** lists every video watched, most recent first, under Today, Yesterday, This week, This
 month and Older, each with how far it got; tap to open (it resumes), or the cross to remove it.
@@ -261,7 +262,7 @@ with the moving picture, title, play/pause, close and a progress line. Tapping i
 again, and so does dragging it up: the page follows the finger out of the mini player, and let go
 past a point (or flicked) it opens, otherwise it goes back. A page can be caught while it's
 opening or shrinking, and always ends up at one or the other (`ui/ScreenPull.kt`). Close stops
-playback.
+playback, and ends a playlist being played through.
 
 **Playing in the background:** playback runs in a media service (`player/PlaybackService.kt`),
 so it carries on with the screen off, with controls in the notification, on the lock screen and
@@ -375,7 +376,7 @@ include video lengths.
 
 ## Opening links, notifications, downloads and backups
 
-**Links from outside** (`MainActivity.kt`, `ui/Links.kt`): the app tells Android it can open
+**Links from outside** (`MainActivity.kt`, `ui/Links.kt`; a video starts at the time in its link): the app tells Android it can open
 youtube.com (with www., m. and music.) and youtu.be links, and accepts text shared to it. Android
 16 sends such links to YouTube's own app unless "Open supported links" is turned on for Siphon in
 its app info (Settings → Links opens that page). Whatever arrives, the first link in it opens the
@@ -398,7 +399,9 @@ Android's MediaMuxer, without re-encoding. Each download is a file in Siphon's o
 phone with a small JSON description beside it (no database table). History → Downloads lists
 them and plays them from the phone; a downloaded video opened anywhere plays from the phone too,
 offline as well.
-Uninstalling Siphon removes them.
+Choosing Audio only plays
+just its sound; choosing another quality or audio track streams it instead. Uninstalling Siphon
+removes them.
 
 **Backup** (`data/Backup.kt`): Settings → Backup writes one zip holding the whole database
 (subscriptions and their groups, feed, history, playlists, searches, what's hidden), the settings and a small description of

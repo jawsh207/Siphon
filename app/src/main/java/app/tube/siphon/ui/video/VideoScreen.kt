@@ -118,6 +118,7 @@ import app.tube.siphon.extract.channelIdOf
 import app.tube.siphon.extract.choosePlayback
 import app.tube.siphon.extract.videoIdOf
 import app.tube.siphon.player.LocalPlayer
+import app.tube.siphon.player.isDownload
 import app.tube.siphon.player.mediaItemFor
 import app.tube.siphon.player.nowPlaying
 import app.tube.siphon.player.rememberPlaybackState
@@ -158,8 +159,8 @@ private sealed interface Panel {
  * Playback runs in [app.tube.siphon.player.PlaybackService], so it continues with the screen off
  * and in the background, and keeps going when this page closes: Back (or the arrow on the video)
  * shrinks it to the mini player. Leaving the app while a video plays here shrinks it to a
- * picture-in-picture window; closing that window stops it (SiphonApp). Turning the phone sideways (or the
- * full-screen button) shows the video alone. Quality, speed and audio track are in the player's
+ * picture-in-picture window; closing that window stops it (SiphonApp). Turning the phone sideways
+ * (or the full-screen button) shows the video alone. Quality, speed and audio track are in the player's
  * settings. Saving to the history, recovering stuck playback and autoplay happen app-wide
  * (PlaybackCare); when autoplay moves on from this video, [onFollow] opens the next one in its
  * place. [videoOnTop] says whether the page in front is a video's, asked as this one closes.
@@ -249,23 +250,27 @@ fun VideoScreen(
     fun saved(): DownloadedVideo? =
         videoIdOf(url)?.let(app.downloads::find)?.takeIf { !it.audioOnly || audioOnly || state.error is SourceException.Offline }
 
-    fun playSaved(p: Player, video: DownloadedVideo, startAtMs: Long?) {
+    fun playSaved(p: Player, video: DownloadedVideo, startAtMs: Long?, start: Boolean = true) {
         playError = null
         scope.launch {
-            val start = startAtMs ?: resumePositionMs(app.database.history().get(video.videoId))
-            p.setMediaItem(mediaItemForDownload(video), start)
+            val from = startAtMs ?: timestampSeconds(url, video.videoId)?.let { it * 1000 } ?: resumePositionMs(app.database.history().get(video.videoId))
+            p.setMediaItem(mediaItemForDownload(video, audioOnly), from)
             p.prepare()
-            p.play()
+            if (start) p.play()
         }
     }
 
     fun isLoaded(p: Player) = p.currentMediaItem?.mediaId?.let { sameVideo(it, url) } == true && p.playbackState != Player.STATE_IDLE
 
+    // How far this video had got when it's still the player's, even after a failure.
+    fun placeIn(p: Player): Long? = p.currentPosition.takeIf { at -> at > 0 && p.currentMediaItem?.mediaId?.let { sameVideo(it, url) } == true }
+
     // Starts (or restarts, after a quality or track change) playback once the details and the
-    // player are ready.
-    fun play(details: VideoDetails, startAtMs: Long?) {
+    // player are ready: from the phone if it's downloaded, unless something the download doesn't
+    // have was asked for ([stream]). Without [start], a paused video stays paused.
+    fun play(details: VideoDetails, startAtMs: Long?, stream: Boolean = false, start: Boolean = true) {
         val p = player ?: return
-        saved()?.let { return playSaved(p, it, startAtMs) }
+        if (!stream) saved()?.let { return playSaved(p, it, startAtMs, start) }
         val plan = choosePlayback(details.streams, details.video.isLive, maxHeight, audioOnly, audioTrack)
         if (plan == null) {
             playError = context.getString(R.string.play_no_streams)
@@ -273,21 +278,29 @@ fun VideoScreen(
         }
         playError = null
         scope.launch {
-            val start = startAtMs ?: when {
+            val from = startAtMs ?: when {
                 details.startPositionSeconds > 0 -> details.startPositionSeconds * 1000
                 else -> resumePositionMs(app.database.history().get(details.video.id))
             }
-            p.setMediaItem(mediaItemFor(details, plan, audioTrack), start)
+            p.setMediaItem(mediaItemFor(details, plan, audioTrack), from)
             p.prepare()
-            p.play()
+            if (start) p.play()
         }
+    }
+
+    // After a choice in the settings sheet: the same video from the same place.
+    fun replay(stream: Boolean) {
+        val d = details ?: return
+        val p = player ?: return
+        play(d, placeIn(p), stream, start = !isLoaded(p) || p.playWhenReady)
     }
     LaunchedEffect(details, player) {
         val d = details ?: return@LaunchedEffect
         val p = player ?: return@LaunchedEffect
         // Already playing this video (opened again from the mini player, say): leave it be.
         if (isLoaded(p) || saved() != null) return@LaunchedEffect
-        play(d, null)
+        // Trying again after a failure carries on from where it stopped.
+        play(d, placeIn(p))
     }
     // A downloaded one starts without waiting for its page, which may never come offline.
     LaunchedEffect(player, state.error) {
@@ -383,25 +396,27 @@ fun VideoScreen(
         AudioKind.Dubbed to stringResource(R.string.audio_dubbed),
         AudioKind.Descriptive to stringResource(R.string.audio_described),
     )
-    val settings = remember(details, maxHeight, audioOnly, audioTrack, locale) {
+    // A download plays at the quality it was saved in.
+    val savedQuality = playback.item?.takeIf { it.isDownload() && sameVideo(it.mediaId, url) }?.let { saved()?.quality }?.takeIf { it > 0 }
+    val settings = remember(details, player, maxHeight, audioOnly, audioTrack, locale, savedQuality) {
         val streams = details?.streams
         PlayerSettings(
             prefs = app.playerPrefs,
             heights = streams?.let(::availableHeights).orEmpty(),
-            height = if (audioOnly) 0 else streams?.let { s -> availableHeights(s).firstOrNull { it <= maxHeight } } ?: maxHeight,
+            height = if (audioOnly) 0 else savedQuality ?: streams?.let { s -> availableHeights(s).firstOrNull { it <= maxHeight } } ?: maxHeight,
             onHeight = { height ->
                 audioOnly = height == 0
                 if (height > 0) {
                     maxHeight = height
                     app.playerPrefs.maxHeight = height
                 }
-                details?.let { play(it, player?.currentPosition) }
+                replay(stream = height > 0 && saved()?.quality != height)
             },
             audioTracks = streams?.let { audioTracks(it.audio) }.orEmpty().map { AudioChoice(audioTrackKey(it), audioTrackLabel(it, locale, kindWords)) },
             audioTrack = audioTrack,
             onAudioTrack = { key ->
                 audioTrack = key
-                details?.let { play(it, player?.currentPosition) }
+                replay(stream = true)
             },
         )
     }
@@ -441,6 +456,7 @@ fun VideoScreen(
                         segments = skips?.takeIf { it.first == details?.video?.id }?.second.orEmpty(),
                         autoSkip = app.playerPrefs.sponsorAutoSkip,
                         captions = captions,
+                        staysOpen = videoOnTop,
                     )
                 }
                 val error = playError

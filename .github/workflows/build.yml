@@ -205,9 +205,10 @@ jobs:
       # migration. A new version's is committed once it reaches main.
       - name: Keep the database layout
         env:
-          ON_MAIN: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+          ON_MAIN: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && !inputs.release }}
         run: |
-          if ! git diff --quiet -- app/schemas; then
+          # Room gives each layout a hash; how the file is written may change with Room itself.
+          if git diff -- app/schemas | grep -q '^[-+].*"identityHash"'; then
             echo "::error::The database layout changed without a new version; raise it in SiphonDatabase.kt and add a migration."
             exit 1
           fi

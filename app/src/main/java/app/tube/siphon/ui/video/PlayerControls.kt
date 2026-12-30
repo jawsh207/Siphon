@@ -170,6 +170,7 @@ fun VideoPlayer(
     segments: List<SkipSegment> = emptyList(),
     autoSkip: Boolean = true,
     captions: CaptionsState? = null,
+    staysOpen: () -> Boolean = { false },
 ) {
     var visible by remember { mutableStateOf(true) }
     var touched by remember { mutableIntStateOf(0) }
@@ -193,10 +194,11 @@ fun VideoPlayer(
     val pullScope = rememberCoroutineScope()
     // In full screen, swiping up and down on the left third sets the brightness and on the right
     // third the volume; the middle still leaves full screen. Brightness goes back to the phone's
-    // own setting when full screen ends.
+    // own setting when full screen ends, not when autoplay's next video takes over ([staysOpen]).
     val context = LocalContext.current
     val levels = remember(context) { SwipeLevels(context) }
-    DisposableEffect(fullScreen) { onDispose { levels.reset() } }
+    LaunchedEffect(fullScreen) { if (!fullScreen) levels.reset() }
+    DisposableEffect(Unit) { onDispose { if (!staysOpen()) levels.reset() } }
     var zone by remember { mutableStateOf(SwipeZone.Middle) }
     Box(
         modifier.background(Color.Black)

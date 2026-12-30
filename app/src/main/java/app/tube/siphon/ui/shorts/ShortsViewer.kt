@@ -39,6 +39,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.media3.common.Player
 import app.tube.siphon.R
 import app.tube.siphon.SiphonApplication
@@ -62,7 +64,7 @@ private const val SHORTS_MAX_HEIGHT = 1080
  * pause or play. Its title, channel (tap to open) and views show at the bottom. Each Short's
  * details load as it comes near, a page ahead; until they have, nothing plays, and one that fails
  * offers to try again. Swiping near the end of [ids] calls [onNearEnd],
- * which may make the list longer. Leaving the viewer stops playback.
+ * which may make the list longer. Leaving the viewer stops playback; leaving the app pauses it.
  */
 @Composable
 fun ShortsViewer(ids: List<String>, start: Int, app: SiphonApplication, onNearEnd: () -> Unit, onBack: () -> Unit, onOpenChannel: (String) -> Unit) {
@@ -112,11 +114,17 @@ fun ShortsViewer(ids: List<String>, start: Int, app: SiphonApplication, onNearEn
     }
     DisposableEffect(player) {
         onDispose {
+            // Only a Short is stopped: a link opened from here may have started its video already.
+            val playing = player?.currentMediaItem?.mediaId
+            if (details.values.any { it.video.url == playing }) {
+                player?.stop()
+                player?.clearMediaItems()
+            }
             player?.repeatMode = Player.REPEAT_MODE_OFF
-            player?.stop()
-            player?.clearMediaItems()
         }
     }
+    // Out of sight a Short would go round and round.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { player?.pause() }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         VerticalPager(state = pager, modifier = Modifier.fillMaxSize(), beyondViewportPageCount = 1) { page ->
