@@ -47,6 +47,12 @@ class MainActivity : ComponentActivity() {
         // Nor when it's reopened from Recents, which hands over the link it was first opened with.
         val fromRecents = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
         if (savedInstanceState == null && !fromRecents) take(intent)
+        // Recreated as a picture-in-picture window (the phone went dark, say): Android reports
+        // changes, not that it already is one.
+        if (isInPictureInPictureMode) {
+            inPictureInPicture = true
+            pictureInPictureWatch.changed(inPictureInPicture = true, onScreen = true)
+        }
         setContent {
             CompositionLocalProvider(LocalInPictureInPicture provides inPictureInPicture, LocalIncomingLink provides incoming) {
                 SiphonTheme {

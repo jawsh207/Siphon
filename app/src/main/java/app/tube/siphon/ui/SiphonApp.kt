@@ -4,9 +4,15 @@ import kotlinx.coroutines.launch
 import app.tube.siphon.player.mediaItemForDownload
 import app.tube.siphon.data.resumePositionMs
 import app.tube.siphon.data.DownloadedVideo
-import app.tube.siphon.data.watchedFraction
+import app.tube.siphon.data.watchedFractions
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import app.tube.siphon.ui.components.LocalWatched
 import app.tube.siphon.LocalIncomingLink
+import app.tube.siphon.LocalInPictureInPicture
+import app.tube.siphon.player.nowPlaying
 import app.tube.siphon.ui.components.LocalScrollToTop
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.util.lerp
@@ -164,6 +170,8 @@ fun SiphonApp() {
     val messenger = remember { Messenger(snackbar, scope) }
     // The video whose menu is open, from a long press on it anywhere.
     var videoMenu by remember { mutableStateOf<VideoMenuTarget?>(null) }
+    // Menus wait while the app is a picture-in-picture window, which they'd cover.
+    val inPip = LocalInPictureInPicture.current
     val hidden by app.notInterested.hidden.collectAsState()
     val pull = remember { ScreenPull(scope) }
     val open: (Screen) -> Unit = { screen ->
@@ -248,10 +256,16 @@ fun SiphonApp() {
     val context = LocalContext.current
     // A skipped SponsorBlock part says so, with Undo to go back and watch it.
     LaunchedEffect(player) {
-        app.skipped.collect { segment ->
+        app.skipped.collect { (videoId, segment) ->
             val what = context.getString(categoryLabel(segment.category))
-            messenger.show(context.getString(R.string.sponsor_skipped, what), context.getString(R.string.undo)) { player?.seekTo(segment.startMs) }
+            messenger.show(context.getString(R.string.sponsor_skipped, what), context.getString(R.string.undo)) {
+                // Not if another video has started since.
+                player?.takeIf { it.currentMediaItem?.nowPlaying()?.videoId == videoId }?.seekTo(segment.startMs)
+            }
         }
+    }
+    LaunchedEffect(Unit) {
+        app.skipFailed.collect { forward -> messenger.show(context.getString(if (forward) R.string.next_failed else R.string.previous_failed)) }
     }
     PictureOnlyOnScreen(player)
     // Closing the picture-in-picture window closes the player: playback stops, as with the mini
@@ -357,10 +371,12 @@ fun SiphonApp() {
     }
 
     // How far each watched video got, for the red bars on thumbnails everywhere.
-    val history by remember { app.database.history().observe() }.collectAsState(initial = emptyList())
-    val watched = remember(history) { history.associate { it.videoId to watchedFraction(it) } }
+    // Worked out off the main thread, and passed on only when a bar would look different.
+    val watched by remember {
+        app.database.history().observeProgress().map(::watchedFractions).distinctUntilChanged().flowOn(Dispatchers.Default)
+    }.collectAsState(initial = emptyMap())
     CompositionLocalProvider(LocalMessenger provides messenger, LocalPlayer provides player, LocalMiniPlayerSpot provides miniSpot, LocalWatched provides watched, LocalVideoMenu provides { videoMenu = it }) {
-        videoMenu?.let { VideoMenuSheet(it, app, onDismiss = { videoMenu = null }) }
+        videoMenu?.takeIf { !inPip }?.let { VideoMenuSheet(it, app, onDismiss = { videoMenu = null }) }
         Box(Modifier.fillMaxSize()) {
             // A video's page is drawn over the screen it was opened from (or, from another video
             // or a Short, the screen those were opened from), which stays underneath: dragging the

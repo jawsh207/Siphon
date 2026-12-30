@@ -10,6 +10,7 @@ import android.content.pm.ServiceInfo
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaMuxer
+import android.net.ConnectivityManager
 import android.net.Uri
 import androidx.core.app.NotificationCompat
 import androidx.work.CoroutineWorker
@@ -19,11 +20,18 @@ import app.tube.siphon.MainActivity
 import app.tube.siphon.R
 import app.tube.siphon.SiphonApplication
 import app.tube.siphon.extract.DownloadPlan
+import app.tube.siphon.extract.SourceException
 import app.tube.siphon.extract.chooseDownload
+import java.io.EOFException
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
+import java.net.ProtocolException
+import java.net.SocketException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import java.nio.ByteBuffer
+import javax.net.ssl.SSLException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -45,6 +53,15 @@ fun partName(videoId: String, streamUrl: String): String? {
     return "$videoId.$format.$length.part"
 }
 
+/** How often a download is tried again when the connection drops part way but the phone still has one. */
+private const val CONNECTION_TRIES = 3
+
+/** Whether [error] is the connection dropping or timing out, rather than YouTube or the phone's storage saying no. */
+fun isConnectionTrouble(error: Throwable): Boolean =
+    error is SourceException.Offline || generateSequence(error) { it.cause }.any {
+        it is SocketException || it is SocketTimeoutException || it is UnknownHostException || it is SSLException || it is EOFException || it is ProtocolException
+    }
+
 /** How much is fetched per request: YouTube's servers send files in ranges, not whole. */
 private const val CHUNK = 4L * 1024 * 1024
 
@@ -63,7 +80,8 @@ private const val CHUNK = 4L * 1024 * 1024
  *
  * A failure is reported to [Downloads] (the page and list show it) and the partial files kept for
  * the next try, unless putting them together is what failed. To Android the job still counts as
- * done, since a failed one would cancel every download queued behind it.
+ * done, since a failed one would cancel every download queued behind it. Losing the connection
+ * isn't a failure: it waits for it to come back and carries on, as do those behind it.
  */
 class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     private val app = context.applicationContext as SiphonApplication
@@ -128,13 +146,19 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
             Result.success()
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
-        } catch (_: Exception) {
+        } catch (e: Exception) {
             notifications.cancel(NOTIFICATION)
+            if (isOffline() || (isConnectionTrouble(e) && runAttemptCount < CONNECTION_TRIES)) {
+                downloads.report(videoId, DownloadProgress(-1f))
+                return Result.retry()
+            }
             // Any failure (YouTube refusing, no connection, a file that wouldn't combine): report it.
             downloads.report(videoId, DownloadProgress(0f, failed = true))
             Result.success()
         }
     }
+
+    private fun isOffline() = applicationContext.getSystemService(ConnectivityManager::class.java).activeNetwork == null
 
     /**
      * Fetches [url] into [part] in ranges, carrying on from what's already there; [from] and
@@ -196,6 +220,16 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
     /** Puts the picture in [video] and the sound in [audio] into one MP4 at [out], unchanged. */
     private fun mux(video: File, audio: File, out: File) {
         val temp = File(out.path + ".tmp")
+        try {
+            join(video, audio, temp)
+            if (!temp.renameTo(out)) throw IOException("Couldn't save the file")
+        } finally {
+            // Nothing's there if it was renamed; half a video otherwise.
+            temp.delete()
+        }
+    }
+
+    private fun join(video: File, audio: File, temp: File) {
         val muxer = MediaMuxer(temp.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
         val sources = listOf(video, audio).map { file ->
             MediaExtractor().apply { setDataSource(file.path) }
@@ -226,7 +260,6 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
             muxer.release()
             sources.forEach { it.release() }
         }
-        if (!temp.renameTo(out)) throw IOException("Couldn't save the file")
     }
 
     /**

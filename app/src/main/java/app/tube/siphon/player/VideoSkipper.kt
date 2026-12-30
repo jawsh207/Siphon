@@ -1,8 +1,10 @@
 package app.tube.siphon.player
 
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import app.tube.siphon.SiphonApplication
+import app.tube.siphon.data.resumePositionMs
 import app.tube.siphon.extract.SourceException
 import app.tube.siphon.extract.Video
 import app.tube.siphon.extract.choosePlayback
@@ -20,7 +22,7 @@ import kotlinx.coroutines.launch
  * the first suitable one in the video's Up next ([upNext]) that isn't hidden (NotInterested). Previous is the playlist's previous
  * video, otherwise the one played before this ([PlayTrail]). A playlist's videos that can't be
  * watched (deleted, private) are passed over, and downloaded ones play from the phone. The current video carries on until
- * the other is ready, and the new one starts paused if playback was paused. An open video page
+ * the other is ready; the new one starts where it was left, and paused if playback was paused. An open video page
  * follows along ([SiphonApplication.autoplayed]). Used from the main thread only.
  */
 class VideoSkipper(private val app: SiphonApplication) {
@@ -63,11 +65,18 @@ class VideoSkipper(private val app: SiphonApplication) {
         leaving = now.url
         job = app.appScope.launch(Dispatchers.Main) {
             val item = try {
-                find().firstNotNullOfOrNull { load(it, now.audioOnly) } ?: return@launch
+                find().firstNotNullOfOrNull { load(it, now.audioOnly) }
             } catch (e: SourceException) {
                 note(app, "Skipping from ${now.videoId} failed: ${e.message}")
+                null
+            }
+            if (item == null) {
+                // Autoplay finding nothing isn't worth a message if the video has been left since.
+                if (player.currentMediaItem?.mediaId == now.url) app.skipFailed.tryEmit(forward)
                 return@launch
             }
+            val next = item.nowPlaying()
+            val start = if (next == null || next.isLive) C.TIME_UNSET else resumePositionMs(app.database.history().get(next.videoId))
             val url = item.mediaId
             // Only if nothing else has been started since.
             if (player.currentMediaItem?.mediaId != now.url) return@launch
@@ -81,7 +90,7 @@ class VideoSkipper(private val app: SiphonApplication) {
                 trail.previousOf(now.url)?.let { sameVideo(it, url) } == true -> trail.back()
                 else -> PlayTrail()
             }
-            player.setMediaItem(item.withAddress())
+            player.setMediaItem(item.withAddress(), start)
             player.prepare()
             // A page that hasn't caught up with an earlier move (the app was out of sight) goes
             // straight to this one.

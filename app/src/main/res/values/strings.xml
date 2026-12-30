@@ -253,6 +253,8 @@
     <string name="sponsor_preview">Preview or recap</string>
     <string name="sponsor_filler">Filler tangent</string>
     <string name="sponsor_music_offtopic">Non-music part</string>
+    <string name="next_failed">Couldn\'t go to the next video</string>
+    <string name="previous_failed">Couldn\'t go back to the previous video</string>
     <string name="sponsor_skipped">%1$s skipped</string>
     <string name="sponsor_skip">Skip</string>
     <string name="settings_sponsorblock">SponsorBlock</string>

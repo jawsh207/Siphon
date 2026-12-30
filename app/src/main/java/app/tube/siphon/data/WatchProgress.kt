@@ -1,5 +1,7 @@
 package app.tube.siphon.data
 
+import kotlin.math.ceil
+
 /** Videos are counted as watched to the end within this much of it. */
 private const val END_MARGIN_MS = 15_000L
 
@@ -25,8 +27,17 @@ fun resumePositionMs(entry: WatchEntry?): Long = when {
 }
 
 /** How far through a video its history [entry] is, 0 to 1, for a progress bar on its thumbnail. */
-fun watchedFraction(entry: WatchEntry): Float = when {
-    entry.finished -> 1f
-    entry.durationSeconds <= 0 -> 0f
-    else -> (entry.positionMs / (entry.durationSeconds * 1000f)).coerceIn(0f, 1f)
+fun watchedFraction(entry: WatchEntry): Float = fraction(entry.positionMs, entry.durationSeconds, entry.finished)
+
+/**
+ * How far through each video is, by its id, for the bars on thumbnails. In whole hundredths,
+ * rounded up so a barely started one still shows, since finer steps can't be seen.
+ */
+fun watchedFractions(rows: List<WatchProgressRow>): Map<String, Float> =
+    rows.associate { it.videoId to ceil(fraction(it.positionMs, it.durationSeconds, it.finished) * 100) / 100 }
+
+private fun fraction(positionMs: Long, durationSeconds: Long, finished: Boolean): Float = when {
+    finished -> 1f
+    durationSeconds <= 0 -> 0f
+    else -> (positionMs / (durationSeconds * 1000f)).coerceIn(0f, 1f)
 }

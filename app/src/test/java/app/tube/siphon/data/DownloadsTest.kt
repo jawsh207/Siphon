@@ -1,8 +1,13 @@
 package app.tube.siphon.data
 
+import java.io.IOException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DownloadsTest {
@@ -14,6 +19,12 @@ class DownloadsTest {
         assertNotEquals(partName("id", address), partName("id", address.replace("137", "136")))
         assertEquals("id.140-lang_en.1000.part", partName("id", "https://r1.googlevideo.com/videoplayback?itag=140&clen=1000&xtags=lang%3Den"))
         assertNull(partName("id", "https://r1.googlevideo.com/videoplayback?itag=137"))
+    }
+
+    @Test fun connectionTrouble() {
+        assertTrue(isConnectionTrouble(IOException("x", SocketTimeoutException())))
+        assertTrue(isConnectionTrouble(UnknownHostException()))
+        assertFalse(isConnectionTrouble(IOException("HTTP 403")))
     }
 
     @Test fun roundTrip() {

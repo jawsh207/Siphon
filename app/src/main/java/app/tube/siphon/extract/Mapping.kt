@@ -163,7 +163,6 @@ internal fun StreamInfo.toDetails(): VideoDetails {
             )
         },
         related = relatedItems.mapNotNull { it.toListItem() }.distinctBy { it.url },
-        startPositionSeconds = startPosition,
     )
 }
 
