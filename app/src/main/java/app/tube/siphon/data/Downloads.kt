@@ -1,7 +1,9 @@
 package app.tube.siphon.data
 
 import android.content.Context
+import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
@@ -85,6 +87,11 @@ class Downloads(private val context: Context) {
     /** Where downloads are kept. */
     val folder: File = File(context.getExternalFilesDir(null) ?: context.filesDir, "downloads").apply { mkdirs() }
 
+    init {
+        // Left by a join that was cut off; nothing is being joined yet when this is made.
+        folder.listFiles { f -> f.name.endsWith(".tmp") }.orEmpty().forEach { it.delete() }
+    }
+
     private val _saved = MutableStateFlow(scan())
     private val _active = MutableStateFlow<Map<String, DownloadProgress>>(emptyMap())
 
@@ -99,12 +106,14 @@ class Downloads(private val context: Context) {
 
     /**
      * Queues the video at [url] to download: its sound alone ([audioOnly]) or its picture at
-     * [quality] or below with sound. Downloads run one after another, with a notification.
+     * [quality] or below with sound. Downloads run one after another, with a
+     * notification, and wait while there's no connection.
      */
     fun start(url: String, videoId: String, title: String, audioOnly: Boolean, quality: Int) {
         report(videoId, DownloadProgress(-1f, title = title))
         val request = OneTimeWorkRequestBuilder<DownloadWorker>()
             .setInputData(workDataOf("url" to url, "videoId" to videoId, "audioOnly" to audioOnly, "quality" to quality))
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .addTag("download")
             .build()
         WorkManager.getInstance(context).beginUniqueWork("downloads", ExistingWorkPolicy.APPEND_OR_REPLACE, request).enqueue()

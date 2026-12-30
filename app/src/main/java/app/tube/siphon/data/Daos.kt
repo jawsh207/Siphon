@@ -98,6 +98,10 @@ interface HistoryDao {
     @Query("SELECT * FROM history ORDER BY lastWatchedAt DESC LIMIT :limit")
     fun observeRecent(limit: Int): Flow<List<WatchEntry>>
 
+    /** How far every watched video got, updating as that changes. */
+    @Query("SELECT videoId, durationSeconds, positionMs, finished FROM history")
+    fun observeProgress(): Flow<List<WatchProgressRow>>
+
     /** The history entry for [videoId], to resume from, or null if never watched. */
     @Query("SELECT * FROM history WHERE videoId = :videoId")
     suspend fun get(videoId: String): WatchEntry?

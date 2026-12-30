@@ -122,7 +122,8 @@ class PlaybackCare(private val player: Player, private val app: SiphonApplicatio
             channelUrl = now.channelUrl,
             thumbnailUrl = now.thumbnailUrl,
             durationSeconds = if (duration > 0) duration / 1000 else now.durationSeconds,
-            positionMs = position,
+            // A live stream has no place to come back to: it's joined as it is now.
+            positionMs = if (now.isLive) 0 else position,
             // A Short (only their viewer repeats) isn't something to carry on with later.
             finished = isFinished(position, duration) || player.repeatMode == Player.REPEAT_MODE_ONE,
             lastWatchedAt = System.currentTimeMillis(),
@@ -151,7 +152,7 @@ class PlaybackCare(private val player: Player, private val app: SiphonApplicatio
             val plan = choosePlayback(details.streams, details.video.isLive, app.playerPrefs.maxHeight, now.audioOnly, now.audioTrack) ?: return@launch
             // Only if the same video is still the one loaded.
             if (player.currentMediaItem?.mediaId != now.url) return@launch
-            player.setMediaItem(mediaItemFor(details, plan, now.audioTrack).withAddress(), position)
+            player.setMediaItem(mediaItemFor(details, plan, now.audioTrack).withAddress(), if (now.isLive) C.TIME_UNSET else position)
             // Not play(): one that was paused stays paused.
             player.prepare()
         }
@@ -183,7 +184,7 @@ class PlaybackCare(private val player: Player, private val app: SiphonApplicatio
             val segment = segmentAt(segments, player.currentPosition) ?: continue
             if (!skipped.add(segment)) continue
             player.seekTo(segment.endMs)
-            app.skipped.tryEmit(segment)
+            app.skipped.tryEmit(id to segment)
         }
     }
 

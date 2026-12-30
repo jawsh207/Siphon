@@ -90,6 +90,7 @@ import androidx.media3.ui.PlayerView
 import app.tube.siphon.R
 import app.tube.siphon.data.formatDuration
 import app.tube.siphon.player.PlaybackState
+import app.tube.siphon.player.playOrPause
 import app.tube.siphon.player.PlayerPrefs
 import androidx.compose.material.icons.rounded.ClosedCaption
 import androidx.compose.material.icons.rounded.ClosedCaptionDisabled
@@ -303,7 +304,7 @@ fun VideoPlayer(
                         } else {
                             FilledIconButton(
                                 onClick = {
-                                    if (state.playWhenReady) player.pause() else player.play()
+                                    player.playOrPause()
                                     touched++
                                 },
                                 colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color.White.copy(alpha = 0.2f), contentColor = Color.White),
@@ -396,7 +397,7 @@ fun VideoPlayer(
         }
     }
 
-    if (showSettings) {
+    if (showSettings && !inPip) {
         SettingsSheet(player, state, settings, captions, onDismiss = { showSettings = false })
     }
 }

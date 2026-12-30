@@ -15,6 +15,21 @@ import androidx.media3.common.Player
 import androidx.media3.common.Tracks
 import kotlinx.coroutines.delay
 
+/**
+ * The play button: pauses what's playing, and otherwise plays it. A video that ended starts again
+ * (a live one, from now), and one that stopped on an error is loaded again, which plain play()
+ * does for neither.
+ */
+fun Player.playOrPause() {
+    if (isUnderWay()) return pause()
+    if (playbackState == Player.STATE_ENDED) seekToDefaultPosition()
+    if (playbackState == Player.STATE_IDLE) prepare()
+    play()
+}
+
+/** Playing was asked for, and there's something still to play. */
+private fun Player.isUnderWay() = playWhenReady && (playbackState == Player.STATE_READY || playbackState == Player.STATE_BUFFERING)
+
 /** The player's state as screens show it, kept up to date by [rememberPlaybackState]. */
 @Stable
 class PlaybackState {
@@ -22,7 +37,7 @@ class PlaybackState {
     var isPlaying by mutableStateOf(false)
         internal set
 
-    /** Playing was asked for (it may still be waiting for data). */
+    /** Playing was asked for (it may still be waiting for data), and it hasn't ended or failed since. */
     var playWhenReady by mutableStateOf(false)
         internal set
 
@@ -67,7 +82,7 @@ fun rememberPlaybackState(player: Player?): PlaybackState {
     val state = remember { PlaybackState() }
     fun read(p: Player) {
         state.isPlaying = p.isPlaying
-        state.playWhenReady = p.playWhenReady
+        state.playWhenReady = p.isUnderWay()
         state.isBuffering = p.playbackState == Player.STATE_BUFFERING
         state.positionMs = p.currentPosition.coerceAtLeast(0)
         state.durationMs = p.duration.coerceAtLeast(0)

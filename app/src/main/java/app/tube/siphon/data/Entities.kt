@@ -62,6 +62,9 @@ data class WatchEntry(
     val lastWatchedAt: Long,
 )
 
+/** How far one video was watched: the little of [WatchEntry] the bars on thumbnails need. */
+data class WatchProgressRow(val videoId: String, val durationSeconds: Long, val positionMs: Long, val finished: Boolean)
+
 /** A playlist the user made in the app (not a YouTube playlist). */
 @Entity(tableName = "playlists")
 data class Playlist(

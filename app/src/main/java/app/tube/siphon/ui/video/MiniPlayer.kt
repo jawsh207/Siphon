@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import app.tube.siphon.R
 import app.tube.siphon.player.PlaybackState
+import app.tube.siphon.player.playOrPause
 import app.tube.siphon.player.nowPlaying
 
 /**
@@ -175,7 +176,7 @@ private fun MiniPlayerBar(player: Player, state: PlaybackState, now: NowPlaying,
                 if (state.isBuffering && state.playWhenReady) {
                     LoadingIndicator(Modifier.size(48.dp))
                 } else {
-                    IconButton(onClick = { if (state.playWhenReady) player.pause() else player.play() }, shapes = IconButtonDefaults.shapes()) {
+                    IconButton(onClick = { player.playOrPause() }, shapes = IconButtonDefaults.shapes()) {
                         Crossfade(state.playWhenReady, label = "playPause") { playing ->
                             Icon(
                                 if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,

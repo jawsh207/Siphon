@@ -168,7 +168,6 @@ data class VideoDetails(
     val chapters: List<Chapter>,
     val captions: List<Caption>,
     val related: List<ListItem>,
-    val startPositionSeconds: Long,
 )
 
 /** A comment, or a reply to one. [replies] is null when there are none to load. */

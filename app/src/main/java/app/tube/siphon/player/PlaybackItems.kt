@@ -21,6 +21,7 @@ private const val SECOND_MANIFEST = "siphon.secondManifest"
 private const val VIDEO_ID = "siphon.videoId"
 private const val CHANNEL_URL = "siphon.channelUrl"
 private const val DURATION = "siphon.duration"
+private const val LIVE = "siphon.live"
 private const val AUDIO_TRACK = "siphon.audioTrack"
 
 /** The kinds of [PlaybackPlan], as stored in a MediaItem. */
@@ -37,6 +38,7 @@ fun mediaItemFor(details: VideoDetails, plan: PlaybackPlan, audioTrack: String? 
     extras.putString(CHANNEL_URL, details.video.channelUrl)
     extras.putLong(DURATION, details.video.durationSeconds)
     extras.putString(AUDIO_TRACK, audioTrack)
+    extras.putBoolean(LIVE, details.video.isLive)
     when (plan) {
         is PlaybackPlan.Split -> {
             extras.putString(KIND, StreamKind.Split.name)
@@ -137,6 +139,7 @@ data class NowPlaying(
     val durationSeconds: Long,
     val audioOnly: Boolean,
     val audioTrack: String?,
+    val isLive: Boolean = false,
 )
 
 /** Reads what [mediaItemFor] stored about the video, or null for an item that didn't come from it. */
@@ -153,5 +156,6 @@ fun MediaItem.nowPlaying(): NowPlaying? {
         durationSeconds = extras.getLong(DURATION, -1),
         audioOnly = extras.getString(KIND) == StreamKind.AudioOnly.name || extras.getString(KIND) == StreamKind.LocalAudio.name,
         audioTrack = extras.getString(AUDIO_TRACK),
+        isLive = extras.getBoolean(LIVE),
     )
 }

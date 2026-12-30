@@ -84,6 +84,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.datasource.HttpDataSource
@@ -245,6 +246,14 @@ fun VideoScreen(
         }
     }
 
+    // The time in the link this page was opened with. Used once: coming back to the page later
+    // carries on from where the video was left.
+    var linkTime by rememberSaveable { mutableStateOf(videoIdOf(url)?.let { timestampSeconds(url, it) }) }
+    fun takeLinkTime(): Long? = linkTime?.let { seconds ->
+        linkTime = null
+        seconds * 1000
+    }
+
     // A downloaded video plays from the phone (unless sound alone was saved, the picture is wanted
     // and YouTube can be asked for it).
     fun saved(): DownloadedVideo? =
@@ -253,7 +262,7 @@ fun VideoScreen(
     fun playSaved(p: Player, video: DownloadedVideo, startAtMs: Long?, start: Boolean = true) {
         playError = null
         scope.launch {
-            val from = startAtMs ?: timestampSeconds(url, video.videoId)?.let { it * 1000 } ?: resumePositionMs(app.database.history().get(video.videoId))
+            val from = startAtMs ?: takeLinkTime() ?: resumePositionMs(app.database.history().get(video.videoId))
             p.setMediaItem(mediaItemForDownload(video, audioOnly), from)
             p.prepare()
             if (start) p.play()
@@ -278,9 +287,10 @@ fun VideoScreen(
         }
         playError = null
         scope.launch {
-            val from = startAtMs ?: when {
-                details.startPositionSeconds > 0 -> details.startPositionSeconds * 1000
-                else -> resumePositionMs(app.database.history().get(details.video.id))
+            // A live stream is joined as it is now, not from the oldest part still offered.
+            val from = when {
+                details.video.isLive -> C.TIME_UNSET
+                else -> startAtMs ?: takeLinkTime() ?: resumePositionMs(app.database.history().get(details.video.id))
             }
             p.setMediaItem(mediaItemFor(details, plan, audioTrack), from)
             p.prepare()
@@ -293,6 +303,14 @@ fun VideoScreen(
         val d = details ?: return
         val p = player ?: return
         play(d, placeIn(p), stream, start = !isLoaded(p) || p.playWhenReady)
+    }
+    // A link with a time in it, to the video that's already in the player, goes there.
+    LaunchedEffect(player) {
+        val p = player ?: return@LaunchedEffect
+        if (!isLoaded(p)) return@LaunchedEffect
+        val time = takeLinkTime() ?: return@LaunchedEffect
+        p.seekTo(time)
+        p.play()
     }
     LaunchedEffect(details, player) {
         val d = details ?: return@LaunchedEffect
@@ -470,7 +488,8 @@ fun VideoScreen(
                 }
             }
             val playing = queue?.takeIf { it.isCurrent(url) }
-            if (showQueue && playing != null) {
+            // Sheets wait while this is a picture-in-picture window, which they'd cover.
+            if (showQueue && playing != null && !inPip) {
                 QueueSheet(
                     queue = playing,
                     onChange = { app.queue.value = it },
@@ -483,7 +502,7 @@ fun VideoScreen(
                 )
             }
             val chapters = details?.chapters.orEmpty()
-            if (showChapters && chapters.isNotEmpty()) {
+            if (showChapters && chapters.isNotEmpty() && !inPip) {
                 ChaptersSheet(
                     chapters,
                     current = chapterIndexAt(chapters, playback.positionMs / 1000),

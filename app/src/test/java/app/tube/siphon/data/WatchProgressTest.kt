@@ -24,6 +24,22 @@ class WatchProgressTest {
         assertEquals(300_000L, resumePositionMs(entry(300_000)))
     }
 
+    @Test fun fractionsInWholeHundredths() {
+        val rows = listOf(
+            WatchProgressRow("a", 1_000, 1_000, false),
+            WatchProgressRow("b", 1_000, 500_100, false),
+            WatchProgressRow("c", 1_000, 0, true),
+            WatchProgressRow("d", -1, 5_000, false),
+        )
+        val made = watchedFractions(rows)
+        assertEquals(0.01f, made["a"]!!, 0.0001f)
+        assertEquals(0.51f, made["b"]!!, 0.0001f)
+        assertEquals(1f, made["c"]!!, 0f)
+        assertEquals(0f, made["d"]!!, 0f)
+        // A few seconds more of a long video looks the same.
+        assertEquals(made, watchedFractions(rows.map { if (it.videoId == "b") it.copy(positionMs = 505_000) else it }))
+    }
+
     @Test fun fractions() {
         assertEquals(0.5f, watchedFraction(entry(300_000)), 0.001f)
         assertEquals(1f, watchedFraction(entry(10, finished = true)), 0f)

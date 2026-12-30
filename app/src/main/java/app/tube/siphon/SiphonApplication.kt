@@ -114,6 +114,9 @@ class SiphonApplication : Application() {
      */
     val skipSegments = kotlinx.coroutines.flow.MutableStateFlow<Pair<String, List<app.tube.siphon.extract.SkipSegment>>?>(null)
 
-    /** Each marked part as it's skipped automatically, for the app's screens to offer Undo. */
-    val skipped = kotlinx.coroutines.flow.MutableSharedFlow<app.tube.siphon.extract.SkipSegment>(extraBufferCapacity = 1)
+    /** Each marked part as it's skipped automatically, with its video's id, for the app's screens to offer Undo. */
+    val skipped = kotlinx.coroutines.flow.MutableSharedFlow<Pair<String, app.tube.siphon.extract.SkipSegment>>(extraBufferCapacity = 1)
+
+    /** Going to the next (true) or previous video came to nothing, for the app's screens to say so. */
+    val skipFailed = kotlinx.coroutines.flow.MutableSharedFlow<Boolean>(extraBufferCapacity = 1)
 }

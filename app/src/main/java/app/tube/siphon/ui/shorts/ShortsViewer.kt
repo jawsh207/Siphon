@@ -50,6 +50,7 @@ import app.tube.siphon.extract.choosePlayback
 import app.tube.siphon.extract.videoUrlOf
 import app.tube.siphon.player.LocalPlayer
 import app.tube.siphon.player.mediaItemFor
+import app.tube.siphon.player.playOrPause
 import app.tube.siphon.player.rememberPlaybackState
 import app.tube.siphon.ui.components.subscribersText
 import app.tube.siphon.ui.components.viewsText
@@ -133,7 +134,7 @@ fun ShortsViewer(ids: List<String>, start: Int, app: SiphonApplication, onNearEn
             val onScreen = page == pager.settledPage && player != null && d != null && playback.item?.mediaId == d.video.url
             Box(
                 Modifier.fillMaxSize().pointerInput(player) {
-                    detectTapGestures(onTap = { player?.let { if (it.playWhenReady) it.pause() else it.play() } })
+                    detectTapGestures(onTap = { player?.playOrPause() })
                 },
             ) {
                 if (onScreen) {

@@ -277,7 +277,7 @@ The controls are **Previous**, play/pause and **Next**, as in Pluck (`player/Ski
 Next plays the playlist's next video, or else the first suitable one in Up next, even with
 autoplay off. Previous starts the video again, or in its first three seconds goes back to the video
 played before it, if there was one (`player/PlayTrail.kt`). A paused video stays paused when
-skipping. If the video's page was open, it follows. A playlist's videos that
+skipping, and a message says so when there's nothing to go to. If the video's page was open, it follows. A playlist's videos that
 can't be watched (deleted, private) are passed over, and downloaded ones play from the phone. Finding and starting the other video is in
 `player/VideoSkipper.kt`, which autoplay uses too. Shorts have no Next there; swipe in their viewer
 instead.
@@ -298,7 +298,8 @@ stream requests, playback errors, reloads and stalls are written to the playback
 **Looked after wherever it plays** (`player/PlaybackCare.kt`, part of the media service, so it goes on
 even with Siphon swiped out of Recents, as do autoplay and the sleep timer): where the video is gets saved to the
 history every few seconds while it plays and whenever it pauses, so it resumes from there unless
-it was finished or barely started (`data/WatchProgress.kt`). If playback waits for data for 15
+it was finished or barely started (`data/WatchProgress.kt`), also when autoplay, Next or a playlist
+gets to it. Live streams have no place kept: they're joined as they are now. If playback waits for data for 15
 seconds while meant to be playing, or YouTube refuses a request (its stream addresses expire
 after some hours), fresh addresses are fetched and playback carries on from the same point with
 the same choices, at most once every two minutes per video.
@@ -394,7 +395,7 @@ video page's Download chip saves the video at a chosen quality (up to 1080p) or 
 A background job, shown as a notification with progress, gets the page afresh, picks MP4-family
 files (H.264 pictures first, then AV1; AAC sound in the video's own language), fetches them in 4
 MB ranges as YouTube's servers want (an interrupted one carries on where it stopped when tried again
-at the same quality), and puts picture and sound together into one MP4 with
+at the same quality, and waits while there's no connection), and puts picture and sound together into one MP4 with
 Android's MediaMuxer, without re-encoding. Each download is a file in Siphon's own folder on the
 phone with a small JSON description beside it (no database table). History → Downloads lists
 them and plays them from the phone; a downloaded video opened anywhere plays from the phone too,
@@ -511,6 +512,7 @@ All in `.github/workflows/` and `.github/dependabot.yml`:
 | Internet | Reaching YouTube (and Return YouTube Dislike and SponsorBlock) |
 | Foreground service (media playback) | Playing on with the screen off or the app in the background |
 | Foreground service (data sync) | Letting a download finish with the app closed, with its progress notification |
+| Network state | Downloads and the feed refresh wait for a connection |
 | Notifications | The playback controls in the notification, download progress and new-upload notifications; asked for the first time a video plays (or when upload notifications are turned on) |
 | Wake lock | Keeping the connection awake while a video streams with the screen off |
 

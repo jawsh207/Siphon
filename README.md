@@ -143,6 +143,7 @@ check everything except playback; to check playback as well, run them on a compu
   first time a video plays.
 - **Foreground service and wake lock:** to keep playing with the screen off or the app in the
   background, and to let a download finish with the app closed.
+- **Network state:** so downloads and the feed refresh wait for a connection.
 
 ## Zapstore
 
