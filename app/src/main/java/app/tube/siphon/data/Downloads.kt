@@ -8,10 +8,13 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
 import java.io.File
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -83,7 +86,7 @@ fun decodeDownload(text: String): DownloadedVideo? = runCatching {
  * database table to keep in step. Downloading itself is done by [DownloadWorker], one video at a
  * time, which reports its progress here ([active]); finished ones are in [saved].
  */
-class Downloads(private val context: Context) {
+class Downloads(private val context: Context, scope: CoroutineScope) {
     /** Where downloads are kept. */
     val folder: File = File(context.getExternalFilesDir(null) ?: context.filesDir, "downloads").apply { mkdirs() }
 
@@ -94,6 +97,18 @@ class Downloads(private val context: Context) {
 
     private val _saved = MutableStateFlow(scan())
     private val _active = MutableStateFlow<Map<String, DownloadProgress>>(emptyMap())
+
+    init {
+        // Downloads still queued from before the app restarted, which only Android remembers.
+        scope.launch {
+            val queued = WorkManager.getInstance(context).getWorkInfosByTagFlow(TAG).first().filterNot { it.state.isFinished }
+            for (work in queued) {
+                val videoId = work.tags.firstOrNull { it.startsWith(ID_TAG) }?.removePrefix(ID_TAG) ?: continue
+                val title = work.tags.firstOrNull { it.startsWith(TITLE_TAG) }?.removePrefix(TITLE_TAG).orEmpty()
+                _active.update { now -> if (videoId in now || find(videoId) != null) now else now + (videoId to DownloadProgress(-1f, title = title)) }
+            }
+        }
+    }
 
     /** Finished downloads, newest first. */
     val saved: StateFlow<List<DownloadedVideo>> = _saved.asStateFlow()
@@ -107,14 +122,17 @@ class Downloads(private val context: Context) {
     /**
      * Queues the video at [url] to download: its sound alone ([audioOnly]) or its picture at
      * [quality] or below with sound. Downloads run one after another, with a
-     * notification, and wait while there's no connection.
+     * notification, and wait while there's no connection. Nothing happens if it's already queued.
      */
     fun start(url: String, videoId: String, title: String, audioOnly: Boolean, quality: Int) {
+        if (_active.value[videoId]?.failed == false) return
         report(videoId, DownloadProgress(-1f, title = title))
         val request = OneTimeWorkRequestBuilder<DownloadWorker>()
             .setInputData(workDataOf("url" to url, "videoId" to videoId, "audioOnly" to audioOnly, "quality" to quality))
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
-            .addTag("download")
+            .addTag(TAG)
+            .addTag(ID_TAG + videoId)
+            .addTag(TITLE_TAG + title)
             .build()
         WorkManager.getInstance(context).beginUniqueWork("downloads", ExistingWorkPolicy.APPEND_OR_REPLACE, request).enqueue()
     }
@@ -150,6 +168,14 @@ class Downloads(private val context: Context) {
         sidecar(video.videoId).writeText(encodeDownload(video))
         report(video.videoId, null)
         rescan()
+    }
+
+    private companion object {
+        // What a queued download is, for finding it again after a restart: Android gives back a
+        // job's tags, but not what it was asked to do.
+        const val TAG = "download"
+        const val ID_TAG = "video:"
+        const val TITLE_TAG = "title:"
     }
 
     /** The JSON file describing [videoId]'s download. */

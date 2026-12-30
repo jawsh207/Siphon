@@ -38,6 +38,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -64,7 +66,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
  * The Home tab. Chips across the top choose what it shows: **For you** (videos to continue, those
  * saved to watch later, then
  * suggestions made from what was watched recently) or one of YouTube's public lists (Gaming,
- * Podcasts, Live). Pull down to refresh For you.
+ * Podcasts, Live). Pull down to refresh whichever shows.
  */
 @Composable
 fun HomeTab(
@@ -78,7 +80,8 @@ fun HomeTab(
 ) {
     // null is For you; otherwise the chosen list.
     var chosen by rememberSaveable { mutableStateOf<Kiosk?>(null) }
-    LaunchedEffect(Unit) { state.refreshForYou() }
+    // When the tab opens, and when the app comes back with it open.
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { state.refreshForYou() }
     LaunchedEffect(Unit) { state.followHistory() }
     Column(modifier.fillMaxSize()) {
         Row(
@@ -192,6 +195,7 @@ private fun LaterCard(video: PlaylistVideo, onClick: () -> Unit) {
 @Composable
 private fun KioskView(state: HomeState, list: KioskList, hidden: HiddenSet, onOpenItem: (ListItem) -> Unit) {
     LaunchedEffect(list) { state.open(list) }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { state.open(list) }
     val shown = remember(list.items, hidden) { list.items.filterNot { it is Video && hidden.hides(it) } }
     val size by rememberUpdatedState(shown.size)
     val error = list.error
@@ -206,6 +210,7 @@ private fun KioskView(state: HomeState, list: KioskList, hidden: HiddenSet, onOp
                     .distinctUntilChanged()
                     .collect { last -> if (last >= size - 5 && list.error == null) state.loadMore(list) }
             }
+            PullToRefreshBox(isRefreshing = list.refreshing, onRefresh = { state.open(list, force = true) }, modifier = Modifier.fillMaxSize()) {
             LazyColumn(Modifier.fillMaxSize(), state = scroll, contentPadding = PaddingValues(vertical = 8.dp)) {
                 items(shown, key = { it.url }) { item -> ListItemRow(item, onClick = { onOpenItem(item) }, suggested = true) }
                 if (list.loadingMore) {
@@ -217,6 +222,7 @@ private fun KioskView(state: HomeState, list: KioskList, hidden: HiddenSet, onOp
                         }
                     }
                 }
+            }
             }
         }
     }

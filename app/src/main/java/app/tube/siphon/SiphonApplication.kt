@@ -103,7 +103,7 @@ class SiphonApplication : Application() {
     val captionSource: app.tube.siphon.extract.CaptionSource by lazy { app.tube.siphon.extract.CaptionSource(this, httpClient) }
 
     /** Videos saved for watching offline. */
-    val downloads: app.tube.siphon.data.Downloads by lazy { app.tube.siphon.data.Downloads(this) }
+    val downloads: app.tube.siphon.data.Downloads by lazy { app.tube.siphon.data.Downloads(this, appScope) }
 
     /** Where to skip in videos, from SponsorBlock. */
     val sponsors: SponsorSource by lazy { SponsorSource(httpClient) }
@@ -113,6 +113,9 @@ class SiphonApplication : Application() {
      * parts. Filled in by PlaybackCare when a video starts; the player marks them on its seek bar.
      */
     val skipSegments = kotlinx.coroutines.flow.MutableStateFlow<Pair<String, List<app.tube.siphon.extract.SkipSegment>>?>(null)
+
+    /** Different each time the app's process starts, so a page can tell it's been brought back from an earlier one. */
+    val run: String = java.util.UUID.randomUUID().toString()
 
     /** Each marked part as it's skipped automatically, with its video's id, for the app's screens to offer Undo. */
     val skipped = kotlinx.coroutines.flow.MutableSharedFlow<Pair<String, app.tube.siphon.extract.SkipSegment>>(extraBufferCapacity = 1)

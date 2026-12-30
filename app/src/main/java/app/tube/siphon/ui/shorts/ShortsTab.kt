@@ -30,6 +30,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,7 +59,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
  */
 @Composable
 fun ShortsTab(state: ShortsState, hidden: HiddenSet, onOpen: (List<String>, Int) -> Unit, modifier: Modifier = Modifier) {
-    LaunchedEffect(state) { state.refresh() }
+    // When the tab opens, and when the app comes back with it open.
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { state.refresh() }
     val list = remember(state.items, hidden) { state.items.filterNot(hidden::hides) }
     val size by rememberUpdatedState(list.size)
     val error = state.error

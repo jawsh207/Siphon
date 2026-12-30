@@ -53,6 +53,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.ui.res.pluralStringResource
 import app.tube.siphon.data.Playlists
 import app.tube.siphon.ui.playlist.NameDialog
@@ -111,7 +113,9 @@ private fun Watched(history: HistoryDao, keepingHistory: Boolean, onOpen: (Strin
         )
         return
     }
-    val now = remember(list) { System.currentTimeMillis() }
+    var cameBack by remember { mutableIntStateOf(0) }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { cameBack++ }
+    val now = remember(list, cameBack) { System.currentTimeMillis() }
     val groups = remember(list, now) { groupFeed(list, now, ZoneId.systemDefault()) { it.lastWatchedAt } }
     LazyColumn(Modifier.fillMaxSize(), state = rememberTopListState(), contentPadding = PaddingValues(bottom = 16.dp)) {
         groups.forEach { (section, items) ->

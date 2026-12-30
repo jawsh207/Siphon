@@ -125,6 +125,7 @@ import app.tube.siphon.player.nowPlaying
 import app.tube.siphon.player.rememberPlaybackState
 import app.tube.siphon.player.sameVideo
 import app.tube.siphon.ui.LocalMessenger
+import app.tube.siphon.ui.rememberBroughtBack
 import app.tube.siphon.ui.components.Avatar
 import app.tube.siphon.ui.components.ErrorState
 import app.tube.siphon.ui.components.ListItemRow
@@ -269,6 +270,10 @@ fun VideoScreen(
         }
     }
 
+    // Whether to start playing by itself: always, but for a page Android closed the app under.
+    var broughtBack by rememberBroughtBack(app.run)
+    fun startsByItself(): Boolean = !broughtBack.also { broughtBack = false }
+
     fun isLoaded(p: Player) = p.currentMediaItem?.mediaId?.let { sameVideo(it, url) } == true && p.playbackState != Player.STATE_IDLE
 
     // How far this video had got when it's still the player's, even after a failure.
@@ -318,13 +323,13 @@ fun VideoScreen(
         // Already playing this video (opened again from the mini player, say): leave it be.
         if (isLoaded(p) || saved() != null) return@LaunchedEffect
         // Trying again after a failure carries on from where it stopped.
-        play(d, placeIn(p))
+        play(d, placeIn(p), start = startsByItself())
     }
     // A downloaded one starts without waiting for its page, which may never come offline.
     LaunchedEffect(player, state.error) {
         val p = player ?: return@LaunchedEffect
         val video = saved() ?: return@LaunchedEffect
-        if (!isLoaded(p)) playSaved(p, video, null)
+        if (!isLoaded(p)) playSaved(p, video, null, startsByItself())
     }
     // A playlist's video that can't be watched (deleted, private) gives way to the next one.
     LaunchedEffect(state.error) {
@@ -439,6 +444,10 @@ fun VideoScreen(
         )
     }
 
+    // Until this page's video is in the player, what's there is another one: its picture and
+    // controls don't belong here.
+    val loaded = playback.item?.mediaId?.let { sameVideo(it, url) } == true
+
     val fullScreen = landscape || inPip
     // A Surface, so text on the page takes the theme's colours.
     val pageColor = if (fullScreen) Color.Black else MaterialTheme.colorScheme.background
@@ -475,6 +484,7 @@ fun VideoScreen(
                         autoSkip = app.playerPrefs.sponsorAutoSkip,
                         captions = captions,
                         staysOpen = videoOnTop,
+                        loaded = loaded,
                     )
                 }
                 val error = playError
@@ -483,7 +493,7 @@ fun VideoScreen(
                         Text(error, color = Color.White, style = MaterialTheme.typography.bodyMedium)
                         Button(onClick = { state.load(fresh = true) }, modifier = Modifier.padding(top = 8.dp)) { Text(stringResource(R.string.try_again)) }
                     }
-                } else if (player == null || (details == null && state.error == null && playingThis == null)) {
+                } else if (player == null || (state.error == null && !loaded)) {
                     LoadingIndicator()
                 }
             }
@@ -552,7 +562,7 @@ fun VideoScreen(
                                 },
                                 onOpenChannel = onOpenChannel,
                                 onOpenComments = { panel = Panel.Comments },
-                                chapterPlaying = chapterIndexAt(details.chapters, playback.positionMs / 1000),
+                                chapterPlaying = if (loaded) chapterIndexAt(details.chapters, playback.positionMs / 1000) else -1,
                                 onSeekChapter = { player?.seekTo(it.startSeconds * 1000L) },
                                 onOpenChapters = { showChapters = true },
                                 onOpenItem = onOpenItem,
@@ -680,7 +690,8 @@ private fun Details(
                     label = { Text(stringResource(R.string.save)) },
                     leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, null, Modifier.size(18.dp)) },
                 )
-                DownloadChip(details, app.downloads)
+                // A live stream has no end to save up to.
+                if (!video.isLive) DownloadChip(details, app.downloads)
                 AssistChip(
                     onClick = onBackground,
                     label = { Text(stringResource(R.string.play_in_background)) },

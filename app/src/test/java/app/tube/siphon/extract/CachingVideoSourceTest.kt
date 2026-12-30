@@ -17,7 +17,7 @@ class CachingVideoSourceTest {
         override suspend fun latestUploads(channelUrl: String) = error("unused")
         override suspend fun channelVideos(channelId: String) = error("unused")
         override suspend fun channelShorts(channelId: String) = error("unused")
-        override suspend fun kiosk(kiosk: Kiosk, page: NextPage?) = error("unused")
+        override suspend fun kiosk(kiosk: Kiosk, page: NextPage?) = Results(emptyList<ListItem>(), null).also { calls++ }
         override suspend fun playlist(url: String) = error("unused")
         override suspend fun morePlaylist(url: String, page: NextPage) = error("unused")
         override suspend fun video(url: String) = error("unused")
@@ -35,6 +35,20 @@ class CachingVideoSourceTest {
         now += 2 * 60_000
         // Ten minutes on, "a" is asked again.
         assertEquals(listOf("a 3"), cached.suggestions("a"))
+    }
+
+    @Test fun forgettingAPublicList() = runBlocking {
+        val counting = Counting()
+        val cached = CachingVideoSource(counting) { 0L }
+        cached.kiosk(Kiosk.Live)
+        cached.kiosk(Kiosk.Live)
+        assertEquals(1, counting.calls)
+        cached.forget(Kiosk.Gaming)
+        cached.kiosk(Kiosk.Live)
+        assertEquals(1, counting.calls)
+        cached.forget(Kiosk.Live)
+        cached.kiosk(Kiosk.Live)
+        assertEquals(2, counting.calls)
     }
 
     @Test fun laterPartsAndForgetting() = runBlocking {

@@ -263,8 +263,8 @@ interface GroupDao {
 /** Past searches. */
 @Dao
 interface SearchDao {
-    /** Recent searches starting with [prefix] (all of them for ""), newest first. */
-    @Query("SELECT * FROM searches WHERE `query` LIKE :prefix || '%' ORDER BY searchedAt DESC LIMIT :limit")
+    /** Recent searches starting with [prefix] (all of them for ""), newest first. Compared as plain text: LIKE would give % and _ a meaning. */
+    @Query("SELECT * FROM searches WHERE substr(`query`, 1, length(:prefix)) = :prefix COLLATE NOCASE ORDER BY searchedAt DESC LIMIT :limit")
     fun observeMatching(prefix: String, limit: Int): Flow<List<PastSearch>>
 
     /** Records a search, or moves it back to the top. */

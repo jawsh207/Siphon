@@ -66,6 +66,8 @@ class PlaybackCare(private val player: Player, private val app: SiphonApplicatio
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             val id = mediaItem?.mediaId
             loadSegments()
+            // The player was closed: a sleep timer was for what was playing, not for what's next.
+            if (id == null) app.sleepTimer.value = null
             // Any video that isn't the queue's own ends the queue, and so does closing the player.
             val queue = app.queue.value
             if (queue != null && (id == null || !queue.isCurrent(id))) app.queue.value = null

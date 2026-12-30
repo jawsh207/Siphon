@@ -154,7 +154,8 @@ fun VideoSurface(player: Player, playing: Boolean, modifier: Modifier = Modifier
  * the other controls hidden) that jumps to its end. In
  * picture-in-picture only the picture (and captions) shows. Swiping down on the video does what
  * the top-left chevron does; in full screen, swiping up and down on the left third sets the
- * brightness and on the right third the volume ([SwipeLevels]).
+ * brightness and on the right third the volume ([SwipeLevels]). Until the page's own video is
+ * [loaded], only the top-left button and swiping down are there.
  */
 @Composable
 fun VideoPlayer(
@@ -172,6 +173,7 @@ fun VideoPlayer(
     autoSkip: Boolean = true,
     captions: CaptionsState? = null,
     staysOpen: () -> Boolean = { false },
+    loaded: Boolean = true,
 ) {
     var visible by remember { mutableStateOf(true) }
     var touched by remember { mutableIntStateOf(0) }
@@ -193,6 +195,7 @@ fun VideoPlayer(
     val currentDismiss by rememberUpdatedState(dismiss)
     val pull = remember { Animatable(0f) }
     val pullScope = rememberCoroutineScope()
+    val isLoaded by rememberUpdatedState(loaded)
     // In full screen, swiping up and down on the left third sets the brightness and on the right
     // third the volume; the middle still leaves full screen. Brightness goes back to the phone's
     // own setting when full screen ends, not when autoplay's next video takes over ([staysOpen]).
@@ -264,7 +267,8 @@ fun VideoPlayer(
                     visible = !visible
                     touched++
                 },
-                onDoubleTap = { offset ->
+                onDoubleTap = onDoubleTap@{ offset ->
+                    if (!isLoaded) return@onDoubleTap
                     val step = if (offset.x < size.width / 2) -10_000L else 10_000L
                     player.seekTo((player.currentPosition + step).coerceAtLeast(0))
                     touched++
@@ -272,14 +276,14 @@ fun VideoPlayer(
             )
         },
     ) {
-        VideoSurface(player, state.isActive, Modifier.fillMaxSize())
-        captions?.let {
+        if (loaded) VideoSurface(player, state.isActive, Modifier.fillMaxSize())
+        captions?.takeIf { loaded }?.let {
             CaptionOverlay(player, it.cues, raised = !inPip && (visible || !state.playWhenReady), compact = inPip, modifier = Modifier.align(Alignment.BottomCenter))
         }
         // At the top middle, clear of play/pause and the seek bar when the controls show.
         SwipeLevelBadge(levels, Modifier.align(Alignment.TopCenter).padding(top = 16.dp))
         if (inPip) return@Box
-        AnimatedVisibility(visible || !state.playWhenReady, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
+        AnimatedVisibility(visible || !loaded || !state.playWhenReady, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f))) {
                 IconButton(
                     onClick = {
@@ -294,7 +298,7 @@ fun VideoPlayer(
                 ) {
                     Icon(Icons.Rounded.KeyboardArrowDown, stringResource(if (fullScreen) R.string.exit_full_screen else R.string.minimize), tint = Color.White)
                 }
-                Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                if (loaded) Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                     IconButton(onClick = { player.seekTo((player.currentPosition - 10_000).coerceAtLeast(0)); touched++ }) {
                         Icon(Icons.Rounded.Replay10, stringResource(R.string.back_10), tint = Color.White, modifier = Modifier.size(32.dp))
                     }
@@ -326,7 +330,7 @@ fun VideoPlayer(
                         Icon(Icons.Rounded.Forward10, stringResource(R.string.ahead_10), tint = Color.White, modifier = Modifier.size(32.dp))
                     }
                 }
-                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 12.dp)) {
+                if (loaded) Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 12.dp)) {
                     SeekBar(player, state, chapters, segments) { touched++ }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
@@ -380,7 +384,7 @@ fun VideoPlayer(
         }
         // Offered rather than done when automatic skipping is off: up above the seek bar, shown
         // whether or not the other controls are.
-        val skip = if (autoSkip) null else segmentAt(segments, state.positionMs)
+        val skip = if (autoSkip || !loaded) null else segmentAt(segments, state.positionMs)
         AnimatedVisibility(
             skip != null,
             enter = fadeIn(),

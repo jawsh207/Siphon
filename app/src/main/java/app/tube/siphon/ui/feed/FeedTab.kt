@@ -32,11 +32,14 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -78,7 +81,8 @@ private const val FEED_LIMIT = 500
 /**
  * The Feed tab: every subscribed channel's uploads from the last 90 days, newest first, under
  * Today, Yesterday, This week, This month and Older. Videos found since the feed was last looked
- * at are marked New. Pull down to refresh; it also refreshes by itself when opened if it hasn't
+ * at are marked New. Pull down to refresh; it also refreshes by itself when opened (or come back to
+ * from another app) if it hasn't
  * for half an hour (and in the background, see FeedWorker). Shorts are left out; they have their
  * own tab. With channel groups, chips across the top show one group's videos at a time. Each video
  * shows its channel, views and age; a long press opens its menu.
@@ -116,7 +120,12 @@ fun FeedTab(
             result.failed > 0 -> messenger.show(resources.getQuantityString(R.plurals.feed_failed, result.failed, result.failed))
         }
     }
-    LaunchedEffect(Unit) { report(refresher.refreshAllIfOlderThan(STALE_AFTER_MS)) }
+    // Each time the app comes back with this tab open, too; what "today" is may have changed since.
+    var cameBack by remember { mutableIntStateOf(0) }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) {
+        cameBack++
+        scope.launch { report(refresher.refreshAllIfOlderThan(STALE_AFTER_MS)) }
+    }
 
     val list = videos
     // What's been on screen here isn't news any more, so it isn't announced later. Not under a
@@ -139,7 +148,7 @@ fun FeedTab(
                 onRefresh = { scope.launch { report(refresher.refreshAll()) } },
                 modifier = Modifier.fillMaxSize(),
             ) {
-                val now = remember(list) { System.currentTimeMillis() }
+                val now = remember(list, cameBack) { System.currentTimeMillis() }
                 val zone = remember { ZoneId.systemDefault() }
                 val sections = remember(list, now) { groupFeed(list, now, zone) { it.uploadedAt } }
                 LazyColumn(Modifier.fillMaxSize(), state = rememberTopListState(), contentPadding = PaddingValues(bottom = 16.dp)) {
