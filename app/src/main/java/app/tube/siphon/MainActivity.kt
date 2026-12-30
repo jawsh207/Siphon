@@ -11,6 +11,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
 import app.tube.siphon.ui.SiphonApp
 import kotlinx.coroutines.flow.MutableStateFlow
 import app.tube.siphon.ui.theme.SiphonTheme
@@ -28,15 +29,15 @@ val LocalIncomingLink = compositionLocalOf<MutableStateFlow<String?>> { MutableS
 /**
  * The app's only screen holder; everything inside it is drawn by [SiphonApp]. It also tracks
  * picture-in-picture: while in it, screens show only the video; and when the little window is
- * closed (rather than expanded back), [onPictureInPictureClosed] runs, which pauses the video.
+ * closed (rather than expanded back), [onPictureInPictureClosed] runs, which stops the video.
  * Links it's opened with (or sent while open) go to [LocalIncomingLink].
  */
 class MainActivity : ComponentActivity() {
     private var inPictureInPicture by mutableStateOf(false)
-    private var leftPictureInPicture = false
+    private val pictureInPictureWatch = PictureInPictureWatch()
     private val incoming = MutableStateFlow<String?>(null)
 
-    /** Set by the video page: what to do when the picture-in-picture window is closed. */
+    /** Set by [SiphonApp]: what to do when the picture-in-picture window is closed. */
     var onPictureInPictureClosed: (() -> Unit)? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -70,19 +71,18 @@ class MainActivity : ComponentActivity() {
 
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
-        if (!isInPictureInPictureMode && inPictureInPicture) leftPictureInPicture = true
         inPictureInPicture = isInPictureInPictureMode
+        val onScreen = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+        if (pictureInPictureWatch.changed(isInPictureInPictureMode, onScreen)) onPictureInPictureClosed?.invoke()
     }
 
-    // Expanding the window back to full screen resumes the activity; closing it stops it instead.
     override fun onResume() {
         super.onResume()
-        leftPictureInPicture = false
+        pictureInPictureWatch.resumed()
     }
 
     override fun onStop() {
         super.onStop()
-        if (leftPictureInPicture) onPictureInPictureClosed?.invoke()
-        leftPictureInPicture = false
+        if (pictureInPictureWatch.stopped()) onPictureInPictureClosed?.invoke()
     }
 }

@@ -88,7 +88,6 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.datasource.HttpDataSource
 import app.tube.siphon.LocalInPictureInPicture
-import app.tube.siphon.MainActivity
 import app.tube.siphon.R
 import app.tube.siphon.SiphonApplication
 import app.tube.siphon.data.Subscriptions
@@ -303,10 +302,7 @@ fun VideoScreen(
     }
 
     DisposableEffect(Unit) {
-        val main = activity as? MainActivity
-        main?.onPictureInPictureClosed = { player?.pause() }
         onDispose {
-            main?.onPictureInPictureClosed = null
             activity?.setPictureInPictureParams(PictureInPictureParams.Builder().setAutoEnterEnabled(false).build())
             activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         }
@@ -781,7 +777,7 @@ private fun CommentsCard(state: VideoState, onOpen: () -> Unit, onLink: (String)
 }
 
 /** The activity a context belongs to, for picture-in-picture and screen orientation. */
-private tailrec fun Context.findActivity(): Activity? = when (this) {
+internal tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findActivity()
     else -> null
