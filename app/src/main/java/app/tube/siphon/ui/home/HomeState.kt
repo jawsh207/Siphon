@@ -27,6 +27,9 @@ import kotlinx.coroutines.sync.withPermit
 /** How many recently watched videos "For you" is built from. */
 private const val FROM_RECENT = 5
 
+/** How many recently watched videos are looked at, for Continue watching and what to leave out of "For you". */
+private const val HISTORY_LOOKED_AT = 50
+
 /** "For you" is made again when Home opens if it's older than this (pulling down always does). */
 private const val FRESH_FOR_MS = 3 * 60 * 60 * 1000L
 
@@ -111,20 +114,30 @@ class HomeState(private val app: SiphonApplication, private val scope: Coroutine
         }
     }
 
-    /** Makes "For you" and Continue watching, unless they're recent (or [force]). */
+    /** Keeps Continue watching in step with the history for as long as it's collected. */
+    suspend fun followHistory() {
+        app.database.history().observeRecent(HISTORY_LOOKED_AT).collect { history ->
+            continuing = continueWatching(history)
+            hasHistory = history.isNotEmpty()
+        }
+    }
+
+    /**
+     * Makes "For you", unless it's recent (or [force]). A video whose Up next list can't be fetched
+     * now counts with the one from before, and if that leaves nothing, what's shown stays.
+     */
     fun refreshForYou(force: Boolean = false) {
         if (loadingForYou) return
         scope.launch {
             restored.join()
-            val history = app.database.history().recent(50)
-            continuing = continueWatching(history)
-            hasHistory = history.isNotEmpty()
+            val history = app.database.history().recent(HISTORY_LOOKED_AT)
             if (loadingForYou || (!force && System.currentTimeMillis() - madeAt < FRESH_FOR_MS && forYou.isNotEmpty())) return@launch
             loadingForYou = true
             try {
                 val gate = Semaphore(3)
                 // Up next lists fetched now (pulling down fetches them all again), to keep.
                 val fetched = java.util.concurrent.ConcurrentHashMap<String, List<ListItem>>()
+                val failed = java.util.concurrent.atomic.AtomicBoolean(false)
                 val lists = history.take(FROM_RECENT).map { entry ->
                     async {
                         gate.withPermit {
@@ -134,14 +147,17 @@ class HomeState(private val app: SiphonApplication, private val scope: Coroutine
                                     fetched[entry.url] = it
                                 }
                             } catch (_: SourceException) {
-                                emptyList()
+                                failed.set(true)
+                                app.relatedCache[entry.url].orEmpty()
                             }
                         }
                     }
                 }.awaitAll()
                 val watched = history.filter { it.finished }.mapTo(HashSet()) { it.videoId }
                 val hidden = app.notInterested.current()
-                forYou = mixSuggestions(lists.map { list -> list.filterIsInstance<Video>().filterNot(hidden::hides) }, watched)
+                val made = mixSuggestions(lists.map { list -> list.filterIsInstance<Video>().filterNot(hidden::hides) }, watched)
+                if (failed.get() && made.isEmpty()) return@launch
+                forYou = made
                 madeAt = System.currentTimeMillis()
                 save(fetched)
             } finally {
@@ -183,11 +199,17 @@ class HomeState(private val app: SiphonApplication, private val scope: Coroutine
         }
     }
 
+    /** Tries a public list again after a failure: from the start if that's what failed, otherwise the next part. */
+    fun retry(list: KioskList) {
+        if (list.next == null) open(list) else loadMore(list)
+    }
+
     /** Loads the next part of a public list. */
     fun loadMore(list: KioskList) {
         val page = list.next ?: return
         if (list.loading || list.loadingMore) return
         list.loadingMore = true
+        list.error = null
         scope.launch {
             try {
                 val part = app.source.kiosk(list.kiosk, page)

@@ -118,6 +118,8 @@ fun FeedTab(
     LaunchedEffect(Unit) { report(refresher.refreshAllIfOlderThan(STALE_AFTER_MS)) }
 
     val list = videos
+    // What's been on screen here isn't news any more, so it isn't announced later.
+    LaunchedEffect(list) { if (list != null) prefs.notifiedUntil = System.currentTimeMillis() }
     when {
         subscriptionCount == 0 -> EmptyState(
             Icons.Rounded.Subscriptions,

@@ -49,6 +49,9 @@ class SearchState(
     private var next: NextPage? = null
     private var job: Job? = null
 
+    // Counts searches, so one that's been replaced doesn't report the new one as finished.
+    private var turn = 0
+
     /** Whether there are more results to load. */
     val hasMore: Boolean get() = next != null
 
@@ -63,6 +66,7 @@ class SearchState(
         error = null
         loading = true
         loadingMore = false
+        val mine = ++turn
         job = scope.launch {
             history.upsert(PastSearch(text, System.currentTimeMillis()))
             try {
@@ -72,7 +76,7 @@ class SearchState(
             } catch (e: SourceException) {
                 error = e
             } finally {
-                loading = false
+                if (mine == turn) loading = false
             }
         }
     }
@@ -84,6 +88,7 @@ class SearchState(
         if (loading || loadingMore) return
         loadingMore = true
         error = null
+        val mine = turn
         job = scope.launch {
             try {
                 val part = source.moreSearch(text, filter, page)
@@ -93,7 +98,7 @@ class SearchState(
             } catch (e: SourceException) {
                 error = e
             } finally {
-                loadingMore = false
+                if (mine == turn) loadingMore = false
             }
         }
     }

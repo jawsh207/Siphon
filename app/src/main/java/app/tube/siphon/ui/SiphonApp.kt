@@ -124,7 +124,7 @@ import app.tube.siphon.extract.Video
 import app.tube.siphon.player.LocalPlayer
 import app.tube.siphon.player.rememberPlayer
 import app.tube.siphon.player.rememberPlaybackState
-import app.tube.siphon.player.PlaybackCare
+import app.tube.siphon.player.PictureOnlyOnScreen
 import app.tube.siphon.ui.video.MiniPlayer
 import app.tube.siphon.ui.video.MiniPlayerPull
 import androidx.compose.foundation.layout.Column
@@ -239,16 +239,18 @@ fun SiphonApp() {
     val homeState = remember { HomeState(app, app.appScope) }
     // The Shorts tab's list, kept the same way; the viewer carries on through it.
     val shortsState = remember { ShortsState(app, homeState, app.appScope) }
-    // One connection to the playback service for the whole app, and the care it gets anywhere
-    // (history, recovering stuck playback).
+    // One connection to the playback service for the whole app.
     val player = rememberPlayer()
     val playback = rememberPlaybackState(player)
     val context = LocalContext.current
     // A skipped SponsorBlock part says so, with Undo to go back and watch it.
-    PlaybackCare(player, app, onSkipped = { segment ->
-        val what = context.getString(categoryLabel(segment.category))
-        messenger.show(context.getString(R.string.sponsor_skipped, what), context.getString(R.string.undo)) { player?.seekTo(segment.startMs) }
-    })
+    LaunchedEffect(player) {
+        app.skipped.collect { segment ->
+            val what = context.getString(categoryLabel(segment.category))
+            messenger.show(context.getString(R.string.sponsor_skipped, what), context.getString(R.string.undo)) { player?.seekTo(segment.startMs) }
+        }
+    }
+    PictureOnlyOnScreen(player)
     // Closing the picture-in-picture window closes the player: playback stops, as with the mini
     // player's Close, and so does the video's page, so the app doesn't reopen on a dead player.
     // Set here rather than by the page, since autoplay can swap the page while in the window.
@@ -323,6 +325,7 @@ fun SiphonApp() {
                 app = app,
                 // Only while it's on top: Back may already have closed it as it was shrinking.
                 onBack = { if (stack.lastIndex == index && stack.last() is Screen.Video) back() },
+                videoOnTop = { stack.last() is Screen.Video },
                 onFollow = { next ->
                     // Autoplay moved on: the next video's page takes this one's place.
                     saved.removeState(entryKey(stack.lastIndex, stack.last()))

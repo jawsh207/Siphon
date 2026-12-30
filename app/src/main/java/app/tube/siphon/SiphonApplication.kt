@@ -33,7 +33,7 @@ class SiphonApplication : Application() {
 
     /** Subscribing, unsubscribing, importing and exporting; new channels' uploads are fetched at once. */
     val subscriptions: Subscriptions by lazy {
-        Subscriptions(database.subscriptions()) { added -> appScope.launch { feedRefresher.refreshChannels(added) } }
+        Subscriptions(database.subscriptions(), database.feed()) { added -> appScope.launch { feedRefresher.refreshChannels(added) } }
     }
 
     /** The user's own playlists. */
@@ -113,4 +113,7 @@ class SiphonApplication : Application() {
      * parts. Filled in by PlaybackCare when a video starts; the player marks them on its seek bar.
      */
     val skipSegments = kotlinx.coroutines.flow.MutableStateFlow<Pair<String, List<app.tube.siphon.extract.SkipSegment>>?>(null)
+
+    /** Each marked part as it's skipped automatically, for the app's screens to offer Undo. */
+    val skipped = kotlinx.coroutines.flow.MutableSharedFlow<app.tube.siphon.extract.SkipSegment>(extraBufferCapacity = 1)
 }

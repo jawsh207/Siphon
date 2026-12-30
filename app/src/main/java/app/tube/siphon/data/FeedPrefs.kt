@@ -46,8 +46,8 @@ class FeedPrefs(context: Context) {
         set(value) = prefs.edit().putBoolean("notifyUploads", value).apply()
 
     /**
-     * When uploads were last announced (or, the first time, when the app first asked): videos
-     * found before then aren't announced.
+     * When uploads were last announced or shown in the feed (or, the first time, when the app
+     * first asked): videos found before then aren't announced.
      */
     var notifiedUntil: Long
         get() = prefs.getLong("notifiedUntil", 0L).takeIf { it > 0 } ?: System.currentTimeMillis().also { notifiedUntil = it }

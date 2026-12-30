@@ -50,10 +50,12 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.tube.siphon.R
+import app.tube.siphon.SiphonApplication
 import app.tube.siphon.data.Subscriptions
 import app.tube.siphon.extract.Channel
 import app.tube.siphon.extract.ChannelTabKind
@@ -188,6 +190,8 @@ private fun ChannelContent(
 @Composable
 private fun Header(channel: Channel, subscriptions: Subscriptions) {
     val scope = rememberCoroutineScope()
+    // For Undo, which can be tapped after this page has closed.
+    val app = LocalContext.current.applicationContext as SiphonApplication
     val messenger = LocalMessenger.current
     val subscribedFlow = remember(channel.id) { if (channel.id.isNotEmpty()) subscriptions.observeIsSubscribed(channel.id) else flowOf(false) }
     val subscribed by subscribedFlow.collectAsState(initial = false)
@@ -241,7 +245,7 @@ private fun Header(channel: Channel, subscriptions: Subscriptions) {
                     onClick = {
                         scope.launch {
                             val removed = subscriptions.unsubscribe(channel.id) ?: return@launch
-                            messenger.show(unsubscribedText, undo) { scope.launch { subscriptions.restore(removed) } }
+                            messenger.show(unsubscribedText, undo) { app.appScope.launch { subscriptions.restore(removed) } }
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),

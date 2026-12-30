@@ -160,7 +160,7 @@ private fun MiniPlayerBar(player: Player, state: PlaybackState, now: NowPlaying,
                 if (now.audioOnly || !LocalOnTop.current) {
                     app.tube.siphon.ui.components.Thumbnail(now.thumbnailUrl, picture.height(48.dp).aspectRatio(16f / 9f))
                 } else {
-                    VideoSurface(player, picture.height(48.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp)))
+                    VideoSurface(player, state.isActive, picture.height(48.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp)))
                 }
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                     Text(now.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -97,6 +97,12 @@ fun mediaItemForDownload(video: app.tube.siphon.data.DownloadedVideo): MediaItem
         .build()
 }
 
+/**
+ * This item with its address set, for handing to the service's own player: items sent by the
+ * app's screens get it put back on the way (PlaybackService.Callback), these don't.
+ */
+fun MediaItem.withAddress(): MediaItem = buildUpon().setUri(requestMetadata.mediaUri).build()
+
 /** Whether this item plays a download from the phone (see [mediaItemForDownload]). */
 fun MediaItem.isDownload(): Boolean = requestMetadata.extras?.getString(KIND).let { it == StreamKind.Local.name || it == StreamKind.LocalAudio.name }
 

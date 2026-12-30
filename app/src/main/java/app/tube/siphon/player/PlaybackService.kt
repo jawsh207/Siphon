@@ -26,7 +26,8 @@ import kotlinx.coroutines.runBlocking
  * playback carry on with the screen off or the app in the background, with controls in the
  * notification, on the lock screen and on headphones and watches; Android shows the
  * notification by itself while something plays, with Previous, play/pause and Next
- * ([SkippingPlayer]). The app's screens control it through a
+ * ([SkippingPlayer]). [PlaybackCare] looks after it meanwhile (history, autoplay, the sleep timer
+ * and so on). The app's screens control it through a
  * MediaController (see rememberPlayer).
  *
  * Video requests go through the app's own OkHttp client, so they get the shaping YouTube's video
@@ -35,6 +36,7 @@ import kotlinx.coroutines.runBlocking
  */
 class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
+    private var care: PlaybackCare? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -84,6 +86,7 @@ class PlaybackService : MediaSessionService() {
                 note(app, "Error on ${player.currentMediaItem?.mediaId?.substringAfter("v=")}: ${error.errorCodeName}: ${describeError(error.cause ?: error)}")
             }
         })
+        care = PlaybackCare(player, app)
         session = MediaSession.Builder(this, SkippingPlayer(player, app.skipper))
             .setSessionActivity(open)
             .setCallback(Callback())
@@ -99,6 +102,8 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        care?.close()
+        care = null
         session?.run {
             player.release()
             release()

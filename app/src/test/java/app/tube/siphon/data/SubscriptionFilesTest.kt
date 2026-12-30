@@ -30,6 +30,14 @@ class SubscriptionFilesTest {
         assertEquals(a, read.channels.single().name)
     }
 
+    @Test fun oddEntriesAreSkipped() {
+        val read = readSubscriptionFile(
+            """{"subscriptions":[{"service_id":0,"url":{"a":1},"name":"x"},"text",null,{"service_id":[],"url":"https://www.youtube.com/channel/$a","name":null}]}""",
+        )
+        assertEquals(listOf(a), read.channels.map { it.name })
+        assertEquals(3, read.skipped)
+    }
+
     @Test(expected = NotASubscriptionFile::class)
     fun rejectsOtherJson() {
         readSubscriptionFile("""{"something":"else"}""")

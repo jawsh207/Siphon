@@ -70,7 +70,8 @@ fun chooseVideo(videos: List<StreamOption>, maxHeight: Int): StreamOption? {
 /**
  * Decides how to play a video at [maxHeight] (or sound only when [audioOnly]), in the audio track
  * [audioTrack] if given: a live stream plays its HLS playlist; otherwise separate video and audio
- * streams when both exist, else a combined stream, else sound alone. Null when there's nothing
+ * streams when both exist (always, when they carry the audio track asked for: a combined stream only
+ * has the video's own), else a combined stream, else sound alone. Null when there's nothing
  * playable.
  */
 fun choosePlayback(streams: Streams, isLive: Boolean, maxHeight: Int, audioOnly: Boolean = false, audioTrack: String? = null): PlaybackPlan? {
@@ -79,8 +80,9 @@ fun choosePlayback(streams: Streams, isLive: Boolean, maxHeight: Int, audioOnly:
     if (audioOnly && audio != null) return PlaybackPlan.AudioOnly(audio)
     val video = chooseVideo(streams.videoOnly, maxHeight)
     val muxed = chooseVideo(streams.muxed, maxHeight)
+    val hasTrack = audioTrack != null && audio != null && audioTrackKey(audio) == audioTrack
     return when {
-        video != null && audio != null && (muxed == null || video.quality > muxed.quality) -> PlaybackPlan.Split(video, audio)
+        video != null && audio != null && (muxed == null || video.quality > muxed.quality || hasTrack) -> PlaybackPlan.Split(video, audio)
         muxed != null -> PlaybackPlan.Muxed(muxed)
         streams.hlsUrl != null -> PlaybackPlan.Hls(streams.hlsUrl)
         audio != null -> PlaybackPlan.AudioOnly(audio)

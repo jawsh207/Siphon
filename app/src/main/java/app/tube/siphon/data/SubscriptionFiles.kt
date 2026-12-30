@@ -5,11 +5,12 @@ import app.tube.siphon.extract.channelUrlOf
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
@@ -49,9 +50,11 @@ fun readSubscriptionFile(text: String): ImportedFile {
     var skipped = 0
     for (entry in entries) {
         val item = entry as? JsonObject
-        val service = item?.get("service_id")?.jsonPrimitive?.intOrNull ?: YOUTUBE_SERVICE
-        val url = item?.get("url")?.jsonPrimitive?.content
-        val name = item?.get("name")?.jsonPrimitive?.content.orEmpty()
+        // Anything that isn't plain text or a number where one belongs counts as missing.
+        fun field(key: String) = item?.get(key) as? JsonPrimitive
+        val service = field("service_id")?.intOrNull ?: YOUTUBE_SERVICE
+        val url = field("url")?.contentOrNull
+        val name = field("name")?.contentOrNull.orEmpty()
         val id = url?.let(::channelIdOf)
         if (service != YOUTUBE_SERVICE || id == null || !seen.add(id)) {
             skipped++

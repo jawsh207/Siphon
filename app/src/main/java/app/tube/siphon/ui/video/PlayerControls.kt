@@ -119,10 +119,11 @@ class PlayerSettings(
 /**
  * Just the video picture, without controls: the screen surface the player draws on, fitted to
  * the space with black bars as needed. Releases the surface when it leaves the screen, so the
- * mini player and the video page can each take it in turn.
+ * mini player and the video page can each take it in turn. The phone's screen stays on only while
+ * [playing], so a paused video lets it turn off as usual.
  */
 @Composable
-fun VideoSurface(player: Player, modifier: Modifier = Modifier) {
+fun VideoSurface(player: Player, playing: Boolean, modifier: Modifier = Modifier) {
     AndroidView(
         factory = { ctx ->
             PlayerView(ctx).apply {
@@ -130,10 +131,12 @@ fun VideoSurface(player: Player, modifier: Modifier = Modifier) {
                 useController = false
                 resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                 setShutterBackgroundColor(android.graphics.Color.BLACK)
-                keepScreenOn = true
             }
         },
-        update = { it.player = player },
+        update = {
+            it.player = player
+            it.keepScreenOn = playing
+        },
         onRelease = { it.player = null },
         modifier = modifier,
     )
@@ -266,7 +269,7 @@ fun VideoPlayer(
             )
         },
     ) {
-        VideoSurface(player, Modifier.fillMaxSize())
+        VideoSurface(player, state.isActive, Modifier.fillMaxSize())
         captions?.let {
             CaptionOverlay(player, it.cues, raised = !inPip && (visible || !state.playWhenReady), compact = inPip, modifier = Modifier.align(Alignment.BottomCenter))
         }

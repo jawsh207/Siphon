@@ -3,13 +3,16 @@ package app.tube.siphon.data
 import app.tube.siphon.extract.Channel
 import kotlinx.coroutines.flow.Flow
 
+/** A subscription that was removed, with its videos from the feed, so both can be put back as they were. */
+data class RemovedSubscription(val subscription: Subscription, val videos: List<FeedVideo>)
+
 /**
  * Subscribing, unsubscribing, importing and exporting, on top of the database. Screens use this
  * rather than the tables directly, so the rules (what's kept on re-subscribing, what an import
  * may change) live in one place. Channels that are added are handed to [onAdded], which fetches
  * their uploads so they appear in the feed straight away.
  */
-class Subscriptions(private val dao: SubscriptionDao, private val onAdded: (List<Subscription>) -> Unit) {
+class Subscriptions(private val dao: SubscriptionDao, private val feed: FeedDao, private val onAdded: (List<Subscription>) -> Unit) {
     /** Every subscription, by name. */
     fun observeAll(): Flow<List<Subscription>> = dao.observeAll()
 
@@ -27,19 +30,24 @@ class Subscriptions(private val dao: SubscriptionDao, private val onAdded: (List
     }
 
     /**
-     * Unsubscribes, returning the removed subscription so it can be put back with [restore]
+     * Unsubscribes, returning what was removed so it can be put back with [restore]
      * (Undo). The channel's videos leave the feed straight away.
      */
-    suspend fun unsubscribe(channelId: String): Subscription? {
+    suspend fun unsubscribe(channelId: String): RemovedSubscription? {
         val existing = dao.get(channelId) ?: return null
+        val videos = feed.forChannel(channelId)
         dao.delete(channelId)
-        return existing
+        return RemovedSubscription(existing, videos)
     }
 
-    /** Puts back a subscription removed by [unsubscribe], as it was. */
-    suspend fun restore(subscription: Subscription) {
-        dao.upsert(listOf(subscription))
-        onAdded(listOf(subscription))
+    /**
+     * Puts back a subscription removed by [unsubscribe], as it was. Its feed videos come back with
+     * it, so ones already seen aren't taken for new.
+     */
+    suspend fun restore(removed: RemovedSubscription) {
+        dao.upsert(listOf(removed.subscription))
+        feed.upsert(removed.videos)
+        onAdded(listOf(removed.subscription))
     }
 
     /**

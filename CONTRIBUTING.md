@@ -21,8 +21,9 @@ messages, release notes or pull requests.
   imports `org.schabi.newpipe`; everything else uses `VideoSource` and the app's own types in
   `Models.kt`. CI fails the build otherwise. This keeps extractor API changes to one place.
 - The database has no destructive migrations: raising its version needs a real migration, and
-  the schema Room writes to `app/schemas` is committed when the layout changes (CI uploads it as
-  the "database-schema" artifact).
+  the schema Room writes to `app/schemas` is kept in the repository: the build commits a new
+  version's when it reaches main, and fails if a version already there changes. (It's also the
+  "database-schema" artifact.)
 
 ## Documentation
 
