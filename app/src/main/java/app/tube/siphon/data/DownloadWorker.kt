@@ -1,5 +1,6 @@
 package app.tube.siphon.data
 
+import android.app.ForegroundServiceStartNotAllowedException
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -27,8 +28,22 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
+
+/**
+ * The file a stream is fetched into while downloading the video [videoId]: named after the format
+ * and length in its address ([streamUrl]), so a try at another quality never adds to what an
+ * earlier one left. Null when the address doesn't give its length, since then there's no telling
+ * whether what's there is the same file.
+ */
+fun partName(videoId: String, streamUrl: String): String? {
+    val url = streamUrl.toHttpUrlOrNull() ?: return null
+    val length = url.queryParameter("clen") ?: return null
+    val format = listOfNotNull(url.queryParameter("itag"), url.queryParameter("xtags")).joinToString("-").replace(Regex("[^A-Za-z0-9-]"), "_")
+    return "$videoId.$format.$length.part"
+}
 
 /** How much is fetched per request: YouTube's servers send files in ranges, not whole. */
 private const val CHUNK = 4L * 1024 * 1024
@@ -39,22 +54,24 @@ private const val CHUNK = 4L * 1024 * 1024
  *
  * 1. Gets the video's page afresh (stream addresses expire) and picks the files ([chooseDownload]).
  * 2. Fetches each in 4 MB ranges, the way YouTube's servers want (StreamRequests shapes each
- *    request as they expect). An interrupted file carries on from where it stopped; if YouTube
- *    sends a whole file instead of a part, it's written from the start.
+ *    request as they expect). An interrupted file carries on from where it stopped, if it's the
+ *    same one ([partName]); if YouTube sends a whole file instead of a part, it's written from
+ *    the start.
  * 3. Puts separate picture and sound files together into one MP4 with Android's own MediaMuxer;
  *    nothing is re-encoded, so it's quick and loses nothing.
  * 4. Writes the file's description beside it and tells [Downloads].
  *
  * A failure is reported to [Downloads] (the page and list show it) and the partial files kept for
- * the next try.
+ * the next try, unless putting them together is what failed. To Android the job still counts as
+ * done, since a failed one would cancel every download queued behind it.
  */
 class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     private val app = context.applicationContext as SiphonApplication
     private val notifications = context.getSystemService(NotificationManager::class.java)
 
     override suspend fun doWork(): Result {
-        val url = inputData.getString("url") ?: return Result.failure()
-        val videoId = inputData.getString("videoId") ?: return Result.failure()
+        val url = inputData.getString("url") ?: return Result.success()
+        val videoId = inputData.getString("videoId") ?: return Result.success()
         val audioOnly = inputData.getBoolean("audioOnly", false)
         val quality = inputData.getInt("quality", 720)
         val downloads = app.downloads
@@ -62,21 +79,39 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
             app.source.forget(url)
             val details = app.source.video(url)
             val video = details.video
-            setForeground(foreground(video.title, -1f))
+            downloads.report(videoId, DownloadProgress(-1f, title = video.title))
+            show(foreground(video.title, -1f))
             val plan = chooseDownload(details.streams, audioOnly, quality) ?: throw IOException("No downloadable streams")
             val folder = downloads.folder
             val out = File(folder, "$videoId.${if (plan is DownloadPlan.Audio) "m4a" else "mp4"}")
             val client = app.httpClient
             withContext(Dispatchers.IO) {
+                val streams = when (plan) {
+                    is DownloadPlan.Audio -> listOf(plan.audio.url)
+                    is DownloadPlan.Muxed -> listOf(plan.stream.url)
+                    is DownloadPlan.Split -> listOf(plan.video.url, plan.audio.url)
+                }
+                val parts = streams.mapIndexed { i, address -> File(folder, partName(videoId, address) ?: "$videoId.$i.part") }
+                // What earlier tries left of other files won't be used again; nor will files of
+                // unknown length, which can't be carried on.
+                val kept = streams.mapNotNull { partName(videoId, it) }
+                folder.listFiles { f -> f.name.startsWith("$videoId.") && f.name.endsWith(".part") && f.name !in kept }.orEmpty().forEach { it.delete() }
                 when (plan) {
-                    is DownloadPlan.Audio -> fetch(client, plan.audio.url, File(folder, "$videoId.audio.part"), 0f, 1f, video.title, videoId).renameTo(out)
-                    is DownloadPlan.Muxed -> fetch(client, plan.stream.url, File(folder, "$videoId.part"), 0f, 1f, video.title, videoId).renameTo(out)
+                    is DownloadPlan.Audio, is DownloadPlan.Muxed -> {
+                        val file = fetch(client, streams[0], parts[0], 0f, 1f, video.title, videoId)
+                        if (!file.renameTo(out)) throw IOException("Couldn't save the file")
+                    }
                     is DownloadPlan.Split -> {
-                        val picture = fetch(client, plan.video.url, File(folder, "$videoId.video.part"), 0f, 0.85f, video.title, videoId)
-                        val sound = fetch(client, plan.audio.url, File(folder, "$videoId.audio.part"), 0.85f, 0.15f, video.title, videoId)
-                        mux(picture, sound, out)
-                        picture.delete()
-                        sound.delete()
+                        val picture = fetch(client, streams[0], parts[0], 0f, 0.85f, video.title, videoId)
+                        val sound = fetch(client, streams[1], parts[1], 0.85f, 0.15f, video.title, videoId)
+                        // Deleted even if they won't go together: trying the same files again
+                        // would only fail again.
+                        try {
+                            mux(picture, sound, out)
+                        } finally {
+                            picture.delete()
+                            sound.delete()
+                        }
                     }
                 }
             }
@@ -88,14 +123,16 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
                     savedAt = System.currentTimeMillis(), path = out.absolutePath,
                 ),
             )
+            notifications.cancel(NOTIFICATION)
             done(video.title, videoId)
             Result.success()
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (_: Exception) {
+            notifications.cancel(NOTIFICATION)
             // Any failure (YouTube refusing, no connection, a file that wouldn't combine): report it.
             downloads.report(videoId, DownloadProgress(0f, failed = true))
-            Result.failure()
+            Result.success()
         }
     }
 
@@ -142,10 +179,15 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
                 val percent = (fraction * 100).toInt()
                 if (percent != lastShown) {
                     lastShown = percent
-                    setForeground(foreground(title, fraction))
+                    show(foreground(title, fraction))
                 }
                 // Nothing more, or (without a known size) a short range: the end was reached.
                 if (got == 0L || (total == null && got < end - start + 1)) break
+            }
+            if (total != null && position != total) {
+                // Longer than it should be can't be put right by fetching more.
+                if (position > total) file.setLength(0)
+                throw IOException("Got $position of $total bytes")
             }
         }
         return part
@@ -185,6 +227,19 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
             sources.forEach { it.release() }
         }
         if (!temp.renameTo(out)) throw IOException("Couldn't save the file")
+    }
+
+    /**
+     * Keeps the download going in the foreground with [info]'s notification. Android can refuse
+     * that when the app is in the background as a queued download starts; it then carries on
+     * without, rather than failing.
+     */
+    private suspend fun show(info: ForegroundInfo) {
+        try {
+            setForeground(info)
+        } catch (_: ForegroundServiceStartNotAllowedException) {
+            runCatching { notifications.notify(NOTIFICATION, info.notification) }
+        }
     }
 
     /** The notification shown while downloading, with progress ([fraction] -1 when unknown). */

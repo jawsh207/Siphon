@@ -44,7 +44,9 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         // Not again after a rotation or the like, which recreates the activity with the same intent.
-        if (savedInstanceState == null) take(intent)
+        // Nor when it's reopened from Recents, which hands over the link it was first opened with.
+        val fromRecents = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (savedInstanceState == null && !fromRecents) take(intent)
         setContent {
             CompositionLocalProvider(LocalInPictureInPicture provides inPictureInPicture, LocalIncomingLink provides incoming) {
                 SiphonTheme {

@@ -43,6 +43,15 @@ class StreamChoiceTest {
         assertEquals(PlaybackPlan.Split(video(1080, "avc1"), audio(128)), plan)
     }
 
+    @Test fun chosenTrackBeatsMuxedOfTheSameQuality() {
+        val dub = audio(128, AudioKind.Dubbed, "de")
+        val streams = Streams(null, null, muxed = listOf(muxed(360)), videoOnly = listOf(video(360, "avc1")), audio = listOf(audio(128, AudioKind.Original, "en"), dub))
+        assertEquals(PlaybackPlan.Split(video(360, "avc1"), dub), choosePlayback(streams, isLive = false, maxHeight = 360, audioTrack = audioTrackKey(dub)))
+        assertEquals(PlaybackPlan.Muxed(muxed(360)), choosePlayback(streams, isLive = false, maxHeight = 360))
+        // A track this video doesn't have changes nothing.
+        assertEquals(PlaybackPlan.Muxed(muxed(360)), choosePlayback(streams, isLive = false, maxHeight = 360, audioTrack = "fr|Dubbed"))
+    }
+
     @Test fun muxedWhenNoSplit() {
         val streams = Streams(null, null, muxed = listOf(muxed(360)), videoOnly = emptyList(), audio = emptyList())
         assertEquals(PlaybackPlan.Muxed(muxed(360)), choosePlayback(streams, isLive = false, maxHeight = 1080))

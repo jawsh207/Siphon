@@ -29,6 +29,12 @@ fun PlayQueue.moved(from: Int, to: Int): PlayQueue {
     val list = videos.toMutableList()
     val item = list.removeAt(from)
     list.add(to, item)
-    val playing = videos[index]
-    return copy(videos = list, index = list.indexOf(playing))
+    // By place, not by looking for the video, which may be in the list twice.
+    val playing = when {
+        index == from -> to
+        index in (from + 1)..to -> index - 1
+        index in to until from -> index + 1
+        else -> index
+    }
+    return copy(videos = list, index = playing)
 }

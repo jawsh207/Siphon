@@ -11,6 +11,7 @@ import androidx.media3.exoplayer.dash.DashMediaSource
 import androidx.media3.exoplayer.dash.manifest.DashManifestParser
 import androidx.media3.exoplayer.drm.DrmSessionManagerProvider
 import androidx.media3.exoplayer.hls.HlsMediaSource
+import androidx.media3.exoplayer.source.FilteringMediaSource
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
@@ -70,7 +71,8 @@ class StreamSourceFactory(
             StreamKind.Muxed -> listOf(progressive.createMediaSource(part(request.first)))
             StreamKind.Hls -> listOf(hls.createMediaSource(part(request.first).buildUpon().setMimeType(MimeTypes.APPLICATION_M3U8).build()))
             // A download: one file on the phone (the data source reads files as well as the web).
-            StreamKind.Local, StreamKind.LocalAudio -> listOf(progressive.createMediaSource(part(request.first)))
+            StreamKind.Local -> listOf(progressive.createMediaSource(part(request.first)))
+            StreamKind.LocalAudio -> listOf(FilteringMediaSource(progressive.createMediaSource(part(request.first)), C.TRACK_TYPE_AUDIO))
         }
         // Offsets adjusted, since the files' timestamps needn't start at the same point.
         return if (main.size == 1) main.single() else MergingMediaSource(/* adjustPeriodTimeOffsets = */ true, *main.toTypedArray())

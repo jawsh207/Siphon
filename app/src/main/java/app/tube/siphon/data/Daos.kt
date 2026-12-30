@@ -74,11 +74,11 @@ interface FeedDao {
     @Upsert
     suspend fun upsert(videos: List<FeedVideo>)
 
-    /** Drops videos uploaded before [cutoff], so the feed doesn't grow forever. */
     /** Videos first found after [since]: for announcing new uploads. */
     @Query("SELECT * FROM feed WHERE firstSeenAt > :since")
     suspend fun foundSince(since: Long): List<FeedVideo>
 
+    /** Drops videos uploaded before [cutoff], so the feed doesn't grow forever. */
     @Query("DELETE FROM feed WHERE uploadedAt < :cutoff")
     suspend fun deleteOlderThan(cutoff: Long)
 }
@@ -93,6 +93,10 @@ interface HistoryDao {
     /** The most recently watched videos, newest first. */
     @Query("SELECT * FROM history ORDER BY lastWatchedAt DESC LIMIT :limit")
     suspend fun recent(limit: Int): List<WatchEntry>
+
+    /** The most recently watched videos, newest first, updating as they change. */
+    @Query("SELECT * FROM history ORDER BY lastWatchedAt DESC LIMIT :limit")
+    fun observeRecent(limit: Int): Flow<List<WatchEntry>>
 
     /** The history entry for [videoId], to resume from, or null if never watched. */
     @Query("SELECT * FROM history WHERE videoId = :videoId")

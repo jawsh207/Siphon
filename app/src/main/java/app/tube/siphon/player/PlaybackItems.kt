@@ -74,15 +74,15 @@ fun mediaItemFor(details: VideoDetails, plan: PlaybackPlan, audioTrack: String? 
 }
 
 /**
- * A MediaItem for a downloaded video (or its sound), played from its file on the phone; otherwise
+ * A MediaItem for a downloaded video (its sound alone with [audioOnly], or if that's all that was saved), played from its file on the phone; otherwise
  * like [mediaItemFor]'s, so history, the mini player and the notification treat it the same.
  */
-fun mediaItemForDownload(video: app.tube.siphon.data.DownloadedVideo): MediaItem {
+fun mediaItemForDownload(video: app.tube.siphon.data.DownloadedVideo, audioOnly: Boolean = false): MediaItem {
     val extras = Bundle()
     extras.putString(VIDEO_ID, video.videoId)
     extras.putString(CHANNEL_URL, video.channelUrl)
     extras.putLong(DURATION, video.durationSeconds)
-    extras.putString(KIND, if (video.audioOnly) StreamKind.LocalAudio.name else StreamKind.Local.name)
+    extras.putString(KIND, if (video.audioOnly || audioOnly) StreamKind.LocalAudio.name else StreamKind.Local.name)
     extras.putString(FIRST, Uri.fromFile(java.io.File(video.path)).toString())
     return MediaItem.Builder()
         .setMediaId(video.url)
@@ -96,6 +96,12 @@ fun mediaItemForDownload(video: app.tube.siphon.data.DownloadedVideo): MediaItem
         .setRequestMetadata(MediaItem.RequestMetadata.Builder().setMediaUri(Uri.parse(video.url)).setExtras(extras).build())
         .build()
 }
+
+/**
+ * This item with its address set, for handing to the service's own player: items sent by the
+ * app's screens get it put back on the way (PlaybackService.Callback), these don't.
+ */
+fun MediaItem.withAddress(): MediaItem = buildUpon().setUri(requestMetadata.mediaUri).build()
 
 /** Whether this item plays a download from the phone (see [mediaItemForDownload]). */
 fun MediaItem.isDownload(): Boolean = requestMetadata.extras?.getString(KIND).let { it == StreamKind.Local.name || it == StreamKind.LocalAudio.name }

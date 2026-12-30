@@ -9,6 +9,7 @@ import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -35,8 +36,8 @@ data class DownloadedVideo(
     val path: String,
 )
 
-/** A download under way: how far it's got (0 to 1, or -1 before the size is known), or that it failed. */
-data class DownloadProgress(val fraction: Float, val failed: Boolean = false)
+/** A download under way: how far it's got (0 to 1, or -1 before the size is known), or that it failed, and the video's [title]. */
+data class DownloadProgress(val fraction: Float, val failed: Boolean = false, val title: String = "")
 
 /** [video] as the JSON kept next to its file. */
 fun encodeDownload(video: DownloadedVideo): String = buildJsonObject {
@@ -100,8 +101,8 @@ class Downloads(private val context: Context) {
      * Queues the video at [url] to download: its sound alone ([audioOnly]) or its picture at
      * [quality] or below with sound. Downloads run one after another, with a notification.
      */
-    fun start(url: String, videoId: String, audioOnly: Boolean, quality: Int) {
-        report(videoId, DownloadProgress(-1f))
+    fun start(url: String, videoId: String, title: String, audioOnly: Boolean, quality: Int) {
+        report(videoId, DownloadProgress(-1f, title = title))
         val request = OneTimeWorkRequestBuilder<DownloadWorker>()
             .setInputData(workDataOf("url" to url, "videoId" to videoId, "audioOnly" to audioOnly, "quality" to quality))
             .addTag("download")
@@ -118,12 +119,21 @@ class Downloads(private val context: Context) {
 
     /** Forgets a failed download, so it can be tried again. */
     fun dismiss(videoId: String) {
-        _active.value = _active.value - videoId
+        _active.update { it - videoId }
     }
 
-    /** Called by [DownloadWorker] as a download moves on; null when it's finished. */
+    /** Gives up on a failed download, deleting what was fetched of it. */
+    fun abandon(videoId: String) {
+        folder.listFiles { f -> f.name.startsWith("$videoId.") && f.name.endsWith(".part") }.orEmpty().forEach { it.delete() }
+        dismiss(videoId)
+    }
+
+    /** Called by [DownloadWorker] as a download moves on; null when it's finished. A title given earlier is kept. */
     internal fun report(videoId: String, progress: DownloadProgress?) {
-        _active.value = if (progress == null) _active.value - videoId else _active.value + (videoId to progress)
+        _active.update { now ->
+            if (progress == null) now - videoId
+            else now + (videoId to progress.copy(title = progress.title.ifBlank { now[videoId]?.title.orEmpty() }))
+        }
     }
 
     /** Called by [DownloadWorker] when [video] is saved. */

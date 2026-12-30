@@ -6,6 +6,7 @@ import app.tube.siphon.SiphonApplication
 import app.tube.siphon.extract.SourceException
 import app.tube.siphon.extract.Video
 import app.tube.siphon.extract.choosePlayback
+import app.tube.siphon.extract.videoIdOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -17,7 +18,8 @@ import kotlinx.coroutines.launch
  *
  * Next is the playlist's next video while one is being played through ([PlayQueue]), otherwise
  * the first suitable one in the video's Up next ([upNext]) that isn't hidden (NotInterested). Previous is the playlist's previous
- * video, otherwise the one played before this ([PlayTrail]). The current video carries on until
+ * video, otherwise the one played before this ([PlayTrail]). A playlist's videos that can't be
+ * watched (deleted, private) are passed over, and downloaded ones play from the phone. The current video carries on until
  * the other is ready, and the new one starts paused if playback was paused. An open video page
  * follows along ([SiphonApplication.autoplayed]). Used from the main thread only.
  */
@@ -32,12 +34,12 @@ class VideoSkipper(private val app: SiphonApplication) {
      */
     fun next(player: Player, onlyIfEnded: Boolean = false): Boolean {
         val now = player.currentMediaItem?.nowPlaying() ?: return false
-        val queued = app.queue.value?.takeIf { it.isCurrent(now.url) }?.next?.url
+        val queued = app.queue.value?.takeIf { it.isCurrent(now.url) }?.others(forward = true).orEmpty().map { it.url }
         move(player, now, forward = true, onlyIfEnded = onlyIfEnded) {
-            queued ?: run {
+            queued.ifEmpty {
                 val hidden = app.notInterested.current()
                 val related = (app.relatedCache[now.url] ?: app.source.video(now.url).related).filterNot { it is Video && hidden.hides(it) }
-                upNext(related, now.url, trail)?.url
+                listOfNotNull(upNext(related, now.url, trail)?.url)
             }
         }
         return true
@@ -46,49 +48,65 @@ class VideoSkipper(private val app: SiphonApplication) {
     /** Goes back to the video before in [player]; false if there isn't one. */
     fun previous(player: Player): Boolean {
         val now = player.currentMediaItem?.nowPlaying() ?: return false
-        val url = app.queue.value?.takeIf { it.isCurrent(now.url) }?.previous?.url ?: trail.previousOf(now.url) ?: return false
-        move(player, now, forward = false) { url }
+        val urls = app.queue.value?.takeIf { it.isCurrent(now.url) }?.others(forward = false).orEmpty().map { it.url }
+            .ifEmpty { listOfNotNull(trail.previousOf(now.url)) }
+        if (urls.isEmpty()) return false
+        move(player, now, forward = false) { urls }
         return true
     }
 
-    /** Plays the video [find] gives in place of [now], keeping to sound only if that's how it was. */
-    private fun move(player: Player, now: NowPlaying, forward: Boolean, onlyIfEnded: Boolean = false, find: suspend () -> String?) {
+    /** Plays the first of the videos [find] gives that can be watched in place of [now], keeping to sound only if that's how it was. */
+    private fun move(player: Player, now: NowPlaying, forward: Boolean, onlyIfEnded: Boolean = false, find: suspend () -> List<String>) {
         // Pressed again while the next one is being fetched: it's on its way.
         if (job?.isActive == true && leaving == now.url) return
         job?.cancel()
         leaving = now.url
         job = app.appScope.launch(Dispatchers.Main) {
-            val details = try {
-                app.source.video(find() ?: return@launch)
+            val item = try {
+                find().firstNotNullOfOrNull { load(it, now.audioOnly) } ?: return@launch
             } catch (e: SourceException) {
                 note(app, "Skipping from ${now.videoId} failed: ${e.message}")
                 return@launch
             }
-            val url = details.video.url
-            app.relatedCache[url] = details.related
-            val plan = choosePlayback(details.streams, details.video.isLive, app.playerPrefs.maxHeight, now.audioOnly) ?: return@launch
+            val url = item.mediaId
             // Only if nothing else has been started since.
             if (player.currentMediaItem?.mediaId != now.url) return@launch
             if (onlyIfEnded && player.playbackState != Player.STATE_ENDED) return@launch
             // Before the video changes, since a video that isn't the queue's current one ends it.
             app.queue.value?.takeIf { it.isCurrent(now.url) }?.let { queue ->
-                val moved = if (forward) queue.advanced() else queue.wentBack()
-                if (moved.isCurrent(url)) app.queue.value = moved
+                queue.movedTo(url, forward)?.let { app.queue.value = it }
             }
             trail = when {
                 forward -> trail.moved(now.url, url)
                 trail.previousOf(now.url)?.let { sameVideo(it, url) } == true -> trail.back()
                 else -> PlayTrail()
             }
-            // The address is set here because the service's own player doesn't get it put back
-            // the way items sent by the app's screens do (PlaybackService.Callback).
-            val item: MediaItem = mediaItemFor(details, plan)
-            player.setMediaItem(item.buildUpon().setUri(item.requestMetadata.mediaUri).build())
+            player.setMediaItem(item.withAddress())
             player.prepare()
             // A page that hasn't caught up with an earlier move (the app was out of sight) goes
             // straight to this one.
             val behind = app.autoplayed.value?.takeIf { it.second == now.url }?.first
             app.autoplayed.value = (behind ?: now.url) to url
         }
+    }
+
+    /**
+     * The video at [url], ready to play: from the phone if it's downloaded, otherwise from YouTube.
+     * A download of the sound alone is used when that's what's wanted ([audioOnly]) or YouTube
+     * can't be asked. Null if the video can't be watched.
+     */
+    private suspend fun load(url: String, audioOnly: Boolean): MediaItem? {
+        val saved = videoIdOf(url)?.let(app.downloads::find)
+        if (saved != null && (!saved.audioOnly || audioOnly)) return mediaItemForDownload(saved, audioOnly)
+        val details = try {
+            app.source.video(url)
+        } catch (e: SourceException) {
+            if (saved != null) return mediaItemForDownload(saved)
+            if (e !is SourceException.Unavailable) throw e
+            note(app, "Passed over ${videoIdOf(url)}: ${e.message}")
+            return null
+        }
+        app.relatedCache[details.video.url] = details.related
+        return choosePlayback(details.streams, details.video.isLive, app.playerPrefs.maxHeight, audioOnly)?.let { mediaItemFor(details, it) }
     }
 }

@@ -17,8 +17,19 @@ class PlayQueueTest {
         assertEquals(b, second.current)
         assertNull(second.next)
         assertEquals(a, second.previous)
-        assertEquals(queue, second.wentBack())
+        assertEquals(queue, second.movedTo(a.url, forward = false))
         assertNull(queue.previous)
+    }
+
+    @Test fun passesOverVideos() {
+        val c = QueuedVideo("https://www.youtube.com/watch?v=ccccccccccc", "C")
+        val queue = PlayQueue("List", listOf(a, b, c, a), 1)
+        assertEquals(listOf(c, a), queue.others(forward = true))
+        assertEquals(listOf(a), queue.others(forward = false))
+        assertEquals(3, queue.movedTo("https://youtu.be/aaaaaaaaaaa", forward = true)!!.index)
+        assertEquals(0, queue.movedTo(a.url, forward = false)!!.index)
+        assertNull(queue.movedTo(c.url, forward = false))
+        assertEquals(emptyList<QueuedVideo>(), queue.copy(index = 3).others(forward = true))
     }
 
     @Test fun currentComparedByVideo() {

@@ -33,7 +33,7 @@ private const val PARALLEL = 4
  * Fills the feed from each subscribed channel's RSS feed (see [VideoSource.latestUploads]),
  * merging with what's saved ([mergeFeed]), with lengths from the channel's Videos tab and Shorts
  * recognised from its Shorts tab when RSS leaves them unknown, and dropping videos older than [FEED_KEEP_DAYS]. One
- * refresh runs at a time; asking again while one runs waits for it instead of starting another.
+ * refresh runs at a time; asking for a full one while one runs waits for it instead of starting another.
  * Used by pull-to-refresh, by opening the app, by the background job (FeedWorker) and after
  * subscribing.
  */
@@ -47,15 +47,28 @@ class FeedRefresher(
     private val avatarLock = Mutex()
     private val _progress = MutableStateFlow<FeedProgress?>(null)
 
+    // How many full refreshes have finished, and how the last one went, for those who waited for it.
+    @Volatile private var finished = 0
+    private var lastResult: FeedResult? = null
+
     /** The refresh under way, or null when none is. */
     val progress: StateFlow<FeedProgress?> = _progress.asStateFlow()
 
-    /** Refreshes every subscribed channel, then fetches any missing channel pictures. */
+    /**
+     * Refreshes every subscribed channel, then fetches any missing channel pictures. If a full
+     * refresh is already under way, waits for it and gives its result. One that got nowhere for
+     * want of a connection doesn't count as the last refresh, so the feed tries again when next
+     * opened.
+     */
     suspend fun refreshAll(): FeedResult {
+        val before = finished
         val result = lock.withLock {
+            if (finished != before) lastResult?.let { return it }
             val result = refresh(subscriptions.all())
-            prefs.lastRefreshedAt = System.currentTimeMillis()
+            if (!result.offline || result.failed < result.checked) prefs.lastRefreshedAt = System.currentTimeMillis()
             feed.deleteOlderThan(feedCutoff(System.currentTimeMillis()))
+            lastResult = result
+            finished++
             result
         }
         fillMissingAvatars(subscriptions.all())

@@ -54,7 +54,7 @@ class CommentList(private val scope: CoroutineScope, private val load: suspend (
         scope.launch {
             try {
                 val (part, nextPage) = load(null)
-                items = part
+                items = part.distinctBy { it.id.ifEmpty { it } }
                 next = nextPage
             } catch (e: SourceException) {
                 error = e

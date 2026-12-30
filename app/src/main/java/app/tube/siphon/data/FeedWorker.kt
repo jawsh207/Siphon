@@ -22,14 +22,17 @@ class FeedWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
     override suspend fun doWork(): Result {
         val app = applicationContext as SiphonApplication
         val prefs = app.feedPrefs
-        val since = prefs.notifiedUntil
+        // Read once before refreshing, since the first time it's asked it starts from then.
+        prefs.notifiedUntil
         val result = app.feedRefresher.refreshAll()
-        // New uploads since the last announcement, as notifications (if they're on).
+        // New uploads since the last announcement, or since the feed was last on screen (it may
+        // have been just now), as notifications if they're on.
+        val since = prefs.notifiedUntil
+        val now = System.currentTimeMillis()
         if (prefs.notifyUploads) {
-            val now = System.currentTimeMillis()
             UploadNotifications.post(applicationContext, uploadsToNotify(app.database.feed().foundSince(since), since, now))
-            prefs.notifiedUntil = now
         }
+        prefs.notifiedUntil = now
         // Offline despite the network condition (a captive portal, say): try again later.
         return if (result.offline && result.failed == result.checked) Result.retry() else Result.success()
     }

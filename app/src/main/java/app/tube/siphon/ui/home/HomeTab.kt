@@ -79,6 +79,7 @@ fun HomeTab(
     // null is For you; otherwise the chosen list.
     var chosen by rememberSaveable { mutableStateOf<Kiosk?>(null) }
     LaunchedEffect(Unit) { state.refreshForYou() }
+    LaunchedEffect(Unit) { state.followHistory() }
     Column(modifier.fillMaxSize()) {
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
@@ -123,7 +124,11 @@ private fun ForYou(
                 Column(Modifier.fillMaxWidth().heightIn(min = 1.dp)) {
                     if (state.continuing.isNotEmpty()) {
                         SectionHeader(stringResource(R.string.home_continue))
-                        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        // Back to the start when another video comes first; the row would otherwise
+                        // stay with the one that was, leaving the new one out of sight.
+                        val row = rememberLazyListState()
+                        LaunchedEffect(state.continuing.first().videoId) { row.scrollToItem(0) }
+                        LazyRow(state = row, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             items(state.continuing, key = { it.videoId }) { entry -> ContinueCard(entry) { onOpenVideo(entry.url) } }
                         }
                     }
@@ -208,7 +213,7 @@ private fun KioskView(state: HomeState, list: KioskList, hidden: HiddenSet, onOp
                 } else if (error != null) {
                     item(key = "more-error") {
                         Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                            TextButton(onClick = { state.loadMore(list) }) { Text(stringResource(R.string.load_more_failed)) }
+                            TextButton(onClick = { state.retry(list) }) { Text(stringResource(R.string.load_more_failed)) }
                         }
                     }
                 }

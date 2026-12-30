@@ -94,7 +94,7 @@ fun DownloadChip(details: VideoDetails, downloads: Downloads) {
                     Text(stringResource(R.string.download_where), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Button(onClick = {
                         downloads.dismiss(video.id)
-                        downloads.start(video.url, video.id, audioOnly = choice == 0, quality = if (choice == 0) 0 else choice)
+                        downloads.start(video.url, video.id, video.title, audioOnly = choice == 0, quality = if (choice == 0) 0 else choice)
                         open = false
                     }) {
                         Text(stringResource(if (progress?.failed == true) R.string.download_retry else R.string.download_start))

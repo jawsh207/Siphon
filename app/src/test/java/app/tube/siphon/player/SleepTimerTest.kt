@@ -31,5 +31,11 @@ class SleepTimerTest {
         val moved = queue(1).moved(3, 0)
         assertEquals(listOf("d", "a", "b", "c"), moved.videos.map { it.title })
         assertEquals("b", moved.current?.title)
+        assertEquals("b", queue(1).moved(1, 3).current?.title)
+        assertEquals("c", queue(2).moved(0, 2).current?.title)
+        assertEquals("d", queue(3).moved(0, 1).current?.title)
+        // Twice in the list: the copy that's playing stays the one playing.
+        val twice = PlayQueue("q", listOf("a", "b", "a").map { QueuedVideo("https://www.youtube.com/watch?v=${it.repeat(11)}", it) }, 2)
+        assertEquals(1, twice.moved(2, 1).index)
     }
 }

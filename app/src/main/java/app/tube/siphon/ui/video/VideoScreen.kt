@@ -90,6 +90,7 @@ import androidx.media3.datasource.HttpDataSource
 import app.tube.siphon.LocalInPictureInPicture
 import app.tube.siphon.R
 import app.tube.siphon.SiphonApplication
+import app.tube.siphon.data.DownloadedVideo
 import app.tube.siphon.data.Subscriptions
 import app.tube.siphon.data.Playlists
 import app.tube.siphon.extract.PlaylistSummary
@@ -108,6 +109,7 @@ import app.tube.siphon.extract.ListItem
 import app.tube.siphon.extract.VideoDetails
 import app.tube.siphon.extract.availableHeights
 import app.tube.siphon.extract.AudioKind
+import app.tube.siphon.extract.SourceException
 import app.tube.siphon.extract.StreamOption
 import app.tube.siphon.extract.Video
 import app.tube.siphon.extract.audioTrackKey
@@ -116,9 +118,11 @@ import app.tube.siphon.extract.channelIdOf
 import app.tube.siphon.extract.choosePlayback
 import app.tube.siphon.extract.videoIdOf
 import app.tube.siphon.player.LocalPlayer
+import app.tube.siphon.player.isDownload
 import app.tube.siphon.player.mediaItemFor
 import app.tube.siphon.player.nowPlaying
 import app.tube.siphon.player.rememberPlaybackState
+import app.tube.siphon.player.sameVideo
 import app.tube.siphon.ui.LocalMessenger
 import app.tube.siphon.ui.components.Avatar
 import app.tube.siphon.ui.components.ErrorState
@@ -155,11 +159,11 @@ private sealed interface Panel {
  * Playback runs in [app.tube.siphon.player.PlaybackService], so it continues with the screen off
  * and in the background, and keeps going when this page closes: Back (or the arrow on the video)
  * shrinks it to the mini player. Leaving the app while a video plays here shrinks it to a
- * picture-in-picture window; closing that window pauses it. Turning the phone sideways (or the
- * full-screen button) shows the video alone. Quality, speed and audio track are in the player's
+ * picture-in-picture window; closing that window stops it (SiphonApp). Turning the phone sideways
+ * (or the full-screen button) shows the video alone. Quality, speed and audio track are in the player's
  * settings. Saving to the history, recovering stuck playback and autoplay happen app-wide
  * (PlaybackCare); when autoplay moves on from this video, [onFollow] opens the next one in its
- * place.
+ * place. [videoOnTop] says whether the page in front is a video's, asked as this one closes.
  */
 @Composable
 fun VideoScreen(
@@ -170,6 +174,7 @@ fun VideoScreen(
     onOpenItem: (ListItem) -> Unit,
     onOpenChannel: (String) -> Unit,
     onOpenVideo: (String) -> Unit,
+    videoOnTop: () -> Boolean,
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -183,18 +188,18 @@ fun VideoScreen(
     val state = remember(url) { VideoState(url, app.source, app.votes.takeIf { app.playerPrefs.showDislikes }, scope) }
     LaunchedEffect(state) { state.load() }
     val details = state.details
-    LaunchedEffect(details) { details?.let { app.relatedCache[url] = it.related } }
+    LaunchedEffect(details) { details?.let { app.relatedCache[it.video.url] = it.related } }
     // When autoplay moves on from this video, the page moves on with it.
     val autoplayed by app.autoplayed.collectAsState()
     LaunchedEffect(autoplayed) {
         val (from, to) = autoplayed ?: return@LaunchedEffect
-        if (from == url) {
+        if (sameVideo(from, url)) {
             app.autoplayed.value = null
             onFollow(to)
         }
     }
     // Coming back to the video that's playing keeps its sound-only and audio track choices.
-    val playingThis = player?.currentMediaItem?.takeIf { it.mediaId == url }?.nowPlaying()
+    val playingThis = player?.currentMediaItem?.takeIf { sameVideo(it.mediaId, url) }?.nowPlaying()
     var panel by remember { mutableStateOf<Panel>(Panel.Details) }
     var showChapters by remember { mutableStateOf(false) }
     var showQueue by remember { mutableStateOf(false) }
@@ -240,22 +245,32 @@ fun VideoScreen(
         }
     }
 
-    // Starts (or restarts, after a quality or track change) playback once the details and the
-    // player are ready.
-    fun play(details: VideoDetails, startAtMs: Long?) {
-        val p = player ?: return
-        // A downloaded video plays from the phone (unless sound alone was saved and the picture is wanted).
-        val saved = app.downloads.find(details.video.id)?.takeIf { !it.audioOnly || audioOnly }
-        if (saved != null) {
-            playError = null
-            scope.launch {
-                val start = startAtMs ?: resumePositionMs(app.database.history().get(details.video.id))
-                p.setMediaItem(mediaItemForDownload(saved), start)
-                p.prepare()
-                p.play()
-            }
-            return
+    // A downloaded video plays from the phone (unless sound alone was saved, the picture is wanted
+    // and YouTube can be asked for it).
+    fun saved(): DownloadedVideo? =
+        videoIdOf(url)?.let(app.downloads::find)?.takeIf { !it.audioOnly || audioOnly || state.error is SourceException.Offline }
+
+    fun playSaved(p: Player, video: DownloadedVideo, startAtMs: Long?, start: Boolean = true) {
+        playError = null
+        scope.launch {
+            val from = startAtMs ?: timestampSeconds(url, video.videoId)?.let { it * 1000 } ?: resumePositionMs(app.database.history().get(video.videoId))
+            p.setMediaItem(mediaItemForDownload(video, audioOnly), from)
+            p.prepare()
+            if (start) p.play()
         }
+    }
+
+    fun isLoaded(p: Player) = p.currentMediaItem?.mediaId?.let { sameVideo(it, url) } == true && p.playbackState != Player.STATE_IDLE
+
+    // How far this video had got when it's still the player's, even after a failure.
+    fun placeIn(p: Player): Long? = p.currentPosition.takeIf { at -> at > 0 && p.currentMediaItem?.mediaId?.let { sameVideo(it, url) } == true }
+
+    // Starts (or restarts, after a quality or track change) playback once the details and the
+    // player are ready: from the phone if it's downloaded, unless something the download doesn't
+    // have was asked for ([stream]). Without [start], a paused video stays paused.
+    fun play(details: VideoDetails, startAtMs: Long?, stream: Boolean = false, start: Boolean = true) {
+        val p = player ?: return
+        if (!stream) saved()?.let { return playSaved(p, it, startAtMs, start) }
         val plan = choosePlayback(details.streams, details.video.isLive, maxHeight, audioOnly, audioTrack)
         if (plan == null) {
             playError = context.getString(R.string.play_no_streams)
@@ -263,21 +278,43 @@ fun VideoScreen(
         }
         playError = null
         scope.launch {
-            val start = startAtMs ?: when {
+            val from = startAtMs ?: when {
                 details.startPositionSeconds > 0 -> details.startPositionSeconds * 1000
                 else -> resumePositionMs(app.database.history().get(details.video.id))
             }
-            p.setMediaItem(mediaItemFor(details, plan, audioTrack), start)
+            p.setMediaItem(mediaItemFor(details, plan, audioTrack), from)
             p.prepare()
-            p.play()
+            if (start) p.play()
         }
+    }
+
+    // After a choice in the settings sheet: the same video from the same place.
+    fun replay(stream: Boolean) {
+        val d = details ?: return
+        val p = player ?: return
+        play(d, placeIn(p), stream, start = !isLoaded(p) || p.playWhenReady)
     }
     LaunchedEffect(details, player) {
         val d = details ?: return@LaunchedEffect
         val p = player ?: return@LaunchedEffect
         // Already playing this video (opened again from the mini player, say): leave it be.
-        if (p.currentMediaItem?.mediaId == d.video.url && p.playbackState != Player.STATE_IDLE) return@LaunchedEffect
-        play(d, null)
+        if (isLoaded(p) || saved() != null) return@LaunchedEffect
+        // Trying again after a failure carries on from where it stopped.
+        play(d, placeIn(p))
+    }
+    // A downloaded one starts without waiting for its page, which may never come offline.
+    LaunchedEffect(player, state.error) {
+        val p = player ?: return@LaunchedEffect
+        val video = saved() ?: return@LaunchedEffect
+        if (!isLoaded(p)) playSaved(p, video, null)
+    }
+    // A playlist's video that can't be watched (deleted, private) gives way to the next one.
+    LaunchedEffect(state.error) {
+        if (state.error !is SourceException.Unavailable || saved() != null) return@LaunchedEffect
+        val queue = app.queue.value?.takeIf { it.isCurrent(url) } ?: return@LaunchedEffect
+        val next = queue.next ?: return@LaunchedEffect
+        app.queue.value = queue.advanced()
+        onFollow(next.url)
     }
 
     // Failures, with the server's status (403, 404…), which says more than the error's category.
@@ -286,7 +323,7 @@ fun VideoScreen(
         val p = player ?: return@DisposableEffect onDispose {}
         val listener = object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
-                if (p.currentMediaItem?.mediaId != url) return
+                if (p.currentMediaItem?.mediaId?.let { sameVideo(it, url) } != true) return
                 val http = generateSequence(error as Throwable) { it.cause }
                     .filterIsInstance<HttpDataSource.InvalidResponseCodeException>().firstOrNull()
                 // Which server said no tells YouTube's video servers apart from its other ones.
@@ -303,6 +340,8 @@ fun VideoScreen(
 
     DisposableEffect(Unit) {
         onDispose {
+            // Another video's page taking this one's place (autoplay) keeps full screen as it is.
+            if (videoOnTop()) return@onDispose
             activity?.setPictureInPictureParams(PictureInPictureParams.Builder().setAutoEnterEnabled(false).build())
             activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         }
@@ -332,7 +371,7 @@ fun VideoScreen(
         } else {
             insets?.show(WindowInsetsCompat.Type.systemBars())
         }
-        onDispose { insets?.show(WindowInsetsCompat.Type.systemBars()) }
+        onDispose { if (!videoOnTop()) insets?.show(WindowInsetsCompat.Type.systemBars()) }
     }
 
     // Links in the description and comments: a time in this video seeks to it, another video, a
@@ -357,25 +396,27 @@ fun VideoScreen(
         AudioKind.Dubbed to stringResource(R.string.audio_dubbed),
         AudioKind.Descriptive to stringResource(R.string.audio_described),
     )
-    val settings = remember(details, maxHeight, audioOnly, audioTrack, locale) {
+    // A download plays at the quality it was saved in.
+    val savedQuality = playback.item?.takeIf { it.isDownload() && sameVideo(it.mediaId, url) }?.let { saved()?.quality }?.takeIf { it > 0 }
+    val settings = remember(details, player, maxHeight, audioOnly, audioTrack, locale, savedQuality) {
         val streams = details?.streams
         PlayerSettings(
             prefs = app.playerPrefs,
             heights = streams?.let(::availableHeights).orEmpty(),
-            height = if (audioOnly) 0 else streams?.let { s -> availableHeights(s).firstOrNull { it <= maxHeight } } ?: maxHeight,
+            height = if (audioOnly) 0 else savedQuality ?: streams?.let { s -> availableHeights(s).firstOrNull { it <= maxHeight } } ?: maxHeight,
             onHeight = { height ->
                 audioOnly = height == 0
                 if (height > 0) {
                     maxHeight = height
                     app.playerPrefs.maxHeight = height
                 }
-                details?.let { play(it, player?.currentPosition) }
+                replay(stream = height > 0 && saved()?.quality != height)
             },
             audioTracks = streams?.let { audioTracks(it.audio) }.orEmpty().map { AudioChoice(audioTrackKey(it), audioTrackLabel(it, locale, kindWords)) },
             audioTrack = audioTrack,
             onAudioTrack = { key ->
                 audioTrack = key
-                details?.let { play(it, player?.currentPosition) }
+                replay(stream = true)
             },
         )
     }
@@ -415,6 +456,7 @@ fun VideoScreen(
                         segments = skips?.takeIf { it.first == details?.video?.id }?.second.orEmpty(),
                         autoSkip = app.playerPrefs.sponsorAutoSkip,
                         captions = captions,
+                        staysOpen = videoOnTop,
                     )
                 }
                 val error = playError
@@ -423,7 +465,7 @@ fun VideoScreen(
                         Text(error, color = Color.White, style = MaterialTheme.typography.bodyMedium)
                         Button(onClick = { state.load(fresh = true) }, modifier = Modifier.padding(top = 8.dp)) { Text(stringResource(R.string.try_again)) }
                     }
-                } else if (player == null || (details == null && state.error == null)) {
+                } else if (player == null || (details == null && state.error == null && playingThis == null)) {
                     LoadingIndicator()
                 }
             }
@@ -473,7 +515,15 @@ fun VideoScreen(
                                 },
                                 playlists = app.playlists,
                                 queue = queue?.takeIf { it.isCurrent(url) },
-                                onSkip = { player?.let { p -> p.seekTo(p.duration.coerceAtLeast(0)) } },
+                                onSkip = {
+                                    // If it isn't loaded there's nothing to leave: go to the next one's page.
+                                    if (player?.let { isLoaded(it) && app.skipper.next(it) } != true) {
+                                        app.queue.value?.takeIf { it.isCurrent(url) && it.next != null }?.let { q ->
+                                            app.queue.value = q.advanced()
+                                            onFollow(q.next!!.url)
+                                        }
+                                    }
+                                },
                                 onOpenQueue = { showQueue = true },
                                 onShare = {
                                     val send = Intent(Intent.ACTION_SEND).setType("text/plain")
@@ -676,6 +726,8 @@ private fun ChannelLine(details: VideoDetails, subscriptions: Subscriptions, onO
     val channelUrl = video.channelUrl
     val channelId = channelUrl?.let(::channelIdOf)
     val scope = rememberCoroutineScope()
+    // For Undo, which can be tapped after this page has closed.
+    val app = LocalContext.current.applicationContext as SiphonApplication
     val messenger = LocalMessenger.current
     val subscribedFlow = remember(channelId) { channelId?.let(subscriptions::observeIsSubscribed) ?: flowOf(false) }
     val subscribed by subscribedFlow.collectAsState(initial = false)
@@ -698,7 +750,7 @@ private fun ChannelLine(details: VideoDetails, subscriptions: Subscriptions, onO
                 FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = {
                     scope.launch {
                         val removed = subscriptions.unsubscribe(channelId) ?: return@launch
-                        messenger.show(unsubscribedText, undo) { scope.launch { subscriptions.restore(removed) } }
+                        messenger.show(unsubscribedText, undo) { app.appScope.launch { subscriptions.restore(removed) } }
                     }
                 }) { Text(stringResource(R.string.subscribed)) }
             } else {

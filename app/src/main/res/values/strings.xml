@@ -78,10 +78,8 @@
     <string name="export_failed">Couldn\'t save the file</string>
 
     <!-- Feed -->
-    <string name="feed_shorts">Shorts</string>
     <string name="feed_checking">Checking channels: %1$d of %2$d</string>
     <string name="feed_new">New</string>
-    <string name="short_video">Short</string>
     <string name="feed_today">Today</string>
     <string name="feed_yesterday">Yesterday</string>
     <string name="feed_this_week">This week</string>
@@ -279,7 +277,6 @@
     <string name="queue_remove">Remove from queue</string>
     <string name="queue_up">Move up</string>
     <string name="queue_down">Move down</string>
-    <string name="queue_open">Show the queue</string>
     <string name="notify_channel">New uploads</string>
     <string name="notify_channel_description">New videos from channels you subscribe to</string>
     <string name="notify_many">%1$d new videos</string>

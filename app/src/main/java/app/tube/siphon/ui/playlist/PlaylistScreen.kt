@@ -61,7 +61,7 @@ class PlaylistState(private val url: String, private val app: SiphonApplication,
     var page: PlaylistPage? by mutableStateOf(null)
         private set
 
-    /** Its videos so far. */
+    /** Its videos so far, each once even if the playlist repeats it. */
     var videos: List<Video> by mutableStateOf(emptyList())
         private set
 
@@ -87,7 +87,7 @@ class PlaylistState(private val url: String, private val app: SiphonApplication,
                 if (!more) {
                     val loaded = app.source.playlist(url)
                     page = loaded
-                    videos = loaded.first.items
+                    videos = loaded.first.items.distinctBy { it.url }
                     next = loaded.first.next
                 } else {
                     val part = app.source.morePlaylist(url, next!!)

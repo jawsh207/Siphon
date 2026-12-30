@@ -83,7 +83,8 @@ few Shorts of each channel are used, leaving out ones already watched. More load
 the list. It's made again when the tab opens if it's more than three hours old or the feed has
 refreshed since, or by pulling down; the first ones are kept for the next launch. Tapping one opens the full-screen viewer: swipe up and down between them, with more loading as you go; the one on
 screen plays on a loop, tap to pause; its channel (tap to open), title and views show at the
-bottom. Leaving the viewer stops it.
+bottom. Leaving the viewer stops it, and leaving the app pauses it. Watched Shorts are in the history
+but not in Continue watching.
 
 **History** lists every video watched, most recent first, under Today, Yesterday, This week, This
 month and Older, each with how far it got; tap to open (it resumes), or the cross to remove it.
@@ -160,7 +161,8 @@ four channels at a time, and merges the result with what's saved. It runs:
 - for just the new channels, right after subscribing, importing or undoing an unsubscribe.
 
 Only one refresh runs at a time; while one runs, the feed shows "Checking channels: 12 of 140"
-with a progress bar. If the phone is offline the feed says so and shows what was saved; if some
+with a progress bar. If the phone is offline the feed says so and shows what was saved, and tries
+again when next opened; if some
 channels couldn't be checked it says how many. Videos older than 90 days are dropped at each
 full refresh.
 
@@ -203,8 +205,8 @@ is; it answers for every video sharing those characters and the app keeps this o
 parts show in colour on the seek bar (green for sponsors, as in SponsorBlock's other apps). If
 skipping is automatic, playback jumps past each part as it's reached, and a message says what was
 skipped, with Undo to go back; each part is skipped only once per video, so going back to watch it
-works. Otherwise a Skip button shows over the video while a part plays. This runs app-wide
-(`player/PlaybackCare.kt`), so it also skips with the app in the background.
+works. Otherwise a Skip button shows over the video while a part plays. This runs with the
+player itself (`player/PlaybackCare.kt`), so it also skips with the app in the background.
 
 Comments open in place of the details, still under the video, with a close button; they load more
 as you scroll. Each shows its author (highlighted for the channel owner), when, its text, likes,
@@ -260,7 +262,7 @@ with the moving picture, title, play/pause, close and a progress line. Tapping i
 again, and so does dragging it up: the page follows the finger out of the mini player, and let go
 past a point (or flicked) it opens, otherwise it goes back. A page can be caught while it's
 opening or shrinking, and always ends up at one or the other (`ui/ScreenPull.kt`). Close stops
-playback.
+playback, and ends a playlist being played through.
 
 **Playing in the background:** playback runs in a media service (`player/PlaybackService.kt`),
 so it carries on with the screen off, with controls in the notification, on the lock screen and
@@ -275,7 +277,8 @@ The controls are **Previous**, play/pause and **Next**, as in Pluck (`player/Ski
 Next plays the playlist's next video, or else the first suitable one in Up next, even with
 autoplay off. Previous starts the video again, or in its first three seconds goes back to the video
 played before it, if there was one (`player/PlayTrail.kt`). A paused video stays paused when
-skipping. If the video's page was open, it follows. Finding and starting the other video is in
+skipping. If the video's page was open, it follows. A playlist's videos that
+can't be watched (deleted, private) are passed over, and downloaded ones play from the phone. Finding and starting the other video is in
 `player/VideoSkipper.kt`, which autoplay uses too. Shorts have no Next there; swipe in their viewer
 instead.
 
@@ -292,7 +295,8 @@ address while what's loaded keeps playing (`player/FreshAddresses.kt`). What pla
 stream requests, playback errors, reloads and stalls are written to the playback log
 (`data/PlaybackLog.kt`, Settings → Playback log), which can be copied to report a problem.
 
-**Looked after app-wide** (`player/PlaybackCare.kt`): where the video is gets saved to the
+**Looked after wherever it plays** (`player/PlaybackCare.kt`, part of the media service, so it goes on
+even with Siphon swiped out of Recents, as do autoplay and the sleep timer): where the video is gets saved to the
 history every few seconds while it plays and whenever it pauses, so it resumes from there unless
 it was finished or barely started (`data/WatchProgress.kt`). If playback waits for data for 15
 seconds while meant to be playing, or YouTube refuses a request (its stream addresses expire
@@ -372,7 +376,7 @@ include video lengths.
 
 ## Opening links, notifications, downloads and backups
 
-**Links from outside** (`MainActivity.kt`, `ui/Links.kt`): the app tells Android it can open
+**Links from outside** (`MainActivity.kt`, `ui/Links.kt`; a video starts at the time in its link): the app tells Android it can open
 youtube.com (with www., m. and music.) and youtu.be links, and accepts text shared to it. Android
 16 sends such links to YouTube's own app unless "Open supported links" is turned on for Siphon in
 its app info (Settings → Links opens that page). Whatever arrives, the first link in it opens the
@@ -382,18 +386,22 @@ video, playlist or channel; anything else gets a message.
 it found since the last announcement, uploaded within two days (so a channel just subscribed to
 doesn't announce its older videos), and neither live nor Shorts, are
 announced: one notification each, or a single summary for more than four. Tapping one opens the
-video. They're on unless turned off in Settings → Feed, and need Android's notification
+video. Uploads already seen in the feed aren't announced. They're on unless turned off in Settings → Feed, and need Android's notification
 permission.
 
 **Downloads** (`data/Downloads.kt`, `data/DownloadWorker.kt`, `extract/DownloadChoice.kt`): the
 video page's Download chip saves the video at a chosen quality (up to 1080p) or its sound alone.
 A background job, shown as a notification with progress, gets the page afresh, picks MP4-family
 files (H.264 pictures first, then AV1; AAC sound in the video's own language), fetches them in 4
-MB ranges as YouTube's servers want, and puts picture and sound together into one MP4 with
+MB ranges as YouTube's servers want (an interrupted one carries on where it stopped when tried again
+at the same quality), and puts picture and sound together into one MP4 with
 Android's MediaMuxer, without re-encoding. Each download is a file in Siphon's own folder on the
 phone with a small JSON description beside it (no database table). History → Downloads lists
-them and plays them from the phone; a downloaded video opened anywhere plays from the phone too.
-Uninstalling Siphon removes them.
+them and plays them from the phone; a downloaded video opened anywhere plays from the phone too,
+offline as well.
+Choosing Audio only plays
+just its sound; choosing another quality or audio track streams it instead. Uninstalling Siphon
+removes them.
 
 **Backup** (`data/Backup.kt`): Settings → Backup writes one zip holding the whole database
 (subscriptions and their groups, feed, history, playlists, searches, what's hidden), the settings and a small description of

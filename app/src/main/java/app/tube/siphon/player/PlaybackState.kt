@@ -30,6 +30,9 @@ class PlaybackState {
     var isBuffering by mutableStateOf(false)
         internal set
 
+    /** Playing, or about to once there's data: when the screen should stay on for it. */
+    val isActive: Boolean get() = isPlaying || (playWhenReady && isBuffering)
+
     /** Where playback is, in milliseconds. */
     var positionMs by mutableLongStateOf(0)
         internal set

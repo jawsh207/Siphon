@@ -43,7 +43,7 @@ import app.tube.siphon.ui.components.rememberTopListState
 /**
  * History's Downloads: downloads under way (with their progress) and saved ones, newest first,
  * each with its quality (or "Audio only") and size. Tapping a saved one plays it from the phone;
- * the cross deletes it.
+ * the cross deletes it, or gives up on one that failed.
  */
 @Composable
 fun DownloadsList(downloads: Downloads, onPlay: (DownloadedVideo) -> Unit) {
@@ -55,18 +55,23 @@ fun DownloadsList(downloads: Downloads, onPlay: (DownloadedVideo) -> Unit) {
     }
     LazyColumn(Modifier.fillMaxSize(), state = rememberTopListState(), contentPadding = PaddingValues(bottom = 16.dp)) {
         items(active.entries.toList(), key = { "active:${it.key}" }) { (videoId, progress) ->
-            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-                Text(
-                    if (progress.failed) stringResource(R.string.download_failed) else stringResource(R.string.download_running),
-                    style = MaterialTheme.typography.titleSmall,
-                )
-                Text(videoId, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (!progress.failed) {
-                    if (progress.fraction >= 0) {
-                        LinearProgressIndicator(progress = { progress.fraction }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
-                    } else {
-                        LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 6.dp))
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        if (progress.failed) stringResource(R.string.download_failed) else stringResource(R.string.download_running),
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                    Text(progress.title.ifBlank { videoId }, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (!progress.failed) {
+                        if (progress.fraction >= 0) {
+                            LinearProgressIndicator(progress = { progress.fraction }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
+                        } else {
+                            LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 6.dp))
+                        }
                     }
+                }
+                if (progress.failed) {
+                    IconButton(onClick = { downloads.abandon(videoId) }) { Icon(Icons.Rounded.Close, stringResource(R.string.download_delete)) }
                 }
             }
         }

@@ -193,13 +193,32 @@ jobs:
           path: app/build/outputs/apk/${{ env.VARIANT }}/*.apk
           if-no-files-found: error
 
-      # Room's record of the database layout. Commit it to app/schemas when the layout changes,
-      # so later versions can be checked against it.
+      # Room's record of the database layout, also kept in app/schemas (next step).
       - uses: actions/upload-artifact@v7
         with:
           name: database-schema
           path: app/schemas
           if-no-files-found: ignore
+
+      # Each database version's layout is kept in app/schemas, so upgrades can be checked against
+      # it. One already there never changes: a different layout needs a new version and a
+      # migration. A new version's is committed once it reaches main.
+      - name: Keep the database layout
+        env:
+          ON_MAIN: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && !inputs.release }}
+        run: |
+          # Room gives each layout a hash; how the file is written may change with Room itself.
+          if git diff -- app/schemas | grep -q '^[-+].*"identityHash"'; then
+            echo "::error::The database layout changed without a new version; raise it in SiphonDatabase.kt and add a migration."
+            exit 1
+          fi
+          [ "$ON_MAIN" = "true" ] || exit 0
+          git add app/schemas
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name jawsh207
+          git config user.email 76641448+jawsh207@users.noreply.github.com
+          git commit -q -m "Keep the database layout"
+          git push -q origin HEAD:main || echo "::notice::main has moved on; the next build commits the database layout."
 
       # Launch check: installs the release APK on an Android emulator and walks through it
       # (scripts/ci/smoke-test.sh: every tab, Settings, a search, a video's page). If it crashes

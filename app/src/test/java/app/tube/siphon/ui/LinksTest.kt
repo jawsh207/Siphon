@@ -9,7 +9,9 @@ class LinksTest {
 
     @Test fun videos() {
         assertEquals(video, screenForLink("https://youtu.be/dQw4w9WgXcQ?si=abc"))
-        assertEquals(video, screenForLink("https://m.youtube.com/watch?v=dQw4w9WgXcQ&list=PL1&t=30"))
+        assertEquals(video, screenForLink("https://m.youtube.com/watch?v=dQw4w9WgXcQ&list=PL1"))
+        assertEquals(Screen.Video(video.url + "&t=90"), screenForLink("https://youtu.be/dQw4w9WgXcQ?si=abc&t=1m30s"))
+        assertEquals(video, screenForLink("https://youtu.be/dQw4w9WgXcQ?t=0"))
         assertEquals(video, screenForLink("https://www.youtube.com/shorts/dQw4w9WgXcQ"))
         assertEquals(video, screenForLink("Look at this: https://youtu.be/dQw4w9WgXcQ."))
     }

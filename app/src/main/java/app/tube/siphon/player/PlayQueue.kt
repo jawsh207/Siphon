@@ -26,8 +26,14 @@ data class PlayQueue(val title: String, val videos: List<QueuedVideo>, val index
     /** The queue moved on to the next video. */
     fun advanced(): PlayQueue = copy(index = index + 1)
 
-    /** The queue went back to the previous video. */
-    fun wentBack(): PlayQueue = copy(index = index - 1)
+    /** The videos still to come ([forward]), or those before, nearest first. */
+    fun others(forward: Boolean): List<QueuedVideo> = if (forward) videos.drop(index + 1) else videos.take(index).asReversed()
+
+    /** The queue at the nearest copy of the video at [url] after ([forward]) or before the current one; null if there's none. */
+    fun movedTo(url: String, forward: Boolean): PlayQueue? {
+        val steps = if (forward) index + 1..videos.lastIndex else index - 1 downTo 0
+        return steps.firstOrNull { sameVideo(videos[it].url, url) }?.let { copy(index = it) }
+    }
 }
 
 /** Whether two YouTube addresses are the same video, however each is written. */
