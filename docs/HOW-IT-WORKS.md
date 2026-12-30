@@ -265,7 +265,8 @@ playback.
 **Playing in the background:** playback runs in a media service (`player/PlaybackService.kt`),
 so it carries on with the screen off, with controls in the notification, on the lock screen and
 on headphones. Leaving the app while the video page is open turns the video into a small
-picture-in-picture window; closing that window pauses it. **Background** keeps it playing as
+picture-in-picture window; closing that window (dragging it onto the X) stops the video and closes
+its page (`PictureInPictureWatch.kt` tells closing from expanding). **Background** keeps it playing as
 sound with the app out of sight instead. While the app is out of sight (and not in
 picture-in-picture) only the sound is fetched, as in NewPipe; the picture comes back when the app
 does. Turning the phone sideways (or the full-screen button) shows the video alone.

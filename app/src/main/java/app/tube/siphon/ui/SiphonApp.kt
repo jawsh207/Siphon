@@ -76,6 +76,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -129,7 +130,9 @@ import app.tube.siphon.ui.video.MiniPlayerPull
 import androidx.compose.foundation.layout.Column
 import app.tube.siphon.ui.video.VideoScreen
 import androidx.compose.runtime.CompositionLocalProvider
+import app.tube.siphon.MainActivity
 import app.tube.siphon.Shortcut
+import app.tube.siphon.ui.video.findActivity
 import app.tube.siphon.data.WATCH_LATER
 import app.tube.siphon.data.continueWatching
 import app.tube.siphon.ui.video.LocalVideoMenu
@@ -246,6 +249,19 @@ fun SiphonApp() {
         val what = context.getString(categoryLabel(segment.category))
         messenger.show(context.getString(R.string.sponsor_skipped, what), context.getString(R.string.undo)) { player?.seekTo(segment.startMs) }
     })
+    // Closing the picture-in-picture window closes the player: playback stops, as with the mini
+    // player's Close, and so does the video's page, so the app doesn't reopen on a dead player.
+    // Set here rather than by the page, since autoplay can swap the page while in the window.
+    val currentPlayer by rememberUpdatedState(player)
+    DisposableEffect(context) {
+        val main = context.findActivity() as? MainActivity
+        main?.onPictureInPictureClosed = {
+            currentPlayer?.stop()
+            currentPlayer?.clearMediaItems()
+            if (stack.last() is Screen.Video) back()
+        }
+        onDispose { main?.onPictureInPictureClosed = null }
+    }
     // Opening the page from the mini player. If a page is still on its way down into it, that one
     // comes back up rather than another opening on top.
     val openPlaying: (String) -> Unit = { url -> if (stack.last() is Screen.Video) pull.expand() else open(Screen.Video(url)) }

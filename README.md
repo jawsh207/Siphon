@@ -78,7 +78,7 @@ Early. Done so far:
   quality (and audio only), speed, audio track and a sleep timer (15 to 60 minutes, or the end
   of the video); autoplay of Up next; resume where you left off; a mini player
   that keeps the video going while you browse (tap it or drag it up to open the page again); captions (CC); background play with notification and
-  lock-screen controls (previous, play/pause, next); picture-in-picture when leaving the app; full screen sideways. Swipe down
+  lock-screen controls (previous, play/pause, next); picture-in-picture when leaving the app (closing the window stops the video); full screen sideways. Swipe down
   on the video to drag the page away and reveal the screen underneath (or leave full screen). In
   full screen, swipe up or down on the left side for brightness and on the right for volume. Captions are fetched only
   when turned on; if YouTube won't give the track chosen, its transcript is shown instead (and
