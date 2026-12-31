@@ -49,6 +49,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Forward10
 import androidx.compose.material.icons.rounded.Fullscreen
@@ -464,11 +466,11 @@ private fun SeekBar(player: Player, state: PlaybackState, chapters: List<Chapter
     }
 }
 
-/** Quality, speed, captions, the sleep timer and (when the video has several) audio track, as rows of chips in a sheet. */
+/** Quality, speed, captions, the sleep timer and (when the video has several) audio track, as rows of chips in a sheet that scrolls: a video can have dozens of caption languages. */
 @Composable
 private fun SettingsSheet(player: Player, state: PlaybackState, settings: PlayerSettings, captions: CaptionsState?, onDismiss: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 24.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 24.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SheetSection(stringResource(R.string.quality)) {
                 settings.heights.forEach { height ->
                     FilterChip(selected = settings.height == height, onClick = { settings.onHeight(height) }, label = { Text("${height}p") })
