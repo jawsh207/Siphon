@@ -2,6 +2,47 @@
 
 What changed in each release, newest first. Each section becomes that release's notes.
 
+## 0.2.1
+
+Fixes across playback, downloads, Home and the feed.
+
+Player:
+- Dragging the floating window onto the X stops the video, instead of leaving the sound playing
+- The sleep timer, autoplay, sponsor skipping and history carry on with Siphon swiped out of Recents
+- The player's settings scroll, so the sleep timer and audio tracks can always be reached
+- Play starts a finished video again, and tries again after an error
+- Live streams start live
+- Autoplay, Next and playlists start a half-watched video where you left it
+- Playlists pass over deleted and private videos, and one listing a video twice no longer crashes
+- Autoplay stays in full screen
+- Opening another video quiets the first at once, and paused videos stay paused
+- The screen can turn off while a video is paused
+- Links with a time in them start there
+
+Downloads:
+- They wait for a connection and carry on when it returns, and one failing no longer cancels the rest
+- Trying again at another quality no longer spoils the file
+- Audio only, quality and audio track choices work on downloaded videos
+- Downloaded videos play offline from anywhere, not just the Downloads list
+- The list shows titles, still shows waiting downloads after a restart, and can dismiss failed ones
+
+Shorts:
+- The sound stops while the next Short loads and when you leave the app
+- A Short that fails to load can be tried again
+- Watched Shorts stay out of Continue watching
+
+Home, feed and search:
+- Feed, Home and Shorts catch up when you come back to the app
+- Pull down to refresh Gaming, Podcasts and Live
+- Refreshing offline no longer empties For you
+- Uploads you've already seen in the feed aren't announced
+- Changing a search filter no longer flashes "No results"
+
+Everywhere:
+- The Continue watching and Watch later shortcuts on Siphon's icon open reliably
+- Undo after unsubscribing works even once you've left the page
+- Backing up while a video plays, and restoring with little space left, are safer
+
 ## 0.2.0
 
 Watch later, channel groups, a way to hide suggestions, and Shorts from beyond your subscriptions.
